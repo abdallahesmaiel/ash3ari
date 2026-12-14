@@ -366,6 +366,13 @@
         .vdur { font-size: 11px; opacity: 0.85; flex: 0 0 auto; }
 
 
+        /* ===== بلاطات صفحة الحساب ===== */
+        .profile-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0 8px; }
+        .ptile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px; background: #fff; border: 1px solid #eee7de; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); font-family: inherit; }
+        .ptile:active { transform: scale(0.98); }
+        .ptile i { color: var(--primary); font-size: 19px; }
+        .ptile strong { font-size: 17px; color: var(--primary-dark); }
+        .ptile span { font-size: 11.5px; color: var(--gray); font-weight: 700; }
         /* ===== شريط البحث العلوي وقائمة القصيدة ===== */
         .top-bar .brand .icon { width: 34px; height: 34px; }
         .top-search { flex: 1; display: flex; align-items: center; gap: 7px; background: #f3ece4; border-radius: 20px; padding: 8px 12px; margin: 0 10px; min-width: 0; }
@@ -910,14 +917,27 @@
     </div>
     <div class="container">
         <button class="edit-btn" onclick="app.openEditModal()"><i class="fas fa-user-pen"></i> تعديل بيانات الحساب</button>
-        <h3 class="section-title"><i class="fas fa-image" style="color:var(--primary);"></i>صوري</h3>
-        <div id="profilePhotos"></div>
-        <h3 class="section-title"><i class="fas fa-user-plus" style="color:var(--primary);"></i>أصدقائي</h3>
-        <div id="profileFriends"></div>
-        <h3 class="section-title"><i class="fas fa-feather-alt" style="color:var(--primary);"></i>ديواني وقصائدي</h3>
+        <div class="profile-tiles">
+            <button class="ptile" onclick="app.navigate('myphotos')"><i class="fas fa-image"></i><strong id="tilePhotos">0</strong><span>صوري</span></button>
+            <button class="ptile" onclick="app.navigate('friends')"><i class="fas fa-user-plus"></i><strong id="tileFriends">0</strong><span>أصدقائي</span></button>
+            <button class="ptile" onclick="app.navigate('mypoems')"><i class="fas fa-feather-alt"></i><strong id="tilePoems">0</strong><span>قصائدي</span></button>
+        </div>
+    </div>
+</div>
+
+<!-- ============ MY POEMS ============ -->
+<div class="page" id="page-mypoems">
+    <div class="container">
+        <div class="page-header"><h2 class="page-title"><i class="fas fa-feather-alt" style="color:var(--primary);"></i>قصائدي</h2></div>
         <div id="userPosts"></div>
-        
-        <div style="height:10px;"></div>
+    </div>
+</div>
+
+<!-- ============ MY PHOTOS ============ -->
+<div class="page" id="page-myphotos">
+    <div class="container">
+        <div class="page-header"><h2 class="page-title"><i class="fas fa-image" style="color:var(--primary);"></i>صوري</h2></div>
+        <div id="profilePhotos"></div>
     </div>
 </div>
 
@@ -1418,7 +1438,7 @@ const app = {
         app._firstNav = false;
 
         if (page === 'home') app.loadPosts();
-        if (page === 'profile') app.loadProfile();
+        if (page === 'profile' || page === 'mypoems' || page === 'myphotos') app.loadProfile();
         if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); }
         if (page === 'friends') app.loadFriends();
         if (page === 'chats') app.loadChats();
@@ -2769,8 +2789,12 @@ const app = {
             }
             document.getElementById('postsCount').textContent = uCount;
             document.getElementById('totalLikes').textContent = uLikes;
+            const photos = list.filter(p => p.image || p.imageUrl).length;
+            const tP = document.getElementById('tilePhotos'); if (tP) tP.textContent = photos;
+            const tF = document.getElementById('tileFriends'); if (tF) tF.textContent = Object.keys(app._friends || {}).length;
+            const tPo = document.getElementById('tilePoems'); if (tPo) tPo.textContent = uCount;
             app.renderUserPosts(list);
-            app.renderPoetExtras(app.currentUser.uid, list, 'profilePhotos', 'profileFriends');
+            app.renderPoetExtras(app.currentUser.uid, list, 'profilePhotos', null);
         });
     },
     renderUserPosts(posts) {
