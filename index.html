@@ -723,6 +723,48 @@ const app = {
         });
     },
 
+    // ===== رفع الصور إلى Cloudinary: التوقيع يأتي من دالة على فيرسل، والمفتاح السري لا يصل للمتصفح =====
+    async uploadPhoto(blob) {
+        if (!blob || !auth.currentUser) return null;
+        try {
+            const idToken = await auth.currentUser.getIdToken();
+            const signRes = await fetch('https://ash3ari.vercel.app/api/sign-upload', {
+                method: 'POST',
+                headers: { Authorization: 'Bearer ' + idToken }
+            });
+            if (!signRes.ok) return null;
+            const sign = await signRes.json();
+            const form = new FormData();
+            form.append('file', blob);
+            form.append('api_key', sign.api_key);
+            form.append('timestamp', sign.timestamp);
+            form.append('folder', sign.folder);
+            form.append('signature', sign.signature);
+            const upRes = await fetch('https://api.cloudinary.com/v1_1/' + sign.cloud_name + '/image/upload', { method: 'POST', body: form });
+            if (!upRes.ok) return null;
+            const out = await upRes.json();
+            if (!out || !out.secure_url || !out.public_id) return null;
+            return { url: out.secure_url, publicId: out.public_id };
+        } catch (e) {
+            return null;
+        }
+    },
+
+    // رابط الصورة بالمقاس المطلوب (ضغط ونسق تلقائي من Cloudinary)
+    cdnUrl(secureUrl, width) {
+        if (!secureUrl) return '';
+        return secureUrl.replace('/upload/', '/upload/f_auto,q_auto,w_' + width + '/');
+    },
+
+    async dataUrlToBlob(dataUrl) {
+        try {
+            const res = await fetch(dataUrl);
+            return await res.blob();
+        } catch (e) {
+            return null;
+        }
+    },
+
     navigate(page, fromHistory = false) {
         if (page === 'admin' && app.currentUser && app.currentUser.email !== ADMIN_EMAIL) {
             app.showCustomPopup('error', 'غير مصرح', 'غير مصرح لك بالدخول إلى لوحة التحكم الإدارية');
@@ -1050,6 +1092,17 @@ const app = {
             return;
         }
         try {
+            let imageFields = { image: '', imageUrl: '', imagePublicId: '' };
+            if (app.uploadedPostImageBase64) {
+                const blob = await app.dataUrlToBlob(app.uploadedPostImageBase64);
+                const uploaded = blob ? await app.uploadPhoto(blob) : null;
+                if (uploaded) {
+                    imageFields = { image: '', imageUrl: app.cdnUrl(uploaded.url, 1000), imagePublicId: uploaded.publicId };
+                } else {
+                    // لو رفع الصورة فشل لأي سبب: نحفظها في قاعدة البيانات زي الأول، والنشر مايتوقفش
+                    imageFields = { image: app.uploadedPostImageBase64, imageUrl: '', imagePublicId: '' };
+                }
+            }
             const newPostRef = db.ref('posts').push();
             await newPostRef.set({
                 userId: app.currentUser.uid,
@@ -1058,7 +1111,7 @@ const app = {
                 title: title,
                 type: type,
                 content: content,
-                image: app.uploadedPostImageBase64 || '',
+                ...imageFields,
                 likesCount: 0,
                 commentsCount: 0,
                 timestamp: firebase.database.ServerValue.TIMESTAMP
@@ -1181,8 +1234,12 @@ const app = {
     async uploadProfileImg(file) {
         try {
             const dataUrl = await app.compressImage(file, 400, 0.85);
-            await db.ref(`users/${app.currentUser.uid}`).update({ profileImage: dataUrl });
-            app.currentUser.profileImage = dataUrl;
+            let stored = dataUrl;
+            const blob = await app.dataUrlToBlob(dataUrl);
+            const uploaded = blob ? await app.uploadPhoto(blob) : null;
+            if (uploaded) stored = app.cdnUrl(uploaded.url, 160);
+            await db.ref(`users/${app.currentUser.uid}`).update({ profileImage: stored });
+            app.currentUser.profileImage = stored;
             app.loadCurrentUser(auth.currentUser);
             app.loadProfile();
             app.showCustomPopup('success', 'تم التحديث', 'تم تحديث صورتك الشخصية بنجاح.');
