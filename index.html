@@ -435,6 +435,8 @@
         #page-chat.active { display: flex; flex-direction: column; }
         .chat-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border-radius: 14px; box-shadow: var(--shadow-sm); margin-bottom: 8px; }
         .chat-foot { flex: 0 0 auto; padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: #f7f4f0; }
+        #page-chat.kb-open .chat-foot { padding-bottom: 4px; }
+        #page-chat.kb-open .chat-msgs { padding-bottom: 0; }
         .chat-head .back { width: 34px; height: 34px; border-radius: 50%; border: none; background: #f3e6d8; color: var(--primary); font-size: 14px; flex: 0 0 34px; }
         .chat-head img, .chat-head .grp { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #f3e6d8; display: flex; align-items: center; justify-content: center; color: var(--primary); flex: 0 0 40px; }
         .chat-head .hinfo { flex: 1; min-width: 0; }
@@ -450,9 +452,17 @@
         .msg .mwho { display: block; font-size: 10px; font-weight: 700; color: var(--primary); margin-bottom: 2px; }
         .msg .mt { display: flex; align-items: center; gap: 4px; direction: ltr; justify-content: flex-start; font-size: 9px; color: rgba(255,255,255,0.78); margin-top: 3px; }
         .msg.them .mt { color: rgba(0,0,0,0.45); }
-        .chat-send { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
-        .chat-send input { flex: 1; border: 1px solid rgba(139,69,19,0.18); border-radius: 24px; padding: 11px 14px; font-family: inherit; font-size: 14px; outline: none; background: #fff; color: var(--dark); }
-        .chat-send button { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--primary); color: #fff; font-size: 16px; flex: 0 0 44px; }
+        .chat-send { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
+        .chat-field { flex: 1; display: flex; align-items: flex-end; gap: 4px; background: #fff; border: 1px solid rgba(139,69,19,0.16); border-radius: 24px; padding: 5px 8px; min-height: 46px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+        .chat-field textarea { flex: 1; border: 0; outline: none; resize: none; font-family: inherit; font-size: 14px; line-height: 1.55; max-height: 110px; padding: 11px 2px; background: transparent; color: var(--dark); box-sizing: border-box; }
+        .cf-ico { width: 34px; height: 34px; border: 0; background: none; color: #8a8f98; display: flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; margin-bottom: 2px; }
+        .cf-ico:active { background: #f1ece6; }
+        .chat-act { width: 48px; height: 48px; border-radius: 50%; border: 0; background: #25D366; color: #fff; display: flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 4px 12px rgba(37,211,102,.35); }
+        .chat-act:active { transform: scale(0.96); }
+        .emoji-pop { display: none; flex-wrap: wrap; gap: 4px; background: #fff; border: 1px solid #eee7de; border-radius: 14px; padding: 8px; margin-top: 8px; max-height: 150px; overflow-y: auto; box-shadow: var(--shadow-sm); }
+        .emoji-pop.show { display: flex; }
+        .emoji-pop button { border: 0; background: none; font-size: 22px; line-height: 1; padding: 4px; border-radius: 8px; }
+        .emoji-pop button:active { background: #f1ece6; }
         .chat-empty { text-align: center; color: var(--gray); font-size: 13px; padding: 26px 10px; line-height: 1.9; }
         .grp-pick { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #fff; border-radius: 12px; margin-bottom: 6px; box-shadow: var(--shadow-sm); }
         .grp-pick input { width: 18px; height: 18px; }
@@ -827,11 +837,15 @@
                 <div class="row"><button class="cancel" onclick="app.closeMsgEdit()">إلغاء</button><button class="save" onclick="app.saveMsgEdit()">حفظ</button></div>
             </div>
         </div>
+        <div class="emoji-pop" id="emojiPop"></div>
         <div class="chat-send">
-            <input id="chatInput" placeholder="اكتب رسالة..." oninput="app.markTyping()" onkeydown="if(event.key==='Enter'){event.preventDefault();app.sendChatMessage();}">
-            <button class="mic-btn" id="chatAttach" onclick="app.toggleAttach()" title="إرفاق"><i class="fas fa-plus"></i></button>
-            <button class="mic-btn" id="chatMic" onclick="app.toggleVoice()" title="رسالة صوتية"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2z"/></svg></button>
-            <button id="chatSend" onclick="app.sendChatMessage()"><i class="fas fa-paper-plane"></i></button>
+            <div class="chat-field">
+                <button class="cf-ico" id="chatCameraBtn" onclick="app.attachCamera()" title="كاميرا"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M9 3 7.17 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.17L15 3H9zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>
+                <button class="cf-ico" id="chatAttach" onclick="app.toggleAttach()" title="إرفاق"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></svg></button>
+                <textarea id="chatInput" rows="1" placeholder="مراسلة" oninput="app.chatInputChanged()" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();app.onChatAction();}"></textarea>
+                <button class="cf-ico" id="chatEmojiBtn" onclick="app.toggleEmoji()" title="إيموجي"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm-3.5-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM12 17.5c2.3 0 4.2-1.4 4.9-3.5H7.1c.7 2.1 2.6 3.5 4.9 3.5z"/></svg></button>
+            </div>
+            <button class="chat-act" id="chatSend" onclick="app.onChatAction()" title="رسالة صوتية"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2z"/></svg></button>
         </div>
         </div>
 </div>
@@ -3338,6 +3352,9 @@ const app = {
         const h = vv ? vv.height : window.innerHeight;
         el.style.top = barH + 'px';
         el.style.height = Math.max(220, Math.round(h - barH)) + 'px';
+        // الكيبورد مفتوح: الحقل يلزق فيه من غير فراغ
+        const kbOpen = (window.innerHeight - h) > 120;
+        el.classList.toggle('kb-open', kbOpen);
         const box = document.getElementById('chatMsgs');
         if (box) box.scrollTop = box.scrollHeight;
     },
@@ -3661,6 +3678,49 @@ const app = {
         const n = Math.max(0, Math.round(Number(sec) || 0));
         return Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2);
     },
+    onChatAction() {
+        const input = document.getElementById('chatInput');
+        const hasText = input && (input.value || '').trim().length > 0;
+        if (hasText) { app.sendChatMessage(); return; }
+        app.toggleVoice();
+    },
+    chatInputChanged() {
+        const input = document.getElementById('chatInput');
+        const act = document.getElementById('chatSend');
+        if (input) { input.style.height = 'auto'; input.style.height = Math.min(110, input.scrollHeight) + 'px'; }
+        const hasText = input && (input.value || '').trim().length > 0;
+        const cam = document.getElementById('chatCameraBtn');
+        if (cam) cam.style.display = hasText ? 'none' : 'flex';
+        if (act) {
+            act.innerHTML = hasText ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>' : '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2z"/></svg>';
+            act.style.background = hasText ? '#25D366' : '#25D366';
+            act.title = hasText ? 'إرسال' : 'رسالة صوتية';
+        }
+        const pop = document.getElementById('emojiPop');
+        if (pop && !hasText) pop.classList.remove('show');
+        app.markTyping();
+    },
+    toggleEmoji() {
+        const pop = document.getElementById('emojiPop');
+        if (!pop) return;
+        if (!pop.dataset.ready) {
+            const list = ['😀','😁','😂','🤣','😊','😍','😘','😎','🤔','😅','🙏','👍','❤️','🔥','🌹','✨','🎉','😢','😡','😴','🤝','👏','💐','🕌','📖','✍️','🌙','☕','🙌','💔'];
+            pop.innerHTML = list.map(e => '<button type="button" onclick="app.insertEmoji(\'' + e + '\')">' + e + '</button>').join('');
+            pop.dataset.ready = '1';
+        }
+        pop.classList.toggle('show');
+    },
+    insertEmoji(e) {
+        const input = document.getElementById('chatInput');
+        if (!input) return;
+        const start = input.selectionStart === null ? input.value.length : input.selectionStart;
+        const end = input.selectionEnd === null ? input.value.length : input.selectionEnd;
+        input.value = input.value.slice(0, start) + e + input.value.slice(end);
+        const pos = start + e.length;
+        try { input.setSelectionRange(pos, pos); } catch (err) {}
+        app.chatInputChanged();
+        input.focus();
+    },
     toggleVoice() {
         if (app._rec && app._rec.state === 'recording') { app.stopVoice(true); return; }
         app.startVoice();
@@ -3679,7 +3739,7 @@ const app = {
             rec.start();
             app._rec = rec;
             const bar = document.getElementById('chatRec');
-            const mic = document.getElementById('chatMic');
+            const mic = document.getElementById('chatSend');
             if (bar) bar.classList.add('show');
             if (mic) mic.classList.add('rec');
             if (app._recTimer) clearInterval(app._recTimer);
@@ -3698,7 +3758,7 @@ const app = {
         const finish = async () => {
             if (app._recTimer) { clearInterval(app._recTimer); app._recTimer = null; }
             const bar = document.getElementById('chatRec');
-            const mic = document.getElementById('chatMic');
+            const mic = document.getElementById('chatSend');
             if (bar) bar.classList.remove('show');
             if (mic) mic.classList.remove('rec');
             if (app._recStream) { app._recStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); app._recStream = null; }
@@ -3742,6 +3802,7 @@ const app = {
         else if (extra && extra.contactTel) preview = '👤 ' + (extra.contactName || extra.contactTel);
         else if (extra && extra.contactUid) preview = '👤 ' + (extra.contactName || 'جهة اتصال');
         if (input) input.value = '';
+        app.chatInputChanged();
         const msg = { senderId: me.uid, senderName: me.username || '', text: clean, createdAt: now };
         if (extra) Object.assign(msg, extra);
         try {
