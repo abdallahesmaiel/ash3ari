@@ -384,6 +384,17 @@
         .reset-msg { font-size: 12.5px; line-height: 1.7; border-radius: 10px; padding: 10px 12px; margin: 2px 0 12px; }
         .reset-msg.ok { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
         .reset-msg.warn { background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; }
+
+        /* ===== إشعارات الموبايل ===== */
+        .push-card { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid rgba(212,165,116,.4); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 12px; box-shadow: var(--shadow-sm); }
+        .push-card i { color: var(--primary); font-size: 18px; }
+        .push-card div { flex: 1; }
+        .push-card strong { display: block; font-size: 13px; color: var(--primary-dark); }
+        .push-card span { display: block; font-size: 11.5px; color: var(--gray); line-height: 1.6; }
+        .push-card button { border: 0; background: var(--gradient-1); color: #fff; font-family: 'Cairo', sans-serif; font-size: 12.5px; font-weight: 700; padding: 8px 16px; border-radius: 999px; cursor: pointer; flex: none; }
+        .push-card.on { border-color: rgba(5,150,105,.35); }
+        .push-card.on i { color: var(--green); }
+        .push-card.on button { background: #f3f4f6; color: var(--gray); }
     </style>
 </head>
 <body>
@@ -509,6 +520,7 @@
             <h2 class="page-title"><i class="fas fa-bell" style="color:var(--primary);"></i>مركز الإشعارات</h2>
             <button class="mark-all-btn" onclick="app.markAllRead()"><i class="fas fa-envelope-open"></i> تحديد الكل كمقروء</button>
         </div>
+        <div id="pushCard"></div>
         <div id="notifList"></div>
     </div>
 </div>
@@ -710,6 +722,7 @@ const auth = firebase.auth();
 const db = firebase.database();
 
 const ADMIN_EMAIL = "admin@ash3ari.com";
+const PUSH_PUBLIC_KEY = "BLR3sjPyZXsq912qrILhyegtYbYcqDZi0PQpFuAvbCWtjujZGAQazXwFRFqDTF-MdIolwD--fKAJZAszAfw7Q0g";
 
 const app = {
     currentUser: null,
@@ -960,7 +973,7 @@ const app = {
 
         if (page === 'home') app.loadPosts();
         if (page === 'profile') app.loadProfile();
-        if (page === 'notifications') app.loadNotifications();
+        if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); }
         if (page === 'verification') app.checkVerifStatus();
         if (page === 'admin') { app.loadAdminRequests(); app.markAdminAlertsRead(); }
         if (page === 'search') app.loadAllPostsForSearch();
@@ -1176,9 +1189,11 @@ const app = {
             likes[app.currentUser.uid] = reactionType;
             const postSnap = await db.ref(`posts/${postId}`).once('value');
             if(postSnap.exists() && postSnap.val().userId !== app.currentUser.uid) {
-                db.ref(`notifications/${postSnap.val().userId}/${Date.now()}`).set({
+                const reactNotifId = String(Date.now());
+                const reactBody = app.currentUser.username + ' تفاعل مع قصيدتك' + (postSnap.val().title ? ' — «' + postSnap.val().title + '»' : '');
+                db.ref(`notifications/${postSnap.val().userId}/${reactNotifId}`).set({
                     type: reactionType, fromUser: app.currentUser.username, postId: postId, postTitle: postSnap.val().title || '', read: false, createdAt: new Date().toISOString()
-                });
+                }).then(() => app.pushNotify(postSnap.val().userId, { notificationId: reactNotifId, body: reactBody })).catch(() => {});
             }
         }
         await db.ref(`posts/${postId}`).update({ likes, likesCount: Object.keys(likes).length });
@@ -1586,6 +1601,93 @@ const app = {
         if (btn) btn.disabled = false;
     },
 
+    // ===== إشعارات الموبايل (Web Push) =====
+    pushSupported() { return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); },
+    async pushState() {
+        if (!app.pushSupported()) return 'unsupported';
+        if (Notification.permission === 'denied') return 'denied';
+        try {
+            const reg = await navigator.serviceWorker.getRegistration();
+            const sub = reg && await reg.pushManager.getSubscription();
+            return sub ? 'on' : 'off';
+        } catch (e) { return 'off'; }
+    },
+    pushKeyToBytes(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const b64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(b64);
+        const out = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+        return out;
+    },
+    pushSubKey(sub) {
+        const json = sub && sub.toJSON ? sub.toJSON() : (sub || {});
+        return String(json.endpoint || '').replace(/[^A-Za-z0-9]/g, '').slice(-24) || 'device';
+    },
+    async savePushSubscription(sub) {
+        const json = sub.toJSON ? sub.toJSON() : sub;
+        await db.ref('pushSubscriptions/' + app.currentUser.uid + '/' + app.pushSubKey(sub)).set({
+            endpoint: json.endpoint,
+            keys: json.keys || {},
+            createdAt: new Date().toISOString(),
+            ua: (navigator.userAgent || '').slice(0, 90)
+        });
+    },
+    async removePushSubscription(sub) {
+        try { await db.ref('pushSubscriptions/' + app.currentUser.uid + '/' + app.pushSubKey(sub)).remove(); } catch (e) {}
+    },
+    async enablePush() {
+        if (!app.pushSupported()) { app.showCustomPopup('error', 'غير مدعوم', 'المتصفح ده مش بيدعم إشعارات الموبايل.'); return; }
+        try {
+            const perm = await Notification.requestPermission();
+            if (perm !== 'granted') { app.renderPushCard(); return; }
+            const reg = await navigator.serviceWorker.ready;
+            let sub = await reg.pushManager.getSubscription();
+            if (!sub) {
+                sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: app.pushKeyToBytes(PUSH_PUBLIC_KEY) });
+            }
+            await app.savePushSubscription(sub);
+            app.renderPushCard();
+            app.showCustomPopup('success', 'تم التفعيل', 'هيوصلك إشعار على الموبايل لما حد يتفاعل مع قصايدك.');
+        } catch (e) {
+            app.showCustomPopup('error', 'تعذر التفعيل', 'جرّب تفتح الموقع من كروم وتضغط تفعيل تاني.');
+        }
+    },
+    async disablePush() {
+        try {
+            const reg = await navigator.serviceWorker.getRegistration();
+            const sub = reg && await reg.pushManager.getSubscription();
+            if (sub) { await app.removePushSubscription(sub); await sub.unsubscribe(); }
+        } catch (e) {}
+        app.renderPushCard();
+    },
+    async renderPushCard() {
+        const box = document.getElementById('pushCard');
+        if (!box || !app.currentUser) return;
+        const state = await app.pushState();
+        if (state === 'unsupported') { box.innerHTML = ''; return; }
+        if (state === 'on') {
+            box.innerHTML = '<div class="push-card on"><i class="fas fa-bell"></i><div><strong>إشعارات الموبايل مفعّلة</strong><span>هيوصلك إشعار على الجهاز ده لما حد يتفاعل مع قصايدك.</span></div><button onclick="app.disablePush()">إيقاف</button></div>';
+        } else if (state === 'denied') {
+            box.innerHTML = '<div class="push-card"><i class="fas fa-bell-slash"></i><div><strong>الإشعارات متوقفة من إعدادات المتصفح</strong><span>افتح إعدادات الموقع في كروم واسمح بالإشعارات، وبعدها ارجع هنا.</span></div></div>';
+        } else {
+            box.innerHTML = '<div class="push-card"><i class="fas fa-bell"></i><div><strong>فعّل إشعارات الموبايل</strong><span>دوسة واحدة، وهيوصلك إشعار على الجهاز لما حد يعلّق أو يتفاعل مع قصايدك.</span></div><button onclick="app.enablePush()">تفعيل</button></div>';
+        }
+    },
+    async pushNotify(toUid, payload) {
+        try {
+            if (!toUid || !payload || !payload.notificationId) return;
+            if (!app.currentUser || toUid === app.currentUser.uid) return;
+            if (!auth.currentUser) return;
+            const token = await auth.currentUser.getIdToken();
+            await fetch('/api/push', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ toUid: toUid, notificationId: payload.notificationId, title: payload.title || 'أشعاري', body: payload.body || '', url: payload.url || './index.html#notifications' })
+            });
+        } catch (e) {}
+    },
+
     changePhoto() { document.getElementById('editImage').click(); document.getElementById('editImage').onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) app.openCrop(f); }; },
     async uploadProfileImg(file) {
         try {
@@ -1785,6 +1887,14 @@ const app = {
             };
         });
         try { await db.ref().update(updates); } catch(e) {}
+        Object.keys(updates).forEach(path => {
+            const parts = path.split('/');
+            const uid = parts[1], nid = parts[2], rec = updates[path];
+            const body = rec.type === 'mention'
+                ? rec.fromUser + ' أشار إليك في تعليق' + (rec.postTitle ? ' — «' + rec.postTitle + '»' : '')
+                : rec.fromUser + ' علّق على قصيدتك' + (rec.postTitle ? ' — «' + rec.postTitle + '»' : '');
+            app.pushNotify(uid, { notificationId: nid, body: body });
+        });
     },
     loadNotifications() {
         db.ref(`notifications/${app.currentUser.uid}`).orderByChild('createdAt').once('value', (snap) => {
@@ -1904,9 +2014,11 @@ const app = {
             else { await db.ref(`users/${targetUid}`).update({ verified: false }); }
             await app.syncAuthorCopies(targetUid, { verified: nextStatus === 'approved' });
             
-            await db.ref(`notifications/${targetUid}/${Date.now()}`).set({
+            const adminNotifId = String(Date.now());
+            await db.ref(`notifications/${targetUid}/${adminNotifId}`).set({
                 type: nextStatus, fromUser: 'الإدارة والرقابة', postId: '', read: false, createdAt: new Date().toISOString()
             });
+            app.pushNotify(targetUid, { notificationId: adminNotifId, body: nextStatus === 'approved' ? 'تم قبول توثيق ديوانك 🎉' : 'تم رفض طلب التوثيق' });
             app.loadAdminRequests();
             app.showCustomPopup('success', 'اكتمل الإجراء', 'تم تحديث حالة طلب التوثيق وإرسال إشعار فوري للشاعر.');
         } catch(e){}

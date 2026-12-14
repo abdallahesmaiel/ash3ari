@@ -1,0 +1,7 @@
+{
+  "name": "ash3ari",
+  "private": true,
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}
