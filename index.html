@@ -1031,7 +1031,9 @@ const app = {
         if (!input.files || !input.files[0]) return;
         const img = document.getElementById('postImgPreview');
         img.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=';
+        app.imageProcessing = true;
         app.uploadedPostImageBase64 = await app.compressImage(input.files[0], 1400, 0.82);
+        app.imageProcessing = false;
         img.src = app.uploadedPostImageBase64;
         img.style.display = 'block';
     },
@@ -1039,6 +1041,10 @@ const app = {
         const title = document.getElementById('postTitle').value.trim();
         const type = document.getElementById('postType').value;
         const content = document.getElementById('postContent').value.trim();
+        if (app.imageProcessing) {
+            app.showCustomPopup('error', 'لحظة من فضلك', 'جاري تجهيز الصورة وضغطها، انتظر ثانية ثم اضغط نشر.');
+            return;
+        }
         if(!title || !content) {
             app.showCustomPopup('error', 'بيانات ناقصة', 'يرجى إدخال عنوان القصيدة وأبياتها أولاً');
             return;
