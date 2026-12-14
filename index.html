@@ -344,7 +344,7 @@
 
         /* ===== الدردشة: علامات التسليم، الحضور، الكتابة، الصوت ===== */
         .chat-head .hinfo span.typing { color: #1D9BF0; font-weight: 700; }
-        .ticks { display: inline-block; font-size: 10px; letter-spacing: -2px; margin-right: 4px; color: rgba(255,255,255,0.65); }
+        .ticks { display: inline-block; font-size: 11px; letter-spacing: -1px; color: rgba(255,255,255,0.8); }
         .ticks.read { color: #6FD3FF; }
         .mic-btn { width: 44px; height: 44px; border-radius: 50%; border: none; background: #f3e6d8; color: var(--primary); display: flex; align-items: center; justify-content: center; flex: 0 0 44px; }
         .mic-btn.rec { background: var(--red); color: #fff; }
@@ -393,7 +393,7 @@
         .msg.me { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-left-radius: 6px; }
         .msg.them { align-self: flex-start; background: #fff; color: var(--dark); border-bottom-right-radius: 6px; }
         .msg .mwho { display: block; font-size: 10px; font-weight: 700; color: var(--primary); margin-bottom: 2px; }
-        .msg .mt { display: block; font-size: 9px; opacity: 0.7; margin-top: 3px; text-align: left; }
+        .msg .mt { display: flex; align-items: center; gap: 4px; direction: ltr; justify-content: flex-start; font-size: 9px; opacity: 0.75; margin-top: 3px; }
         .chat-send { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
         .chat-send input { flex: 1; border: 1px solid rgba(139,69,19,0.18); border-radius: 24px; padding: 11px 14px; font-family: inherit; font-size: 14px; outline: none; background: #fff; color: var(--dark); }
         .chat-send button { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--primary); color: #fff; font-size: 16px; flex: 0 0 44px; }
@@ -3362,7 +3362,7 @@ const app = {
                 body = app.escapeHtml(m.text || '');
             }
             return '<div class="msg ' + (mine ? 'me' : 'them') + '">' + who + body +
-                '<span class="mt">' + app.chatTickHtml(m) + app.notifTime(m.createdAt) + '</span></div>';
+                '<span class="mt"><span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span></div>';
         }).join('');
         if (scroller) scroller.scrollTop = scroller.scrollHeight;
     },
