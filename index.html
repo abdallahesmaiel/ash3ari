@@ -95,9 +95,12 @@
 
         /* POST CARDS (HOME & WALLS) */
         .posts-container { max-width: 680px; margin: 20px auto; padding: 0 16px; }
-        .post-card { background: white; border-radius: var(--radius-lg); padding: 22px; margin-bottom: 20px; box-shadow: var(--shadow-md); transition: var(--transition); border: 1px solid rgba(139,69,19,0.05); }
+        .post-card { position: relative; background: white; border-radius: var(--radius-lg); padding: 22px; margin-bottom: 20px; box-shadow: var(--shadow-md); transition: var(--transition); border: 1px solid rgba(139,69,19,0.05); }
         .post-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
-        .post-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; position: relative; }
+        .post-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+        .post-header .ph-id { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+        .post-header .ph-id img, .post-header .info .name { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .post-header .poem-menu-btn { flex: none; margin-inline-start: auto; align-self: flex-start; margin-top: -4px; }
         .post-header img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2.5px solid var(--gold); box-shadow: var(--shadow-sm); }
         .post-header .info { flex: 1; }
         .post-header .info .name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; color: var(--dark); }
@@ -222,8 +225,7 @@
         .poet-actions { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
         .poet-actions .friend-btn { padding: 9px 18px; font-size: 12.5px; }
         .poet-poem { cursor: pointer; }
-        .post-header { cursor: pointer; }
-        .post-card.has-menu .post-header { padding-left: 42px; }
+
         .comment-img, .comment-username { cursor: pointer; }
         .comment-meta { display: flex; gap: 14px; margin-top: 4px; padding-right: 46px; align-items: center; }
         .comment-time { font-size: 11px; color: var(--gray); }
@@ -1598,14 +1600,16 @@ const app = {
             ` : '';
         const mine = app.currentUser && p.userId === app.currentUser.uid;
         const cardId = scope === 'feed' ? ('post-card-' + p.id) : ('post-card-' + scope + '-' + p.id);
-        return `<div class="post-card${mine ? ' has-menu' : ''}" id="${cardId}">
-                ${mine ? `<button class="poem-menu-btn" style="position:absolute;top:12px;left:12px;z-index:3" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>` : ''}
-                <div class="post-header" onclick="app.openPoet('${p.userId}')">
-                    <img src="${p.userImage || dImg}" loading="lazy" decoding="async" onerror="this.src='${dImg}'">
-                    <div class="info">
-                        <div class="name">${p.username}${p.verified ? ' <span class="verified-badge" title="شاعر موثق"><i class="fas fa-check"></i></span>' : ''}</div>
-                        <span class="type"><i class="fas fa-tag" style="font-size:10px; margin-left:4px;"></i>${p.type}</span>
+        return `<div class="post-card" id="${cardId}">
+                <div class="post-header">
+                    <div class="ph-id">
+                        <img src="${p.userImage || dImg}" loading="lazy" decoding="async" onerror="this.src='${dImg}'" role="button" tabindex="0" aria-label="ملف الشاعر" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">
+                        <div class="info">
+                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">${p.username}${p.verified ? ' <span class="verified-badge" title="شاعر موثق"><i class="fas fa-check"></i></span>' : ''}</div>
+                            <span class="type"><i class="fas fa-tag" style="font-size:10px; margin-left:4px;"></i>${p.type}</span>
+                        </div>
                     </div>
+                    ${mine ? `<button class="poem-menu-btn" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>` : ''}
                 </div>
                 <h3 class="post-title">${p.title}</h3>
                 <div style="display:flex; gap:12px; align-items:center; margin-bottom:6px;">
@@ -1693,10 +1697,14 @@ const app = {
 
     countView(postId) {
         if (!postId) return;
-        const key = 'ash3ari_seen_' + postId;
+        // صاحب القصيدة مش بيتحسب له قراءة على قصيدته
+        const post = app.findPost(postId);
+        if (post && app.currentUser && post.userId === app.currentUser.uid) return;
+        // كل متصفح بيتحسب مرة واحدة بس للقصيدة، مش كل فتحة صفحة
+        const key = 'ash3ari_viewed_' + postId;
         try {
-            if (sessionStorage.getItem(key)) return;
-            sessionStorage.setItem(key, '1');
+            if (localStorage.getItem(key)) return;
+            localStorage.setItem(key, '1');
         } catch(e) { return; }
         try { db.ref('views/' + postId).transaction(v => (Number(v) || 0) + 1); } catch(e) {}
     },
