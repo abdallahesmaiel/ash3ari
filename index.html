@@ -365,6 +365,59 @@
         .vfill { display: block; height: 100%; width: 0; background: currentColor; }
         .vdur { font-size: 11px; opacity: 0.85; flex: 0 0 auto; }
 
+
+        /* ===== مرفقات الدردشة وقائمة الرسالة ===== */
+        .attach-sheet { position: fixed; z-index: 400; display: none; flex-direction: column; gap: 2px; background: #fff; border: 1px solid #eee7de; border-radius: 16px; box-shadow: 0 12px 30px rgba(0,0,0,.18); padding: 6px; min-width: 170px; }
+        .attach-sheet.show { display: flex; }
+        .attach-sheet button { display: flex; align-items: center; gap: 10px; border: 0; background: none; font-family: 'Cairo', sans-serif; font-size: 13px; color: var(--dark); padding: 10px 12px; border-radius: 10px; text-align: right; }
+        .attach-sheet button:active { background: var(--light); }
+        .attach-sheet svg, .attach-sheet i { width: 18px; height: 18px; color: var(--primary); flex: none; }
+        .msg-menu { position: fixed; z-index: 401; display: none; background: #fff; border: 1px solid #eee7de; border-radius: 14px; box-shadow: 0 10px 26px rgba(0,0,0,.18); padding: 5px; min-width: 130px; }
+        .msg-menu.show { display: block; }
+        .msg-menu button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; font-family: 'Cairo', sans-serif; font-size: 13px; color: var(--dark); padding: 9px 12px; border-radius: 9px; text-align: right; }
+        .msg-menu button:active { background: var(--light); }
+        .msg-menu button.danger { color: var(--red); }
+        .msg-edit { position: fixed; inset: 0; z-index: 402; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); padding: 18px; }
+        .msg-edit.show { display: flex; }
+        .msg-edit-box { background: #fff; border-radius: 16px; padding: 14px; width: 100%; max-width: 420px; }
+        .msg-edit-box textarea { width: 100%; min-height: 90px; border: 1px solid #eee7de; border-radius: 12px; padding: 10px; font-family: 'Cairo', sans-serif; font-size: 14px; box-sizing: border-box; resize: vertical; }
+        .msg-edit-box .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+        .msg-edit-box .row button { border: 0; border-radius: 999px; padding: 8px 16px; font-family: 'Cairo', sans-serif; font-size: 12.5px; font-weight: 700; }
+        .msg-edit-box .row .save { background: var(--gradient-1); color: #fff; }
+        .msg-edit-box .row .cancel { background: #f3f4f6; color: var(--gray); }
+        .msg .mimg { display: block; max-width: 100%; width: 220px; border-radius: 12px; margin-bottom: 4px; }
+        .msg .mfile { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; background: rgba(0,0,0,.08); border-radius: 10px; padding: 8px 10px; margin-bottom: 4px; }
+        .msg.me .mfile { background: rgba(255,255,255,.18); }
+        .msg .mfile i { font-size: 18px; }
+        .msg .mfile .fname { font-size: 12.5px; font-weight: 700; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .msg .mfile .fsize { font-size: 10.5px; opacity: .8; }
+        .msg .mloc { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; }
+        .msg .mloc .pin { width: 30px; height: 30px; border-radius: 50%; background: rgba(0,0,0,.1); display: flex; align-items: center; justify-content: center; flex: none; }
+        .msg.me .mloc .pin { background: rgba(255,255,255,.22); }
+        .msg .mcontact { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; }
+        .msg .mcontact img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+        .msg .mcontact .cname { font-size: 13px; font-weight: 700; }
+        .msg .medited { font-size: 9px; opacity: .7; }
+        @media (max-width: 380px) {
+            .comments-section { padding: 8px; }
+            .comment-img { width: 30px; height: 30px; }
+            .comment-bubble { padding: 8px 10px; max-width: calc(100% - 40px); }
+            .comment-username { font-size: 12px; }
+            .comment-text { font-size: 12.5px; overflow-wrap: anywhere; }
+            .comment-text .mention { font-size: 11.5px; padding: 1px 7px 1px 3px; }
+            .comment-actions { gap: 6px; flex-wrap: wrap; }
+            .comment-actions button { font-size: 11px; }
+            .comment-actions .c-time { font-size: 10px; }
+            .comment-replies { margin: 4px 8px 6px 0; padding: 6px 8px 2px 6px; }
+            .comment-reply-row .comment-img-sm { width: 24px; height: 24px; }
+            .comment-reply-body .comment-text { font-size: 12px; }
+            .comments-sort { gap: 8px; }
+            .comments-sort button { font-size: 11px; }
+            .comments-list { max-height: 50vh; }
+            .mention-pick button { font-size: 11px; padding: 3px 8px; }
+            .post-card { padding: 10px; }
+        }
+
         /* ===== الدردشة ===== */
         .chat-tools { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
         .chat-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border-radius: 14px; box-shadow: var(--shadow-sm); margin-bottom: 8px; cursor: pointer; }
@@ -755,8 +808,24 @@
             <button class="ghost" onclick="app.stopVoice(false)">إلغاء</button>
             <button onclick="app.stopVoice(true)">إرسال</button>
         </div>
+        <div class="attach-sheet" id="attachSheet">
+            <button onclick="app.attachPhoto()"><i class="fas fa-image"></i> صورة</button>
+            <button onclick="app.attachFile()"><i class="fas fa-folder-open"></i> ملف</button>
+            <button onclick="app.attachLocation()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg> الموقع</button>
+            <button onclick="app.attachContact()"><i class="fas fa-address-card"></i> جهة اتصال</button>
+        </div>
+        <input type="file" id="chatPhotoInput" accept="image/*" style="display:none" onchange="app.sendChatPhoto(this)">
+        <input type="file" id="chatFileInput" style="display:none" onchange="app.sendChatFile(this)">
+        <div class="msg-menu" id="msgMenu"></div>
+        <div class="msg-edit" id="msgEdit">
+            <div class="msg-edit-box">
+                <textarea id="msgEditText"></textarea>
+                <div class="row"><button class="cancel" onclick="app.closeMsgEdit()">إلغاء</button><button class="save" onclick="app.saveMsgEdit()">حفظ</button></div>
+            </div>
+        </div>
         <div class="chat-send">
             <input id="chatInput" placeholder="اكتب رسالة..." oninput="app.markTyping()" onkeydown="if(event.key==='Enter'){event.preventDefault();app.sendChatMessage();}">
+            <button class="mic-btn" id="chatAttach" onclick="app.toggleAttach()" title="إرفاق"><i class="fas fa-plus"></i></button>
             <button class="mic-btn" id="chatMic" onclick="app.toggleVoice()" title="رسالة صوتية"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2z"/></svg></button>
             <button id="chatSend" onclick="app.sendChatMessage()"><i class="fas fa-paper-plane"></i></button>
         </div>
@@ -3267,6 +3336,178 @@ const app = {
         const box = document.getElementById('chatMsgs');
         if (box) box.scrollTop = box.scrollHeight;
     },
+    toggleAttach() {
+        const sheet = document.getElementById('attachSheet');
+        const btn = document.getElementById('chatAttach');
+        if (!sheet) return;
+        if (sheet.classList.contains('show')) { sheet.classList.remove('show'); return; }
+        const r = btn.getBoundingClientRect();
+        sheet.style.left = Math.max(8, r.left) + 'px';
+        sheet.style.bottom = (window.innerHeight - r.top + 6) + 'px';
+        sheet.classList.add('show');
+        const close = (e) => { if (!sheet.contains(e.target) && e.target !== btn) { sheet.classList.remove('show'); document.removeEventListener('click', close, true); } };
+        setTimeout(() => document.addEventListener('click', close, true), 10);
+    },
+    attachPhoto() {
+        document.getElementById('attachSheet').classList.remove('show');
+        const i = document.getElementById('chatPhotoInput'); i.value = ''; i.click();
+    },
+    attachFile() {
+        document.getElementById('attachSheet').classList.remove('show');
+        const i = document.getElementById('chatFileInput'); i.value = ''; i.click();
+    },
+    async sendChatPhoto(input) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        app.showChatBusy('بترفع الصورة...');
+        try {
+            const dataUrl = await app.compressImage(file, 1200, 0.85);
+            const blob = await app.dataUrlToBlob(dataUrl);
+            const up = blob ? await app.uploadPhoto(blob) : null;
+            if (!up || !up.url) { app.hideChatBusy(); app.showCustomPopup('error', 'الصورة مارفعتش', 'جرّب تاني بعد لحظة.'); return; }
+            app.hideChatBusy();
+            app.sendChatMessage({ imageUrl: app.cdnUrl(up.url, 900) });
+        } catch (e) { app.hideChatBusy(); }
+    },
+    async sendChatFile(input) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        if (file.size > 15 * 1024 * 1024) { app.showCustomPopup('error', 'الملف كبير', 'أقصى حجم 15 ميجا.'); return; }
+        app.showChatBusy('بترفع الملف...');
+        const up = await app.uploadRaw(file);
+        app.hideChatBusy();
+        if (!up || !up.url) { app.showCustomPopup('error', 'الملف مارفعش', 'جرّب تاني بعد لحظة.'); return; }
+        app.sendChatMessage({ fileUrl: up.url, fileName: file.name || 'ملف', fileSize: file.size || 0 });
+    },
+    attachLocation() {
+        document.getElementById('attachSheet').classList.remove('show');
+        if (!navigator.geolocation) { app.showCustomPopup('error', 'مش مدعوم', 'جهازك مبيسمحش بتحديد الموقع من الموقع.'); return; }
+        app.showChatBusy('بنجيب موقعك...');
+        navigator.geolocation.getCurrentPosition((pos) => {
+            app.hideChatBusy();
+            app.sendChatMessage({ lat: Number(pos.coords.latitude.toFixed(6)), lng: Number(pos.coords.longitude.toFixed(6)) });
+        }, () => {
+            app.hideChatBusy();
+            app.showCustomPopup('error', 'الموقع مقفول', 'لازم تسمح للموقع يعرف مكانك من إعدادات المتصفح.');
+        }, { enableHighAccuracy: true, timeout: 12000 });
+    },
+    attachContact() {
+        document.getElementById('attachSheet').classList.remove('show');
+        const list = Object.keys(app._friends || {}).map(uid => Object.assign({ uid: uid }, app._friends[uid] || {}));
+        const sheet = document.getElementById('attachSheet');
+        if (!list.length) { app.showCustomPopup('info', 'مفيش أصدقاء', 'ضيف صديق الأول من صفحة الأصدقاء، وبعدها تقدر تشارك جهة اتصاله.'); return; }
+        sheet.innerHTML = list.slice(0, 30).map(f =>
+            '<button onclick="app.sendContactCard(\'' + f.uid + '\')"><img src="' + app.escapeHtml(f.image || app._chatDImg) + '" style="width:18px;height:18px;border-radius:50%;object-fit:cover"> ' + app.escapeHtml(f.name || '') + '</button>').join('');
+        const btn = document.getElementById('chatAttach');
+        const r = btn.getBoundingClientRect();
+        sheet.style.left = Math.max(8, r.left) + 'px';
+        sheet.style.bottom = (window.innerHeight - r.top + 6) + 'px';
+        sheet.classList.add('show');
+    },
+    sendContactCard(uid) {
+        const sheet = document.getElementById('attachSheet');
+        sheet.classList.remove('show');
+        const f = (app._friends || {})[uid] || {};
+        app.sendChatMessage({ contactUid: uid, contactName: f.name || '', contactImage: f.image || '' });
+        setTimeout(() => { sheet.innerHTML = app.attachSheetDefaultHtml(); }, 200);
+    },
+    attachSheetDefaultHtml() {
+        return '<button onclick="app.attachPhoto()"><i class="fas fa-image"></i> صورة</button>' +
+            '<button onclick="app.attachFile()"><i class="fas fa-folder-open"></i> ملف</button>' +
+            '<button onclick="app.attachLocation()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg> الموقع</button>' +
+            '<button onclick="app.attachContact()"><i class="fas fa-address-card"></i> جهة اتصال</button>';
+    },
+    async uploadRaw(file) {
+        try {
+            const idToken = await auth.currentUser.getIdToken();
+            const signRes = await fetch('https://ash3ari.vercel.app/api/sign-upload', { method: 'POST', headers: { Authorization: 'Bearer ' + idToken } });
+            if (!signRes.ok) return null;
+            const sign = await signRes.json();
+            const form = new FormData();
+            form.append('file', file);
+            form.append('api_key', sign.api_key);
+            form.append('timestamp', sign.timestamp);
+            form.append('folder', sign.folder);
+            form.append('signature', sign.signature);
+            const upRes = await fetch('https://api.cloudinary.com/v1_1/' + sign.cloud_name + '/raw/upload', { method: 'POST', body: form });
+            if (!upRes.ok) return null;
+            const out = await upRes.json();
+            return out && out.secure_url ? { url: out.secure_url } : null;
+        } catch (e) { return null; }
+    },
+    showChatBusy(text) {
+        let el = document.getElementById('chatBusy');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'chatBusy';
+            el.className = 'chat-rec show';
+            el.style.background = '#fff8ec';
+            el.style.color = 'var(--primary)';
+            el.style.borderColor = 'rgba(139,69,19,.2)';
+            const foot = document.querySelector('.chat-foot');
+            if (foot) foot.insertBefore(el, foot.firstChild);
+        }
+        el.innerHTML = '<span class="dot" style="background:var(--primary)"></span><span>' + app.escapeHtml(text) + '</span>';
+    },
+    hideChatBusy() {
+        const el = document.getElementById('chatBusy');
+        if (el) el.remove();
+    },
+    chatMsgMenu(el, id) {
+        if (!app.currentUser) return;
+        const m = (app._chatRows || {})[id];
+        if (!m || m.senderId !== app.currentUser.uid) return;
+        const menu = document.getElementById('msgMenu');
+        const hasText = !!String(m.text || '').trim();
+        menu.innerHTML =
+            (hasText ? '<button onclick="app.openMsgEdit(\'' + id + '\')"><i class="fas fa-pen"></i> تعديل</button>' : '') +
+            '<button class="danger" onclick="app.deleteMsg(\'' + id + '\')"><i class="fas fa-trash-can"></i> حذف</button>';
+        const r = el.getBoundingClientRect();
+        menu.style.left = Math.min(window.innerWidth - 150, Math.max(8, r.left)) + 'px';
+        menu.style.top = Math.min(window.innerHeight - 110, r.bottom + 4) + 'px';
+        menu.classList.add('show');
+        const close = (e) => { if (!menu.contains(e.target)) { menu.classList.remove('show'); document.removeEventListener('click', close, true); } };
+        setTimeout(() => document.addEventListener('click', close, true), 10);
+    },
+    openMsgEdit(id) {
+        document.getElementById('msgMenu').classList.remove('show');
+        const m = (app._chatRows || {})[id];
+        if (!m) return;
+        app._editMsgId = id;
+        document.getElementById('msgEditText').value = m.text || '';
+        document.getElementById('msgEdit').classList.add('show');
+        setTimeout(() => document.getElementById('msgEditText').focus(), 100);
+    },
+    closeMsgEdit() {
+        app._editMsgId = null;
+        document.getElementById('msgEdit').classList.remove('show');
+    },
+    async saveMsgEdit() {
+        const id = app._editMsgId, cid = app._chatCid;
+        const text = (document.getElementById('msgEditText').value || '').trim();
+        if (!id || !cid) return;
+        if (!text) { app.showCustomPopup('error', 'الرسالة فاضية', 'اكتب نص الرسالة الأول.'); return; }
+        try {
+            await db.ref('messages/' + cid + '/' + id).update({ text: text.slice(0, 4000), editedAt: Date.now() });
+        } catch (e) {
+            app.showCustomPopup('error', 'التعديل ماحصلش', 'جرّب تاني بعد لحظة.');
+            return;
+        }
+        app.closeMsgEdit();
+    },
+    deleteMsg(id) {
+        document.getElementById('msgMenu').classList.remove('show');
+        const cid = app._chatCid;
+        const m = (app._chatRows || {})[id];
+        if (!cid || !m) return;
+        app.showCustomPopup('confirm', 'حذف الرسالة', 'الرسالة هتتشال من عندك وعند الطرف التاني كمان.', async () => {
+            try { await db.ref('messages/' + cid + '/' + id).remove(); } catch (e) { return; }
+            const idx = (app._chatIndex || {})[cid];
+            if (idx && Number(idx.previewMsgAt) === Number(m.createdAt)) {
+                db.ref('userConversations/' + app.currentUser.uid + '/' + cid + '/preview').set('رسالة محذوفة').catch(() => {});
+            }
+        });
+    },
     paintChatHeader() {
         const el = document.getElementById('chatMembers');
         const m = app._chatMeta || {};
@@ -3353,7 +3594,15 @@ const app = {
             const mine = m.senderId === me;
             const who = (isGroup && !mine && m.senderName) ? '<span class="mwho">' + app.escapeHtml(m.senderName) + '</span>' : '';
             let body;
-            if (m.audioUrl) {
+            if (m.imageUrl) {
+                body = '<img class="mimg" src="' + app.escapeHtml(m.imageUrl) + '" alt="" loading="lazy" onclick="event.stopPropagation();window.open(this.src,\'_blank\')">' + (m.text ? '<div>' + app.escapeHtml(m.text) + '</div>' : '');
+            } else if (m.fileUrl) {
+                body = '<a class="mfile" href="' + app.escapeHtml(m.fileUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()"><i class="fas fa-folder-open"></i><span><span class="fname">' + app.escapeHtml(m.fileName || 'ملف') + '</span><br><span class="fsize">' + app.humanSize(m.fileSize || 0) + '</span></span></a>';
+            } else if (m.lat !== undefined && m.lng !== undefined) {
+                body = '<a class="mloc" href="https://maps.google.com/?q=' + m.lat + ',' + m.lng + '" target="_blank" rel="noopener" onclick="event.stopPropagation()"><span class="pin"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg></span><span>الموقع<br><span style="font-size:10px;opacity:.8">اضغط تفتح الخريطة</span></span></a>';
+            } else if (m.contactUid) {
+                body = '<a class="mcontact" onclick="event.stopPropagation();app.openPoet(\'' + m.contactUid + '\')"><img src="' + app.escapeHtml(m.contactImage || app._chatDImg) + '" alt=""><span><span class="cname">' + app.escapeHtml(m.contactName || 'شاعر') + '</span><br><span style="font-size:10px;opacity:.8">جهة اتصال</span></span></a>';
+            } else if (m.audioUrl) {
                 const dur = Number(m.audioDur || 0);
                 body = '<div class="voice"><button class="vplay" onclick="app.playVoice(this)"><span class="tri"></span></button>' +
                     '<span class="vbar"><span class="vfill"></span></span>' +
@@ -3362,10 +3611,16 @@ const app = {
             } else {
                 body = app.escapeHtml(m.text || '');
             }
-            return '<div class="msg ' + (mine ? 'me' : 'them') + '">' + who + body +
-                '<span class="mt"><span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span></div>';
+            return '<div class="msg ' + (mine ? 'me' : 'them') + '"' + (mine ? ' onclick="app.chatMsgMenu(this, \'' + m.id + '\')"' : '') + '>' + who + body +
+                '<span class="mt">' + (m.editedAt ? '<span class="medited">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span></div>';
         }).join('');
         if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    },
+    humanSize(bytes) {
+        const n = Number(bytes) || 0;
+        if (n < 1024) return n + ' بايت';
+        if (n < 1024 * 1024) return Math.round(n / 1024) + ' كيلو';
+        return (Math.round(n / (1024 * 1024) * 10) / 10) + ' ميجا';
     },
     voiceDur(sec) {
         const n = Math.max(0, Math.round(Number(sec) || 0));
@@ -3440,15 +3695,19 @@ const app = {
         const cid = app._chatCid;
         const me = app.currentUser;
         if (!cid || !me) return;
-        const audio = extra && extra.audioUrl ? extra : null;
         const text = input ? (input.value || '').trim() : '';
-        if (!audio && !text) return;
-        const clean = audio ? '' : text.slice(0, 4000);
+        if (!extra && !text) return;
+        const clean = extra ? '' : text.slice(0, 4000);
         const now = Date.now();
-        const preview = audio ? '🎤 رسالة صوتية' : clean.slice(0, 60);
+        let preview = clean.slice(0, 60);
+        if (extra && extra.audioUrl) preview = '🎤 رسالة صوتية';
+        else if (extra && extra.imageUrl) preview = '📷 صورة';
+        else if (extra && extra.fileUrl) preview = '📎 ' + (extra.fileName || 'ملف');
+        else if (extra && extra.lat !== undefined) preview = '📍 الموقع';
+        else if (extra && extra.contactUid) preview = '👤 ' + (extra.contactName || 'جهة اتصال');
         if (input) input.value = '';
         const msg = { senderId: me.uid, senderName: me.username || '', text: clean, createdAt: now };
-        if (audio) { msg.audioUrl = audio.audioUrl; msg.audioDur = Number(audio.audioDur || 0); }
+        if (extra) Object.assign(msg, extra);
         try {
             await db.ref('messages/' + cid).push(msg);
         } catch (e) {
