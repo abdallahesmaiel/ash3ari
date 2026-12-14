@@ -38,7 +38,8 @@
 
         /* TOP BAR */
         .top-bar { background: var(--white); padding: 12px 20px; box-shadow: var(--shadow-sm); position: sticky; top: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(139,69,19,0.1); }
-        .top-bar .brand { display: flex; align-items: center; gap: 10px; }
+        .top-bar .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .top-bar .brand:active { transform: scale(0.96); }
         .top-bar .brand .icon { width: 40px; height: 40px; border-radius: 11px; object-fit: cover; display: block; box-shadow: 0 4px 10px rgba(139,69,19,0.18); }
         .top-bar .brand .name { font-family: 'Amiri', serif; font-size: 24px; font-weight: 700; color: var(--primary-dark); letter-spacing: 0.5px; }
         .user-mini { display: flex; align-items: center; gap: 10px; background: #fdf8f4; padding: 4px 12px; border-radius: 20px; border: 1px solid rgba(212,165,116,0.3); }
@@ -378,7 +379,8 @@
         .top-search { flex: 1; display: flex; align-items: center; gap: 7px; background: #f3ece4; border-radius: 20px; padding: 8px 12px; margin: 0 10px; min-width: 0; }
         .top-search i { color: var(--gray); font-size: 13px; flex: none; }
         .top-search input { border: 0; background: none; outline: none; font-family: inherit; font-size: 13px; width: 100%; min-width: 0; color: var(--dark); }
-        .top-bar .user-mini { flex: none; }
+        .top-bar .user-mini { flex: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .top-bar .user-mini:active { transform: scale(0.96); }
         @media (max-width: 420px) { .top-bar .user-mini span { display: none; } }
         .poem-menu-btn { border: 0; background: #f6efe6; color: var(--primary-dark); width: 30px; height: 30px; border-radius: 50%; font-size: 16px; line-height: 1; font-weight: 900; }
         .poem-menu { position: fixed; z-index: 401; display: none; background: #fff; border: 1px solid #eee7de; border-radius: 14px; box-shadow: 0 10px 26px rgba(0,0,0,.18); padding: 5px; min-width: 140px; }
@@ -652,9 +654,9 @@
 <!-- ============ TOP BAR ============ -->
 <header class="top-bar" id="mainTopBar" style="display:none;">
     <div><button class="menu-btn" onclick="app.toggleMenu()"><span></span><span></span><span></span></button></div>
-    <div class="brand"><img class="icon" src="logo-mark.png" alt="" width="34" height="34"></div>
+    <div class="brand" role="button" tabindex="0" aria-label="الرئيسية" onclick="app.navigate('home')" onkeydown="if(event.key==='Enter'){app.navigate('home');}"><img class="icon" src="logo-mark.png" alt="" width="34" height="34"></div>
     <div class="top-search"><i class="fas fa-magnifying-glass"></i><input id="topSearchInput" placeholder="ابحث في أشعاري..." onkeydown="if(event.key==='Enter'){event.preventDefault();app.topSearch();}"></div>
-    <div class="user-mini" id="userMini"></div>
+    <div class="user-mini" id="userMini" role="button" tabindex="0" aria-label="الملف الشخصي" onclick="app.navigate('profile')" onkeydown="if(event.key==='Enter'){app.navigate('profile');}"></div>
 </header>
 
 <!-- ============ SIDEBAR ============ -->
