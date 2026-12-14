@@ -3236,6 +3236,20 @@ const app = {
         if (d < 30) return d + ' أيام';
         try { return new Date(Number(at)).toLocaleDateString('ar-EG'); } catch (e) { return 'مدة'; }
     },
+    async chatMembers(cid) {
+        const cached = Object.keys((app._chatMeta || {}).members || {});
+        if (cached.length) return (app._chatMeta || {}).members || {};
+        try {
+            const snap = await db.ref('conversations/' + cid + '/members').once('value');
+            const members = snap.val() || {};
+            const names = {};
+            Object.keys(members).forEach(uid => { names[uid] = ((app._chatMeta || {}).members || {})[uid] || ''; });
+            app._chatMeta = app._chatMeta || {};
+            app._chatMeta.members = names;
+            app.paintChatHeader();
+            return names;
+        } catch (e) { return {}; }
+    },
     chatOtherUids() {
         const me = (app.currentUser || {}).uid;
         return Object.keys((app._chatMeta || {}).members || {}).filter(u => u !== me);
@@ -3441,7 +3455,7 @@ const app = {
             app.showCustomPopup('error', 'الرسالة ماوصلتش', 'حاول تاني بعد لحظة.');
             return;
         }
-        const members = Object.keys((app._chatMeta || {}).members || {});
+        const members = Object.keys(await app.chatMembers(cid));
         const upd = {};
         upd['conversations/' + cid + '/meta/updatedAt'] = now;
         upd['conversations/' + cid + '/meta/lastMessage'] = { text: preview, senderId: me.uid, senderName: me.username || '', at: now };
