@@ -367,6 +367,15 @@
         .frame-opt.f-gold { background: radial-gradient(circle, #fff 54%, #C5A572 55%, #C5A572 70%, #fff 71%); }
         .frame-opt.f-double { background: radial-gradient(circle, #fff 48%, #C5A572 49%, #C5A572 57%, #fff 58%, #C5A572 59%, #C5A572 67%, #fff 68%); }
         .frame-opt.f-ivory { background: radial-gradient(circle, #FBF1DE 60%, #EAD9BC 61%, #EAD9BC 78%, #fff 79%); }
+
+        /* ===== تنبيهات فورية داخل الموقع ===== */
+        .notif-toast { position: fixed; top: 14px; left: 50%; transform: translate(-50%, -140%); z-index: 500; background: var(--gradient-dark); color: #fff; border-radius: var(--radius-lg); padding: 12px 16px; display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow-xl); border: 1px solid rgba(212,165,116,.45); max-width: 92vw; cursor: pointer; transition: transform .35s cubic-bezier(.175,.885,.32,1.275); }
+        .notif-toast.show { transform: translate(-50%, 0); }
+        .notif-toast i { color: var(--secondary); font-size: 16px; }
+        .notif-toast strong { display: block; font-size: 13px; color: #fff; }
+        .notif-toast span { display: block; font-size: 12px; color: rgba(255,255,255,.75); }
+        .notif-post { color: var(--primary); font-weight: 700; }
+        .sidebar-menu a.has-alert::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-inline-start: 6px; box-shadow: 0 0 0 2px rgba(220,38,38,.25); }
     </style>
 </head>
 <body>
@@ -411,6 +420,7 @@
 </div>
 
 <!-- ============ LOGIN/REGISTER PAGE ============ -->
+<div class="notif-toast" id="notifToast"></div>
 <div class="page active" id="page-login">
     <div class="login-container">
         <div class="login-box">
@@ -702,6 +712,7 @@ const app = {
                 await app.loadCurrentUser(user);
                 app.showMainUI();
                 app.listenToUnreadNotificationsCount();
+                app.listenToAdminAlerts();
                 app._firstNav = true;
                 const wanted = (location.hash || '').replace('#', '');
                 app.navigate(document.getElementById('page-' + wanted) ? wanted : 'home');
@@ -929,7 +940,7 @@ const app = {
         if (page === 'profile') app.loadProfile();
         if (page === 'notifications') app.loadNotifications();
         if (page === 'verification') app.checkVerifStatus();
-        if (page === 'admin') app.loadAdminRequests();
+        if (page === 'admin') { app.loadAdminRequests(); app.markAdminAlertsRead(); }
         if (page === 'search') app.loadAllPostsForSearch();
     },
 
@@ -1144,7 +1155,7 @@ const app = {
             const postSnap = await db.ref(`posts/${postId}`).once('value');
             if(postSnap.exists() && postSnap.val().userId !== app.currentUser.uid) {
                 db.ref(`notifications/${postSnap.val().userId}/${Date.now()}`).set({
-                    type: reactionType, fromUser: app.currentUser.username, postId: postId, read: false, createdAt: new Date().toISOString()
+                    type: reactionType, fromUser: app.currentUser.username, postId: postId, postTitle: postSnap.val().title || '', read: false, createdAt: new Date().toISOString()
                 });
             }
         }
@@ -1307,11 +1318,7 @@ const app = {
             await db.ref(`posts/${postId}`).update({ commentsCount: count });
             
             const postSnap = await db.ref(`posts/${postId}`).once('value');
-            if(postSnap.exists() && postSnap.val().userId !== app.currentUser.uid) {
-                db.ref(`notifications/${postSnap.val().userId}/${Date.now()}`).set({
-                    type: 'comment', fromUser: app.currentUser.username, postId: postId, read: false, createdAt: new Date().toISOString()
-                });
-            }
+            await app.notifyComment(postId, postSnap.exists() ? postSnap.val() : {}, text);
         } catch(e){}
     },
 
@@ -1646,10 +1653,81 @@ const app = {
     listenToUnreadNotificationsCount() {
         if(!app.currentUser) return;
         db.ref(`notifications/${app.currentUser.uid}`).on('value', (snap) => {
-            let count = 0; if(snap.exists()) { snap.forEach(c => { if(c.val().read === false) count++; }); }
+            let count = 0, latest = null;
+            if(snap.exists()) {
+                snap.forEach(c => {
+                    const v = c.val() || {};
+                    if(v.read === false) { count++; if(!latest || String(v.createdAt) > String(latest.createdAt)) latest = v; }
+                });
+            }
             const badge = document.getElementById('notifBadge');
             badge.textContent = count; badge.classList.toggle('show', count > 0);
+            const previous = app._unreadCount;
+            app._unreadCount = count;
+            if(previous !== undefined && count > previous && latest) app.showNotifToast(latest);
         });
+    },
+    showNotifToast(n) {
+        const el = document.getElementById('notifToast');
+        if(!el || !n) return;
+        const inbox = document.getElementById('page-notifications');
+        if(inbox && inbox.classList.contains('active')) return;
+        const lines = { comment: 'رد جديد على قصيدتك', mention: 'أشار إليك في تعليق', approved: 'تم توثيق حسابك', rejected: 'تم رفض طلب التوثيق' };
+        el.innerHTML = '<i class="fas fa-bell"></i><div><strong>' + (n.fromUser || 'الإدارة') + '</strong><span>' + (lines[n.type] || 'تفاعل جديد على قصيدتك') + (n.postTitle ? ' — «' + n.postTitle + '»' : '') + '</span></div>';
+        el.classList.add('show');
+        clearTimeout(app._notifToastTimer);
+        app._notifToastTimer = setTimeout(() => el.classList.remove('show'), 4500);
+        el.onclick = () => { el.classList.remove('show'); app.navigate('notifications'); };
+    },
+    listenToAdminAlerts() {
+        if(!app.currentUser) return;
+        db.ref('adminNotifications').on('value', (snap) => {
+            let count = 0;
+            if(snap.exists()) snap.forEach(c => { if((c.val() || {}).read === false) count++; });
+            const link = document.getElementById('adminMenuLink');
+            if(link) link.classList.toggle('has-alert', count > 0);
+        });
+    },
+    async markAdminAlertsRead() {
+        try {
+            const snap = await db.ref('adminNotifications').once('value');
+            if(!snap.exists()) return;
+            const updates = {};
+            snap.forEach(c => { if((c.val() || {}).read === false) updates['adminNotifications/' + c.key + '/read'] = true; });
+            if(Object.keys(updates).length) await db.ref().update(updates);
+        } catch(e) {}
+    },
+    async notifyComment(postId, post, text) {
+        const me = app.currentUser;
+        if(!me) return;
+        const targets = new Set();
+        if(post.userId && post.userId !== me.uid) targets.add(post.userId);
+        try {
+            const snap = await db.ref('users').once('value');
+            const users = snap.val() || {};
+            Object.keys(users).forEach(uid => {
+                const name = (users[uid] || {}).username || '';
+                if(!name || uid === me.uid) return;
+                if(text.indexOf('@' + name) !== -1) targets.add(uid);
+            });
+        } catch(e) {}
+        if(!targets.size) return;
+        const when = new Date().toISOString();
+        const stamp = Date.now();
+        const updates = {};
+        targets.forEach(uid => {
+            const isOwner = uid === post.userId;
+            updates['notifications/' + uid + '/' + stamp + '-' + uid.slice(-4)] = {
+                type: isOwner ? 'comment' : 'mention',
+                fromUser: me.username,
+                postId: postId,
+                postTitle: post.title || '',
+                text: String(text).slice(0, 90),
+                read: false,
+                createdAt: when
+            };
+        });
+        try { await db.ref().update(updates); } catch(e) {}
     },
     loadNotifications() {
         db.ref(`notifications/${app.currentUser.uid}`).orderByChild('createdAt').once('value', (snap) => {
@@ -1658,12 +1736,12 @@ const app = {
             snap.forEach(c => { app.allNotifs.push({ id: c.key, ...c.val() }); });
             app.allNotifs.reverse();
             
-            const txts = { like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
+            const txts = { mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
             wrap.innerHTML = app.allNotifs.map(n => `
                 <div class="notif-card${n.read ? '':' unread'}" onclick="app.readNotif('${n.id}', '${n.postId || ''}')">
-                    <div class="notif-icon ${n.type}"><i class="${n.type==='comment'?'far fa-comment': (n.type==='approved'||n.type==='rejected'?'fas fa-certificate':'fas fa-heart')}"></i></div>
+                    <div class="notif-icon ${n.type}"><i class="${(n.type==='comment'||n.type==='mention')?'far fa-comment': (n.type==='approved'||n.type==='rejected'?'fas fa-certificate':'fas fa-heart')}"></i></div>
                     <div class="notif-body">
-                        <div class="text"><strong>${n.fromUser || 'الإدارة'}</strong> ${txts[n.type] || 'أرسل تنبيهاً جديداً.'}</div>
+                        <div class="text"><strong>${n.fromUser || 'الإدارة'}</strong> ${txts[n.type] || 'أرسل تنبيهاً جديداً.'}${n.postTitle ? ' <span class="notif-post">«' + n.postTitle + '»</span>' : ''}</div>
                         <div class="time">${new Date(n.createdAt).toLocaleDateString('ar-EG', {hour:'2-digit', minute:'2-digit'})}</div>
                     </div>
                 </div>
@@ -1701,6 +1779,10 @@ const app = {
             await db.ref(`verifications/${app.currentUser.uid}`).set({
                 userId: app.currentUser.uid, username: app.currentUser.username, email: app.currentUser.email,
                 idCardImage: image, notes: notes, status: 'pending', createdAt: new Date().toISOString()
+            });
+            await db.ref(`adminNotifications/${Date.now()}`).set({
+                type: 'verification_request', fromUser: app.currentUser.username,
+                userId: app.currentUser.uid, read: false, createdAt: new Date().toISOString()
             });
             app.checkVerifStatus();
             app.showCustomPopup('success', 'تم الإرسال', 'تم إرسال مستنداتك للإدارة بنجاح، جاري فحص طلب التوثيق.');
