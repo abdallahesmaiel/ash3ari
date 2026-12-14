@@ -1667,6 +1667,11 @@ const app = {
             if(previous !== undefined && count > previous && latest) app.showNotifToast(latest);
         });
     },
+    notifTime(value) {
+        const d = new Date(value);
+        if(!value || isNaN(d.getTime())) return '';
+        return d.toLocaleDateString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    },
     showNotifToast(n) {
         const el = document.getElementById('notifToast');
         if(!el || !n) return;
@@ -1733,7 +1738,7 @@ const app = {
         db.ref(`notifications/${app.currentUser.uid}`).orderByChild('createdAt').once('value', (snap) => {
             app.allNotifs = []; const wrap = document.getElementById('notifList');
             if(!snap.exists()) { wrap.innerHTML = '<div class="empty-state"><i class="fas fa-bell-slash"></i><p>صندوق إشعاراتك فارغ تماماً حالياً.</p></div>'; return; }
-            snap.forEach(c => { app.allNotifs.push({ id: c.key, ...c.val() }); });
+            snap.forEach(c => { const v = c.val() || {}; if(!v.type) return; app.allNotifs.push({ id: c.key, ...v }); });
             app.allNotifs.reverse();
             
             const txts = { mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
@@ -1742,7 +1747,7 @@ const app = {
                     <div class="notif-icon ${n.type}"><i class="${(n.type==='comment'||n.type==='mention')?'far fa-comment': (n.type==='approved'||n.type==='rejected'?'fas fa-certificate':'fas fa-heart')}"></i></div>
                     <div class="notif-body">
                         <div class="text"><strong>${n.fromUser || 'الإدارة'}</strong> ${txts[n.type] || 'أرسل تنبيهاً جديداً.'}${n.postTitle ? ' <span class="notif-post">«' + n.postTitle + '»</span>' : ''}</div>
-                        <div class="time">${new Date(n.createdAt).toLocaleDateString('ar-EG', {hour:'2-digit', minute:'2-digit'})}</div>
+                        <div class="time">${app.notifTime(n.createdAt)}</div>
                     </div>
                 </div>
             `).join('');
