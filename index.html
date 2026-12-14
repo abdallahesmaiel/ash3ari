@@ -3174,22 +3174,18 @@ const app = {
         const f = friends[otherUid] || {};
         const cid = app.chatCidFor(me.uid, otherUid);
         if (!(app._chatIndex || {})[cid]) {
+            // مفيش قراءة قبل الإنشاء: قاعدة القراءة بترفض أي محادثة إنت مش عضو فيها، والمحادثة الجديدة مش موجودة أصلاً.
+            // بنحاول ننشئها، ولو كانت موجودة أصلاً (الطرف التاني بدأ) قاعدة الكتابة بترفض وده عادي.
+            const now = Date.now();
+            const members = {}; members[me.uid] = true; members[otherUid] = true;
+            try { await db.ref('conversations/' + cid).set({ type: 'direct', members: members, meta: { createdAt: now, updatedAt: now } }); } catch (e) {}
             try {
-                const snap = await db.ref('conversations/' + cid).once('value');
-                if (!snap.exists()) {
-                    const now = Date.now();
-                    const members = {}; members[me.uid] = true; members[otherUid] = true;
-                    await db.ref('conversations/' + cid).set({ type: 'direct', members: members, meta: { createdAt: now, updatedAt: now } });
-                }
                 const names = {}; names[me.uid] = me.username || ''; names[otherUid] = f.name || '';
                 const upd = {};
                 upd['userConversations/' + me.uid + '/' + cid] = { type: 'direct', title: f.name || '', image: f.image || '', members: names, previewAt: 0 };
                 upd['userConversations/' + otherUid + '/' + cid] = { type: 'direct', title: me.username || '', image: me.profileImage || '', members: names, previewAt: 0 };
                 await db.ref().update(upd);
-            } catch (e) {
-                app.showCustomPopup('error', 'المحادثة مفتحتش', 'حاول تاني بعد لحظة.');
-                return;
-            }
+            } catch (e) {}
         }
         app.openChat(cid);
     },
