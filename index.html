@@ -182,6 +182,13 @@
         .friend-btn { border: 0; background: var(--gradient-1); color: #fff; font-family: 'Cairo', sans-serif; font-size: 12px; font-weight: 700; padding: 7px 14px; border-radius: 999px; cursor: pointer; flex: none; }
         .friend-btn.ghost { background: #f3f4f6; color: var(--gray); }
         .friend-btn[disabled] { opacity: .7; cursor: default; }
+        .most-read { margin: 0 0 14px; }
+        .most-read h4 { font-size: 13.5px; color: var(--primary-dark); margin: 0 0 8px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+        .most-read-row { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #eee7de; border-radius: var(--radius-md); padding: 9px 12px; margin-bottom: 7px; box-shadow: var(--shadow-sm); cursor: pointer; }
+        .most-read-row .mr-title { flex: 1; min-width: 0; font-family: Amiri, serif; font-size: 15px; color: var(--primary-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .most-read-row .mr-by { font-size: 10.5px; color: var(--gray); }
+        .most-read-row .mr-views { font-size: 11px; color: var(--primary); font-weight: 700; flex: none; }
+        .post-views { font-size: 11px; color: var(--gray); display: inline-flex; align-items: center; gap: 4px; }
         .poet-actions { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
         .poet-actions .friend-btn { padding: 9px 18px; font-size: 12.5px; }
         .poet-poem { cursor: pointer; }
@@ -463,6 +470,7 @@
         <a onclick="app.navigate('search')" id="lnk-search"><i class="fas fa-magnifying-glass"></i> البحث</a>
         <a onclick="app.navigate('notifications')" id="lnk-notifications"><i class="fas fa-bell"></i> الإشعارات</a>
         <a onclick="app.navigate('friends')" id="lnk-friends"><i class="fas fa-user-plus"></i> الأصدقاء</a>
+        <a onclick="app.navigate('favs')" id="lnk-favs"><i class="fas fa-floppy-disk"></i> مفضلتي</a>
         <a onclick="app.navigate('verification')" id="lnk-verification"><i class="fas fa-circle-check"></i> توثيق الحساب</a>
         <a onclick="app.navigate('profile')" id="lnk-profile"><i class="fas fa-user-gear"></i> الملف الشخصي</a>
         <a onclick="app.navigate('admin')" id="adminMenuLink" style="display:none;"><i class="fas fa-shield-halved"></i> لوحة التحكم</a>
@@ -517,6 +525,7 @@
 
 <!-- ============ HOME PAGE ============ -->
 <div class="page" id="page-home">
+    <div style="padding: 0 12px;"><div id="mostRead"></div></div>
     <main class="posts-container" id="postsContainer">
         <div class="loading-spinner"><i class="fas fa-circle-notch fa-spin"></i><p>جاري تحميل القصائد والمشاركات...</p></div>
     </main>
@@ -531,6 +540,7 @@
             <div class="search-tabs">
                 <button class="search-tab active" id="btnSearchType" onclick="app.switchSearchTab('type')">البحث بحسب التصنيف</button>
                 <button class="search-tab" id="btnSearchUser" onclick="app.switchSearchTab('user')">البحث باسم الشاعر</button>
+                <button class="search-tab" id="btnSearchVerse" onclick="app.switchSearchTab('verse')">البحث في الأبيات</button>
             </div>
             <div id="searchByType">
                 <select class="search-select" id="poetryType">
@@ -548,6 +558,9 @@
             <div id="searchByUser" style="display:none;">
                 <input class="search-input" id="usernameSearch" placeholder="اكتب اسم المستخدم أو الشاعر هنا...">
             </div>
+            <div id="searchByVerse" style="display:none;">
+                <input class="search-input" id="verseSearch" placeholder="اكتب كلمة أو جزء من بيت تفتكره...">
+            </div>
             <button class="search-btn" onclick="app.performSearch()"><i class="fas fa-magnifying-glass"></i> ابدأ البحث</button>
         </div>
         <p id="resultsInfo" style="display:none; color:var(--primary-dark); font-size:13px; font-weight:700; margin-bottom:10px;"></p>
@@ -564,6 +577,16 @@
         </div>
         <div id="pushCard"></div>
         <div id="notifList"></div>
+    </div>
+</div>
+
+<!-- ============ FAVOURITES PAGE ============ -->
+<div class="page" id="page-favs">
+    <div class="container">
+        <div class="page-header">
+            <h2 class="page-title"><i class="fas fa-floppy-disk" style="color:var(--primary);"></i>مفضلتي</h2>
+        </div>
+        <div id="favsList"></div>
     </div>
 </div>
 
@@ -859,6 +882,7 @@ const app = {
                 app.listenToAdminAlerts();
                 app.loadFriends();
                 app.loadPeople();
+                app.listenFavs();
                 app._firstNav = true;
                 const wanted = (location.hash || '').replace('#', '');
                 app.navigate(app._poetUid ? 'poet' : (app._deepLinkPost ? 'home' : (document.getElementById('page-' + wanted) ? wanted : 'home')));
@@ -1086,6 +1110,7 @@ const app = {
         if (page === 'profile') app.loadProfile();
         if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); }
         if (page === 'friends') app.loadFriends();
+        if (page === 'favs') app.loadFavs();
         if (page === 'poet') app.loadPoet();
         if (page === 'verification') app.checkVerifStatus();
         if (page === 'admin') { app.loadAdminRequests(); app.markAdminAlertsRead(); }
@@ -1253,6 +1278,9 @@ const app = {
                     </div>
                 </div>
                 <h3 class="post-title">${p.title}</h3>
+                <div style="display:flex; gap:12px; align-items:center; margin-bottom:6px;">
+                    <span class="post-views"><i class="fas fa-eye"></i> <span data-views-for="${p.id}">0</span> قراءة</span>
+                </div>
                 <div class="post-content">${p.content}</div>
                 ${(p.image || p.imageUrl) ? `<img src="${p.image || p.imageUrl}" class="post-image" alt="${p.title || 'قصيدة'}" loading="lazy" decoding="async">` : ''}
                 
@@ -1273,6 +1301,7 @@ const app = {
                         </div>
                     </div>
                     <button class="action-btn" onclick="app.toggleComments('${p.id}','feed')"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
+                    <button class="action-btn" onclick="app.toggleFav('${p.id}')"><i class="fas fa-floppy-disk"></i> <span data-fav-label="${p.id}">حفظ</span></button>
                     <button class="action-btn" onclick="app.openShareModal('${p.id}')"><i class="fas fa-share-nodes"></i> مشاركة</button>
                 </div>
                 ${app.commentsSectionHtml(p.id, 'feed')}
@@ -1295,6 +1324,10 @@ const app = {
             }
         }
 
+        app.observeViews();
+        app.loadViews();
+        app.syncFavLabels();
+
         // التعليقات اللي كانت مفتوحة تفضل مفتوحة، والمكان مايتنطش
         openCommentSections.forEach(id => {
             const m = String(id).match(/^comments-feed-(.+)$/);
@@ -1313,6 +1346,62 @@ const app = {
         }
     },
 
+    countView(postId) {
+        if (!postId) return;
+        const key = 'ash3ari_seen_' + postId;
+        try {
+            if (sessionStorage.getItem(key)) return;
+            sessionStorage.setItem(key, '1');
+        } catch(e) { return; }
+        try { db.ref('views/' + postId).transaction(v => (Number(v) || 0) + 1); } catch(e) {}
+    },
+    observeViews() {
+        if (!('IntersectionObserver' in window)) return;
+        try { if (app._viewObserver) app._viewObserver.disconnect(); } catch(e) {}
+        app._viewObserver = new IntersectionObserver((entries) => {
+            entries.forEach(e => {
+                if (!e.isIntersecting) return;
+                const id = (e.target.id || '').replace('post-card-', '');
+                app.countView(id);
+                try { app._viewObserver.unobserve(e.target); } catch(err) {}
+            });
+        }, { threshold: 0.6 });
+        document.querySelectorAll('#postsContainer .post-card').forEach(c => app._viewObserver.observe(c));
+    },
+    loadViews() {
+        db.ref('views').once('value').then((snap) => {
+            app._views = snap.val() || {};
+            document.querySelectorAll('[data-views-for]').forEach(el => {
+                const n = Number(app._views[el.getAttribute('data-views-for')] || 0);
+                el.textContent = n;
+            });
+            app.renderMostRead();
+        }).catch(() => {});
+    },
+    renderMostRead() {
+        const box = document.getElementById('mostRead');
+        if (!box) return;
+        const views = app._views || {};
+        const list = (app.allPosts || [])
+            .map(p => Object.assign({}, p, { views: Number(views[p.id] || 0) }))
+            .filter(p => p.views > 0)
+            .sort((a, b) => b.views - a.views)
+            .slice(0, 3);
+        if (list.length < 2) { box.innerHTML = ''; return; }
+        box.innerHTML = '<div class="most-read"><h4><i class="fas fa-eye"></i> الأكثر قراءة</h4>' +
+            list.map((p, i) => '<div class="most-read-row" onclick="app.jumpToPost(\'' + p.id + '\')">' +
+                '<span class="mr-views">' + (i + 1) + '.</span>' +
+                '<span class="mr-title">' + app.escapeHtml(p.title || '') + '<span class="mr-by"> — ' + app.escapeHtml(p.username || '') + '</span></span>' +
+                '<span class="mr-views"><i class="fas fa-eye"></i> ' + p.views + '</span>' +
+            '</div>').join('') + '</div>';
+    },
+    jumpToPost(postId) {
+        const card = document.getElementById('post-card-' + postId);
+        if (!card) return;
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('post-highlight');
+        setTimeout(() => card.classList.remove('post-highlight'), 2400);
+    },
     async toggleLike(postId, reactionType = 'like') {
         if (!app.currentUser) return;
         const snap = await db.ref(`posts/${postId}/likes`).once('value');
@@ -1716,6 +1805,72 @@ const app = {
         } catch(e){}
     },
 
+    // ============ مفضلتي ============
+    loadFavs() {
+        if (!app.currentUser) return;
+        app.renderFavs();
+    },
+    listenFavs() {
+        if (!app.currentUser) return;
+        db.ref('favorites/' + app.currentUser.uid).on('value', (snap) => {
+            app._favs = snap.val() || {};
+            app.syncFavLabels();
+            if (document.getElementById('page-favs') && document.getElementById('page-favs').classList.contains('active')) app.renderFavs();
+        });
+    },
+    syncFavLabels() {
+        document.querySelectorAll('[data-fav-label]').forEach(el => {
+            const id = el.getAttribute('data-fav-label');
+            el.textContent = (app._favs && app._favs[id]) ? 'محفوظة' : 'حفظ';
+        });
+    },
+    async toggleFav(postId) {
+        if (!app.currentUser || !postId) return;
+        app._favs = app._favs || {};
+        const saved = !!app._favs[postId];
+        try {
+            if (saved) await db.ref('favorites/' + app.currentUser.uid + '/' + postId).remove();
+            else await db.ref('favorites/' + app.currentUser.uid + '/' + postId).set({ at: new Date().toISOString() });
+            app.showCustomPopup('success', saved ? 'اتشالت من مفضلتي' : 'اتحفظت في مفضلتي', saved ? 'مش هتلاقيها في القائمة تاني.' : 'هتلاقيها في «مفضلتي» من أي جهاز تدخل منه.');
+        } catch(e) {
+            app.showCustomPopup('error', 'ماحصلتش', 'جرّب تاني بعد لحظة.');
+        }
+    },
+    async renderFavs() {
+        const wrap = document.getElementById('favsList');
+        if (!wrap) return;
+        const ids = Object.keys(app._favs || {});
+        if (!ids.length) {
+            wrap.innerHTML = '<div class="empty-state"><i class="fas fa-floppy-disk"></i><p>لسه محفظتش قصايد. اضغط «حفظ» تحت أي قصيدة عشان تلاقيها هنا من أي جهاز.</p></div>';
+            return;
+        }
+        wrap.innerHTML = '<div class="loading-spinner"><i class="fas fa-circle-notch fa-spin"></i></div>';
+        const posts = [];
+        await Promise.all(ids.map(id => db.ref('posts/' + id).once('value').then(snap => {
+            if (snap.exists()) posts.push({ id: id, ...(snap.val() || {}) });
+        }).catch(() => {})));
+        posts.sort((a, b) => (Number(app._favs[b.id] && app._favs[b.id].at ? 1 : 0)) - 0);
+        if (!posts.length) {
+            wrap.innerHTML = '<div class="empty-state"><i class="fas fa-feather"></i><p>القصايد اللي كانت محفوظة اتشالت من الموقع.</p></div>';
+            return;
+        }
+        wrap.innerHTML = posts.map(p => `
+            <div class="result-card poem-card">
+                ${(p.image || p.imageUrl) ? `<img src="${p.image || p.imageUrl}" class="poem-card-img" alt="${app.escapeHtml(p.title || '')}" loading="lazy" decoding="async">` : ''}
+                <div class="poem-card-body">
+                    <div class="search-wrapper-fields">
+                        <strong style="color:var(--primary-dark); font-size:16px; font-family:Amiri;">${app.escapeHtml(p.title || '')}</strong>
+                        <span style="font-size:11px; color:var(--gray); margin-top:4px;">${app.escapeHtml(p.username || '')} • ${app.escapeHtml(p.type || '')}</span>
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.goToPoemFromSearch('${p.id}')"><i class="fas fa-book-open"></i> افتح</button>
+                        <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.toggleFav('${p.id}')"><i class="fas fa-floppy-disk"></i> <span data-fav-label="${p.id}">محفوظة</span></button>
+                    </div>
+                </div>
+            </div>`).join('');
+        app.syncFavLabels();
+    },
+
     // ============ صفحة الشاعر العامة ============
     openPoet(uid) {
         if (!uid) return;
@@ -1760,6 +1915,7 @@ const app = {
                         </div>
                         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                             <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.toggleComments('${p.id}','poet')"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
+                            <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.toggleFav('${p.id}')"><i class="fas fa-floppy-disk"></i> <span data-fav-label="${p.id}">حفظ</span></button>
                             <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.openShareModal('${p.id}')"><i class="fas fa-share-nodes"></i> مشاركة</button>
                         </div>
                     </div>
@@ -1767,6 +1923,7 @@ const app = {
                 </div>`).join('') : '<div class="empty-state"><i class="fas fa-feather"></i><p>لسه منشرش قصايد.</p></div>';
         }
         app.updatePoetFriendBtn();
+        app.syncFavLabels();
     },
     openPoetPoem(postId) {
         app._deepLinkPost = postId;
@@ -2331,8 +2488,21 @@ const app = {
         app.searchMode = mode;
         document.getElementById('btnSearchType').classList.toggle('active', mode === 'type');
         document.getElementById('btnSearchUser').classList.toggle('active', mode === 'user');
+        document.getElementById('btnSearchVerse').classList.toggle('active', mode === 'verse');
         document.getElementById('searchByType').style.display = mode === 'type' ? 'block' : 'none';
         document.getElementById('searchByUser').style.display = mode === 'user' ? 'block' : 'none';
+        document.getElementById('searchByVerse').style.display = mode === 'verse' ? 'block' : 'none';
+    },
+    normalizeArabic(t) {
+        return String(t == null ? '' : t)
+            .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+            .replace(/[\u0623\u0625\u0622]/g, '\u0627')
+            .replace(/\u0649/g, '\u064A')
+            .replace(/\u0629/g, '\u0647')
+            .replace(/[\u0624\u0626]/g, '\u0648')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
     },
     async performSearch() {
         const resWrap = document.getElementById('searchResults');
@@ -2361,7 +2531,7 @@ const app = {
                     <i class="fas fa-angle-left" style="color:var(--secondary);"></i>
                 </div>
             `).join('');
-        } else {
+        } else if (app.searchMode === 'user') {
             const val = document.getElementById('usernameSearch').value.trim().toLowerCase();
             if(!val) { app.showCustomPopup('error', 'حقل فارغ', 'يرجى كتابة اسم الشاعر أو المستخدم المراد البحث عنه أولاً.'); resWrap.innerHTML=''; return; }
             const uSnap = await db.ref('users').once('value');
@@ -2371,15 +2541,52 @@ const app = {
             if(!matches.length) { resWrap.innerHTML = '<div class="empty-state"><i class="fas fa-user-slash"></i><p>لم نجد أي شاعر مسجل بهذا الاسم.</p></div>'; return; }
             const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDQiIGhlaWdodD0iNDQiIHZpZXdCb3g9IjAgMCA0MiA0MiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMSIgY3k9IjIxIiByPSIyMSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
             resWrap.innerHTML = matches.map(u => `
-                <div class="search-user-item">
+                <div class="search-user-item" style="cursor:pointer;" onclick="app.openPoet('${u.uid || u.userId || ''}')">
                     <img src="${u.profileImage || dImg}" onerror="this.src='${dImg}'">
                     <div class="u-details">
                         <div class="u-name">${u.username} ${u.verified ? '<span class="verified-badge"><i class="fas fa-check"></i></span>':''}</div>
-                        <div class="u-email">${u.email}</div>
                     </div>
                 </div>
             `).join('');
+        } else if (app.searchMode === 'verse') {
+            const q = document.getElementById('verseSearch').value.trim();
+            if (q.length < 2) { app.showCustomPopup('error', 'حقل قصير', 'اكتب كلمتين على الأقل من البيت اللي تفتكره.'); resWrap.innerHTML = ''; return; }
+            if (!app._versePosts) {
+                try {
+                    const snap = await db.ref('posts').orderByChild('timestamp').limitToLast(300).once('value');
+                    app._versePosts = [];
+                    snap.forEach(c => { app._versePosts.push({ id: c.key, ...(c.val() || {}) }); });
+                } catch(e) { app._versePosts = []; }
+            }
+            const nq = app.normalizeArabic(q);
+            const hits = [];
+            app._versePosts.forEach(p => {
+                const content = String(p.content || '');
+                const inContent = app.normalizeArabic(content).indexOf(nq) !== -1;
+                const inTitle = app.normalizeArabic(p.title || '').indexOf(nq) !== -1;
+                if (!inContent && !inTitle) return;
+                const lines = content.split('\n');
+                const line = lines.find(l => app.normalizeArabic(l).indexOf(nq) !== -1) || lines[0] || '';
+                hits.push({ p: p, line: line.trim() });
+            });
+            info.style.display = 'block';
+            info.textContent = 'لقينا (' + hits.length + ') قصيدة فيها «' + q + '».';
+            if (!hits.length) { resWrap.innerHTML = '<div class="empty-state"><i class="fas fa-magnifying-glass"></i><p>مفيش قصيدة فيها الكلمة دي. جرّب كلمة أقصر.</p></div>'; return; }
+            resWrap.innerHTML = hits.map(h => `
+                <div class="result-card" onclick="app.goToPoemFromSearch('${h.p.id}')">
+                    <div class="search-wrapper-fields">
+                        <strong style="color:var(--primary-dark); font-size:15px; font-family:Amiri;">${app.escapeHtml(h.p.title || '')}</strong>
+                        <span style="font-size:12px; color:var(--gray); margin-top:2px;">${app.escapeHtml(h.p.username || '')}</span>
+                        <span style="font-size:12.5px; color:var(--dark); margin-top:6px; font-family:Amiri;">${app.escapeHtml(h.line)}</span>
+                    </div>
+                    <i class="fas fa-angle-left" style="color:var(--secondary);"></i>
+                </div>
+            `).join('');
         }
+    },
+    goToPoemFromSearch(postId) {
+        app._deepLinkPost = postId;
+        app.navigate('home');
     },
 
     // ============ نظام الإشعارات ============
