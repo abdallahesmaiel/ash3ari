@@ -194,6 +194,8 @@
         .search-btn:hover { box-shadow: 0 4px 15px rgba(139,69,19,0.25); }
         .result-card { background: white; border-radius: var(--radius-md); padding: 16px; margin-bottom: 10px; box-shadow: var(--shadow-sm); cursor: pointer; transition: var(--transition); border-right: 4px solid var(--gold); display: flex; justify-content: space-between; align-items: center; }
         .result-card:hover { transform: translateX(-4px); box-shadow: var(--shadow-md); }
+        @keyframes postGlow { 0% { box-shadow: 0 0 0 0 rgba(212,165,116,.0); } 25% { box-shadow: 0 0 0 4px rgba(212,165,116,.55); } 100% { box-shadow: 0 0 0 0 rgba(212,165,116,0); } }
+        .post-highlight { animation: postGlow 2.4s ease; }
         .result-card.poem-card { flex-direction: column; align-items: stretch; gap: 12px; cursor: default; }
         .result-card.poem-card:hover { transform: none; box-shadow: var(--shadow-sm); }
         .poem-card-img { width: 100%; max-height: 300px; object-fit: cover; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); display: block; }
@@ -739,6 +741,10 @@ const app = {
     hasShownWelcome: false,
 
     init() {
+        // لو الرابط جاي من مشاركة (?post=<id>) نفتح الرئيسية ونودّيه على القصيدة نفسها
+        const deepMatch = (location.search || '').match(/[?&]post=([^&]+)/);
+        app._deepLinkPost = deepMatch ? decodeURIComponent(deepMatch[1]) : '';
+
         // زر الرجوع في الموبايل يرجع للصفحة السابقة داخل التطبيق
         window.addEventListener('popstate', (e) => {
             if (!app.currentUser) return;
@@ -754,7 +760,7 @@ const app = {
                 app.listenToAdminAlerts();
                 app._firstNav = true;
                 const wanted = (location.hash || '').replace('#', '');
-                app.navigate(document.getElementById('page-' + wanted) ? wanted : 'home');
+                app.navigate(app._deepLinkPost ? 'home' : (document.getElementById('page-' + wanted) ? wanted : 'home'));
                 
                 // رسالة الترحيب المنبثقة عند تسجيل الدخول بنجاح (تظهر مرة واحدة فقط في الجلسة)
                 if(!app.hasShownWelcome) {
@@ -1174,6 +1180,22 @@ const app = {
             </div>`;
         }).join('');
 
+        // قصيدة مفتوحة من رابط مشاركة: ننزل عليها وننوّرها
+        if (app._deepLinkPost) {
+            const wanted = app._deepLinkPost;
+            app._deepLinkPost = '';
+            const card = document.getElementById('post-card-' + wanted);
+            if (card) {
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    card.classList.add('post-highlight');
+                    setTimeout(() => card.classList.remove('post-highlight'), 2600);
+                }));
+            } else {
+                app.showCustomPopup('error', 'القصيدة مش موجودة', 'يمكن الرابط قديم أو القصيدة اتحذفت.');
+            }
+        }
+
         // لو رجعنا بالزر للرئيسية، نرجّع المكان بعد ما القصايد تترسم
         if (app._pendingRestore !== undefined) {
             const restoreTo = app._pendingRestore;
@@ -1203,33 +1225,55 @@ const app = {
         await db.ref(`posts/${postId}`).update({ likes, likesCount: Object.keys(likes).length });
     },
 
-    openShareModal(postId) {
-        const post = app.allPosts.find(p => p.id === postId);
+    async openShareModal(postId) {
+        let post = app.allPosts.find(p => p.id === postId);
+        if (!post) {
+            try { const snap = await db.ref('posts/' + postId).once('value'); post = snap.exists() ? { id: postId, ...snap.val() } : null; } catch (e) {}
+        }
         if (!post) return;
         
         const container = document.getElementById('shareOptionsContainer');
         container.innerHTML = `
-            <div class="share-option-item" onclick="app.shareViaWebShare('${postId}')">
-                <i class="fas fa-share-nodes"></i> المشاركة عبر التطبيقات (واتساب، فيسبوك...)
+            <div class="share-option-item" onclick="app.sharePoemNative('${postId}')">
+                <i class="fas fa-share-nodes"></i> مشاركة عبر واتساب أو أي تطبيق
+            </div>
+            <div class="share-option-item" onclick="app.copyPoemLink('${postId}')">
+                <i class="fas fa-link"></i> نسخ رابط القصيدة
             </div>
             <div class="share-option-item" onclick="app.shareAsImage('${postId}')">
-                <i class="fas fa-image"></i> تحميل وحفظ القصيدة كصورة جمالية
+                <i class="fas fa-image"></i> مشاركة القصيدة كصورة جمالية
             </div>
             <div class="share-option-item" onclick="app.copyPostLink('${postId}')">
-                <i class="fas fa-copy"></i> نسخ نص وأبيات القصيدة بالكامل
+                <i class="fas fa-copy"></i> نسخ نص القصيدة بالكامل
             </div>
         `;
         document.getElementById('sharePostModal').classList.add('active');
     },
 
-    shareViaWebShare(postId) {
+    sharePostUrl(postId) { return 'https://ash3ari.vercel.app/p/' + postId; },
+
+    sharePoemNative(postId) {
         const post = app.allPosts.find(p => p.id === postId);
-        if (!post) return;
+        const url = app.sharePostUrl(postId);
+        document.getElementById('sharePostModal').classList.remove('active');
+        const title = (post && post.title) || 'قصيدة';
+        const author = (post && post.username) || 'شاعر';
+        const content = (post && post.content) || '';
         if (navigator.share) {
-            navigator.share({ title: post.title, text: `من منصة أشعاري - قصيدة: ${post.title}\nللشاعر: ${post.username}\n\n${post.content}` })
-            .catch(() => {});
+            navigator.share({ title: title, text: `قصيدة: ${title}\nللشاعر: ${author}\n\n${content}`, url: url }).catch(() => {});
         } else {
-            app.copyPostLink(postId);
+            app.copyPoemLink(postId);
+        }
+    },
+
+    async copyPoemLink(postId) {
+        document.getElementById('sharePostModal').classList.remove('active');
+        const url = app.sharePostUrl(postId);
+        try {
+            await navigator.clipboard.writeText(url);
+            app.showCustomPopup('success', 'تم نسخ الرابط', 'الصق الرابط في واتساب أو فيسبوك، وهيظهر بعنوان القصيدة وصورتها.');
+        } catch (e) {
+            app.showCustomPopup('error', 'رابط القصيدة', url);
         }
     },
 
@@ -1237,8 +1281,8 @@ const app = {
         const post = app.allPosts.find(p => p.id === postId);
         if (!post) return;
         try {
-            await navigator.clipboard.writeText(`قصيدة: ${post.title}\nللشاعر: ${post.username}\n\n${post.content}`);
-            app.showCustomPopup('success', 'تم النسخ', 'تم نسخ نص القصيدة بالكامل إلى الحافظة بنجاح!');
+            await navigator.clipboard.writeText(`قصيدة: ${post.title}\nللشاعر: ${post.username}\n\n${post.content}\n\n${app.sharePostUrl(postId)}`);
+            app.showCustomPopup('success', 'تم النسخ', 'اتنسخ نص القصيدة ومعاه رابطها بالكامل.');
         } catch(e) {
             app.showCustomPopup('error', 'فشل النسخ', 'تعذر النسخ التلقائي للنص');
         }
@@ -1402,7 +1446,10 @@ const app = {
                         <strong style="color:var(--primary-dark); font-size:16px; font-family:Amiri;">${p.title}</strong>
                         <span style="font-size:11px; color:var(--gray); margin-top:4px;"><i class="fas fa-heart" style="color:var(--red);"></i> ${p.likesCount || 0} تفاعل • <i class="fas fa-comment"></i> ${p.commentsCount || 0} رد</span>
                     </div>
-                    <button class="btn btn-danger" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.confirmDeletePost('${p.id}')"><i class="fas fa-trash-can"></i> حذف القصيدة</button>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.openShareModal('${p.id}')"><i class="fas fa-share-nodes"></i> مشاركة</button>
+                        <button class="btn btn-danger" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.confirmDeletePost('${p.id}')"><i class="fas fa-trash-can"></i> حذف القصيدة</button>
+                    </div>
                 </div>
             </div>
         `).join('');
@@ -2034,6 +2081,13 @@ const app = {
     // ============ تحويل القصيدة إلى صورة جمالية ومشاركتها (استكمال الكود المقطوع) ============
     shareAsImage(postId) {
         document.getElementById('sharePostModal').classList.remove('active');
+
+        // الصورة بتتصور من كارت القصيدة في الرئيسية، فلو احنا في صفحة تانية نروح للرئيسية الأول
+        if (!document.getElementById('post-card-' + postId)) {
+            app.navigate('home');
+            setTimeout(() => app.shareAsImage(postId), 1200);
+            return;
+        }
         
         const pBar = document.getElementById('progressBar');
         const pFill = document.getElementById('progressFill');
@@ -2070,18 +2124,36 @@ const app = {
                 pFill.style.width = '90%';
                 pText.textContent = 'جاري إعداد الملف للتحميل...';
 
-                const link = document.createElement('a');
-                link.download = `قصيدة-${postId}.png`;
-                link.href = canvas.toDataURL('image/png');
-                link.click();
+                canvas.toBlob(async (blob) => {
+                    const post = app.allPosts.find(p => p.id === postId) || {};
+                    let shared = false;
+                    try {
+                        if (blob && navigator.canShare) {
+                            const safeTitle = String(post.title || 'قصيدة').replace(/[\\/:*?"<>|]/g, '-');
+                            const file = new File([blob], 'قصيدة-' + safeTitle + '.png', { type: 'image/png' });
+                            if (navigator.canShare({ files: [file] })) {
+                                await navigator.share({ files: [file], title: post.title || 'قصيدة', text: `قصيدة: ${post.title || ''} — للشاعر: ${post.username || ''}\n${app.sharePostUrl(postId)}` });
+                                shared = true;
+                            }
+                        }
+                    } catch (e) { shared = false; }
+                    if (!shared && blob) {
+                        const link = document.createElement('a');
+                        link.download = `قصيدة-${postId}.png`;
+                        link.href = URL.createObjectURL(blob);
+                        link.click();
+                        setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+                    }
 
-                // إنهاء شريط التحميل وعرض النجاح
-                pFill.style.width = '100%';
-                setTimeout(() => {
-                    pBar.classList.remove('active');
-                    pText.style.display = 'none';
-                    app.showCustomPopup('success', 'تم الحفظ', 'تم تصدير القصيدة كصورة جمالية وحفظها في جهازك بنجاح!');
-                }, 400);
+                    // إنهاء شريط التحميل وعرض النجاح
+                    pFill.style.width = '100%';
+                    setTimeout(() => {
+                        pBar.classList.remove('active');
+                        pText.style.display = 'none';
+                        if (shared) app.showCustomPopup('success', 'تمت المشاركة', 'اتفتحت قائمة التطبيقات وانت اخترت فين تبعتها.');
+                        else app.showCustomPopup('success', 'تم الحفظ', 'اتحفظت صورة القصيدة في جهازك، تقدر تبعتها لأي حد.');
+                    }, 400);
+                }, 'image/png');
             }).catch(() => {
                 if(actions) actions.style.display = 'flex';
                 if(cmts) cmts.style.display = 'block';
