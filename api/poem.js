@@ -3,7 +3,7 @@
 // Served at /p/<postId> (see vercel.json). Anyone can open it; nothing private is exposed.
 const DB = 'https://pump-station-system-default-rtdb.asia-southeast1.firebasedatabase.app';
 const SITE = 'https://ash3ari.vercel.app';
-const LOGO = SITE + '/logo.png';
+const LOGO = SITE + '/icon-512.png';
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -59,7 +59,7 @@ function page({ title, description, image, poem, author, id, missing }) {
 </head>
 <body>
 <div class="wrap">
-  <div class="brand"><img src="/logo.png" alt="أشعاري"><b>أشعاري</b></div>
+  <div class="brand"><img src="/icon-192.png" alt="أشعاري" width="40" height="40"><b>أشعاري</b></div>
   <div class="card">
     ${missing ? '<h1>القصيدة غير موجودة</h1><p class="by">يمكن الرابط قديم أو القصيدة اتحذفت.</p>'
       : `<h1>${esc(title)}</h1><div class="by">للشاعر: ${esc(author)}</div>
