@@ -500,6 +500,21 @@
         .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; border-bottom: 2px solid #eee7de; padding-bottom: 10px; }
         .page-title { font-family: 'Amiri', serif; font-size: 24px; color: var(--primary-dark); font-weight: 700; display: flex; align-items: center; gap: 8px; }
         .empty-state { text-align: center; padding: 60px 20px; color: var(--gray); }
+        .empty-feed i { font-size: 40px; color: var(--secondary); margin-bottom: 10px; display: block; }
+        .empty-feed p { font-size: 14px; line-height: 1.8; }
+        .post-skeleton { background: #fff; border-radius: var(--radius-lg); padding: 18px; margin-bottom: 18px; box-shadow: var(--shadow-sm); animation: skpulse 1.2s ease-in-out infinite; }
+        .post-skeleton .sk-head { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+        .post-skeleton .sk-av { width: 42px; height: 42px; border-radius: 50%; background: #efe7dd; display: block; }
+        .post-skeleton .sk-lines { flex: 1; }
+        .post-skeleton .sk-l1 { display: block; height: 11px; width: 45%; border-radius: 6px; background: #efe7dd; margin-bottom: 6px; }
+        .post-skeleton .sk-l2 { display: block; height: 9px; width: 25%; border-radius: 6px; background: #f5efe8; }
+        .post-skeleton .sk-body { height: 11px; border-radius: 6px; background: #f5efe8; margin-bottom: 8px; }
+        .post-skeleton .sk-body.short { width: 70%; }
+        @keyframes skpulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+        #postsContainer .post-card { content-visibility: auto; contain-intrinsic-size: 320px; }
+        @media (prefers-reduced-motion: reduce) {
+            * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+        }
         .empty-state i { font-size: 52px; opacity: 0.25; margin-bottom: 14px; color: var(--primary); display: block; }
         .loading-spinner { text-align: center; padding: 50px; color: var(--primary); }
         .loading-spinner i { font-size: 32px; margin-bottom: 10px; }
@@ -1499,6 +1514,10 @@ const app = {
     // ============ المنشورات والصفحة الرئيسية ============
     loadPosts() {
         // لا نحمّل جدول المستخدمين بالكامل (صورهم الشخصية كبيرة) — بيانات الشاعر موجودة مع القصيدة
+        const skel = document.getElementById('postsContainer');
+        if (skel && !skel.querySelector('.post-card') && !skel.querySelector('.empty-state')) {
+            skel.innerHTML = [1, 2, 3].map(() => '<div class="post-skeleton"><div class="sk-head"><span class="sk-av"></span><span class="sk-lines"><span class="sk-l1"></span><span class="sk-l2"></span></span></div><div class="sk-body"></div><div class="sk-body short"></div></div>').join('');
+        }
         db.ref('posts').orderByChild('timestamp').limitToLast(60).on('value', (snap) => {
             app.allPosts = [];
             if (snap.exists()) {
@@ -1533,7 +1552,9 @@ const app = {
         const container = document.getElementById('postsContainer');
         const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDIiIGhlaWdodD0iNDIiIHZpZXdCb3g9IjAgMCA0MiA0MiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMSIgY3k9IjIxIiByPSIyMSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
         if (!app.allPosts.length) {
-            container.innerHTML = '<div class="empty-state"><i class="fas fa-feather-alt"></i><p>لا توجد قصائد منشورة حالياً في الديوان العام.</p></div>';
+            container.innerHTML = '<div class="empty-state empty-feed"><i class="fas fa-feather-alt"></i>' +
+                '<p>الديوان فاضي دلوقتي. أول قصيدة تبقى بداية المكان.</p>' +
+                '<button class="btn btn-primary" style="margin-top:14px;" onclick="app.openAddPostModal()"><i class="fas fa-pen-nib"></i> انشر أول قصيدة</button></div>';
             return;
         }
         const openCommentSections = Array.from(document.querySelectorAll('#postsContainer .comments-section.open')).map(el => el.id);
