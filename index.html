@@ -400,6 +400,9 @@
         .msg .medited { font-size: 9px; opacity: .7; }
         body.comment-focus .fab { opacity: 0; pointer-events: none; transform: scale(0.85); }
         @media (max-width: 380px) {
+            .chat-act { width: 44px; height: 44px; }
+            .cf-ico { width: 30px; height: 30px; }
+            .chat-field { padding: 4px 5px; }
             .fab { width: 50px; height: 50px; font-size: 21px; bottom: 88px; left: 14px; }
             .comments-section { padding: 8px; }
             .comment-img { width: 30px; height: 30px; }
@@ -453,8 +456,9 @@
         .msg .mt { display: flex; align-items: center; gap: 4px; direction: ltr; justify-content: flex-start; font-size: 9px; color: rgba(255,255,255,0.78); margin-top: 3px; }
         .msg.them .mt { color: rgba(0,0,0,0.45); }
         .chat-send { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
-        .chat-field { flex: 1; display: flex; align-items: flex-end; gap: 4px; background: #fff; border: 1px solid rgba(139,69,19,0.16); border-radius: 24px; padding: 5px 8px; min-height: 46px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
-        .chat-field textarea { flex: 1; border: 0; outline: none; resize: none; font-family: inherit; font-size: 14px; line-height: 1.55; max-height: 110px; padding: 11px 2px; background: transparent; color: var(--dark); box-sizing: border-box; }
+        .chat-field { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; gap: 4px; background: #fff; border: 1px solid rgba(139,69,19,0.16); border-radius: 24px; padding: 5px 6px; min-height: 46px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+        .chat-field textarea { flex: 1 1 0; min-width: 0; width: 100%; border: 0; outline: none; resize: none; font-family: inherit; font-size: 14px; line-height: 1.55; max-height: 110px; padding: 11px 2px; background: transparent; color: var(--dark); box-sizing: border-box; }
+        .cf-ico { min-width: 0; }
         .cf-ico { width: 34px; height: 34px; border: 0; background: none; color: #8a8f98; display: flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; margin-bottom: 2px; }
         .cf-ico:active { background: #f1ece6; }
         .chat-act { width: 48px; height: 48px; border-radius: 50%; border: 0; background: #25D366; color: #fff; display: flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 4px 12px rgba(37,211,102,.35); }
