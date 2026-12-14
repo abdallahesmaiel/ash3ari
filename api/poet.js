@@ -96,11 +96,13 @@ module.exports = async (req, res) => {
     : [];
   list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 
+  // The user record is only a bonus: once the database rules are closed this page runs with no
+  // signed-in user, so everything it needs also lives on the poems themselves.
   const name = String((user && user.username) || (list[0] && list[0].username) || '').trim();
   if (!name) return res.status(404).send(notFound);
 
   const image = previewImage((user && user.profileImage) || (list[0] && list[0].userImage) || '');
-  const verified = !!(user && user.verified);
+  const verified = !!((user && user.verified) || (list[0] && list[0].verified));
   const likes = list.reduce((sum, p) => sum + (Number(p.likesCount) || 0), 0);
   const title = `${name} — أشعاري`;
   const description = list.length

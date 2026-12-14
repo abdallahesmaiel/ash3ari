@@ -1,10 +1,9 @@
-// api/push.js — sends a web push for a notification that already exists in the database.
-// The caller must be signed in, the notification must really be there for that user,
-// and the phone's subscription is stored per user. No cron, no polling: it fires at the
-// moment the app writes the notification.
+// api/push.js — sends a web push for a notification the caller just wrote.
+// The caller is signed in, and sends the recipient's subscription with the request, so this
+// function needs no database access at all. That matters once the database rules are closed:
+// a function with no credentials cannot read another user's records.
 const webpush = require('web-push');
 
-const DB = 'https://pump-station-system-default-rtdb.asia-southeast1.firebasedatabase.app';
 const ALLOWED_ORIGINS = [
   'https://ash3ari.vercel.app',
   'https://abdallahesmaiel.github.io',
@@ -47,51 +46,35 @@ module.exports = async (req, res) => {
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
   body = body || {};
+
   const toUid = typeof body.toUid === 'string' ? body.toUid : '';
   const notificationId = typeof body.notificationId === 'string' ? body.notificationId : '';
   if (!toUid || !notificationId) return res.status(400).json({ error: 'missing_fields' });
   if (toUid === caller) return res.status(200).json({ sent: 0, reason: 'self' });
 
-  // the notification has to exist for that user, so this endpoint cannot be used to push arbitrary text
-  let note = null;
-  try {
-    const r = await fetch(`${DB}/notifications/${encodeURIComponent(toUid)}/${encodeURIComponent(notificationId)}.json`);
-    if (r.ok) note = await r.json();
-  } catch (e) {}
-  if (!note) return res.status(404).json({ error: 'no_such_notification' });
-
-  let subs = null;
-  try {
-    const r = await fetch(`${DB}/pushSubscriptions/${encodeURIComponent(toUid)}.json`);
-    if (r.ok) subs = await r.json();
-  } catch (e) {
-    return res.status(503).json({ error: 'db_unavailable' });
-  }
-  if (!subs) return res.status(200).json({ sent: 0, reason: 'no_subscription' });
+  const raw = Array.isArray(body.subscriptions) ? body.subscriptions : [];
+  const subs = raw
+    .filter(s => s && typeof s.endpoint === 'string' && s.endpoint.startsWith('https://') && s.keys && s.keys.p256dh && s.keys.auth)
+    .slice(0, 10);
+  if (!subs.length) return res.status(200).json({ sent: 0, reason: 'no_subscription' });
 
   const payload = JSON.stringify({
-    title: body.title || 'أشعاري',
-    body: body.body || '',
-    url: body.url || './index.html#notifications',
-    tag: notificationId,
+    title: String(body.title || 'أشعاري').slice(0, 120),
+    body: String(body.body || '').slice(0, 300),
+    url: typeof body.url === 'string' ? body.url.slice(0, 300) : './index.html#notifications',
+    tag: notificationId.slice(0, 80),
   });
 
   let sent = 0, removed = 0, failed = 0;
-  const entries = Object.entries(subs);
-  for (const [key, sub] of entries) {
-    if (!sub || !sub.endpoint || !sub.keys) continue;
+  for (const sub of subs) {
     try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600 });
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, payload, { TTL: 3600 });
       sent++;
     } catch (e) {
       const code = e && e.statusCode;
-      if (code === 404 || code === 410) {
-        removed++;
-        try { await fetch(`${DB}/pushSubscriptions/${encodeURIComponent(toUid)}/${encodeURIComponent(key)}.json`, { method: 'DELETE' }); } catch (e2) {}
-      } else {
-        failed++;
-      }
+      if (code === 404 || code === 410) removed++;
+      else failed++;
     }
   }
-  return res.status(200).json({ sent, removed, failed, total: entries.length });
+  return res.status(200).json({ sent, removed, failed, total: subs.length });
 };

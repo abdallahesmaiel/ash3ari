@@ -175,6 +175,13 @@
         .comment-edit-actions button { border: 0; background: var(--gradient-1); color: #fff; border-radius: 999px; padding: 5px 14px; font-family: 'Cairo', sans-serif; font-size: 11.5px; font-weight: 700; cursor: pointer; }
         .comment-edit-actions button.ghost { background: #f3f4f6; color: var(--gray); }
         .action-btn { white-space: nowrap; }
+        .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        .photo-grid img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 10px; box-shadow: var(--shadow-sm); cursor: pointer; }
+        .friends-strip { display: flex; flex-wrap: wrap; gap: 12px; }
+        .friend-chip { width: 74px; text-align: center; cursor: pointer; }
+        .friend-chip img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--gold); }
+        .friend-chip span { display: block; font-size: 10.5px; color: var(--primary-dark); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .empty-mini { font-size: 12px; color: var(--gray); padding: 8px 2px; }
         .comment-actions { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
         .comment-actions button { background: none; border: 0; color: var(--primary); font-family: 'Cairo', sans-serif; font-size: 11.5px; font-weight: 700; cursor: pointer; padding: 2px 0; }
         .comment-actions .c-time { font-size: 10.5px; color: var(--gray); }
@@ -645,6 +652,10 @@
         </div>
     </div>
     <div class="container">
+        <h3 class="section-title"><i class="fas fa-image" style="color:var(--primary);"></i>صوره</h3>
+        <div id="poetPhotos"></div>
+        <h3 class="section-title"><i class="fas fa-user-plus" style="color:var(--primary);"></i>أصدقاؤه</h3>
+        <div id="poetFriends"></div>
         <h3 class="section-title"><i class="fas fa-feather-alt" style="color:var(--primary);"></i>قصائده</h3>
         <div id="poetPosts"></div>
     </div>
@@ -666,6 +677,10 @@
     </div>
     <div class="container">
         <button class="edit-btn" onclick="app.openEditModal()"><i class="fas fa-user-pen"></i> تعديل بيانات الحساب</button>
+        <h3 class="section-title"><i class="fas fa-image" style="color:var(--primary);"></i>صوري</h3>
+        <div id="profilePhotos"></div>
+        <h3 class="section-title"><i class="fas fa-user-plus" style="color:var(--primary);"></i>أصدقائي</h3>
+        <div id="profileFriends"></div>
         <h3 class="section-title"><i class="fas fa-feather-alt" style="color:var(--primary);"></i>ديواني وقصائدي</h3>
         <div id="userPosts"></div>
         
@@ -2077,6 +2092,36 @@ const app = {
         } catch(e){}
     },
 
+    // ============ صور وأصدقاء صفحة الشاعر ============
+    photosGridHtml(poems) {
+        const shots = (poems || []).filter(p => p && (p.imageUrl || p.image));
+        if (!shots.length) return '<div class="empty-mini">لسه مفيش صور على القصايد.</div>';
+        return '<div class="photo-grid">' + shots.slice(0, 18).map(p =>
+            '<img src="' + app.escapeHtml(p.imageUrl || p.image) + '" alt="' + app.escapeHtml(p.title || '') + '" loading="lazy" decoding="async" onclick="app.goToPoemFromSearch(\'' + p.id + '\')">').join('') + '</div>';
+    },
+    friendsStripHtml(friends) {
+        const list = Object.keys(friends || {}).map(uid => Object.assign({ uid: uid }, friends[uid] || {}));
+        if (!list.length) return '<div class="empty-mini">لسه مفيش أصدقاء.</div>';
+        const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
+        return '<div class="friends-strip">' + list.slice(0, 24).map(f =>
+            '<div class="friend-chip" onclick="app.openPoet(\'' + f.uid + '\')">' +
+                '<img src="' + app.escapeHtml(f.image || dImg) + '" alt="" loading="lazy" decoding="async" onerror="this.src=\'' + dImg + '\'">' +
+                '<span>' + app.escapeHtml(f.name || 'شاعر') + '</span>' +
+            '</div>').join('') + '</div>';
+    },
+    async renderPoetExtras(uid, poems, photosId, friendsId) {
+        const photosEl = document.getElementById(photosId);
+        const friendsEl = document.getElementById(friendsId);
+        if (photosEl) photosEl.innerHTML = app.photosGridHtml(poems);
+        if (!friendsEl) return;
+        let friends = null;
+        if (app.currentUser && uid === app.currentUser.uid) friends = app._friends;
+        if (!friends) {
+            try { const snap = await db.ref('friends/' + uid).once('value'); friends = snap.val() || {}; } catch(e) { friends = {}; }
+        }
+        friendsEl.innerHTML = app.friendsStripHtml(friends);
+    },
+
     // ============ مفضلتي ============
     loadFavs() {
         if (!app.currentUser) return;
@@ -2194,6 +2239,7 @@ const app = {
                     ${app.commentsSectionHtml(p.id, 'poet')}
                 </div>`).join('') : '<div class="empty-state"><i class="fas fa-feather"></i><p>لسه منشرش قصايد.</p></div>';
         }
+        app.renderPoetExtras(uid, list, 'poetPhotos', 'poetFriends');
         app.updatePoetFriendBtn();
         app.syncFavLabels();
     },
@@ -2384,6 +2430,7 @@ const app = {
             document.getElementById('postsCount').textContent = uCount;
             document.getElementById('totalLikes').textContent = uLikes;
             app.renderUserPosts(list);
+            app.renderPoetExtras(app.currentUser.uid, list, 'profilePhotos', 'profileFriends');
         });
     },
     renderUserPosts(posts) {
@@ -2687,11 +2734,17 @@ const app = {
             if (!toUid || !payload || !payload.notificationId) return;
             if (!app.currentUser || toUid === app.currentUser.uid) return;
             if (!auth.currentUser) return;
+            // اشتراكات الطرف التاني بنقراها من هنا، لأن السيرفر مش هيكون ليه صلاحية قراءة بعد ما نقفل قاعدة البيانات
+            let subs = null;
+            try { const snap = await db.ref('pushSubscriptions/' + toUid).once('value'); subs = snap.val(); } catch(e) { return; }
+            if (!subs) return;
+            const list = Object.keys(subs).map(k => subs[k]).filter(s => s && s.endpoint && s.keys);
+            if (!list.length) return;
             const token = await auth.currentUser.getIdToken();
             await fetch('https://ash3ari.vercel.app/api/push', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-                body: JSON.stringify({ toUid: toUid, notificationId: payload.notificationId, title: payload.title || 'أشعاري', body: payload.body || '', url: payload.url || './index.html#notifications' })
+                body: JSON.stringify({ toUid: toUid, notificationId: payload.notificationId, title: payload.title || 'أشعاري', body: payload.body || '', url: payload.url || './index.html#notifications', subscriptions: list })
             });
         } catch (e) {}
     },
