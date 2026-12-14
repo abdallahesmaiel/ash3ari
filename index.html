@@ -223,6 +223,7 @@
         .poet-actions .friend-btn { padding: 9px 18px; font-size: 12.5px; }
         .poet-poem { cursor: pointer; }
         .post-header { cursor: pointer; }
+        .post-card.has-menu .post-header { padding-left: 42px; }
         .comment-img, .comment-username { cursor: pointer; }
         .comment-meta { display: flex; gap: 14px; margin-top: 4px; padding-right: 46px; align-items: center; }
         .comment-time { font-size: 11px; color: var(--gray); }
@@ -374,6 +375,11 @@
         .ptile i { color: var(--primary); font-size: 19px; }
         .ptile strong { font-size: 17px; color: var(--primary-dark); }
         .ptile span { font-size: 11.5px; color: var(--gray); font-weight: 700; }
+        .ptile.on { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(139,69,19,0.13); }
+        .ptile.on i, .ptile.on strong, .ptile.on span { color: var(--primary-dark); }
+        .profile-tab-body { margin-top: 4px; }
+        .ptab-pane { display: none; }
+        .ptab-pane.show { display: block; }
         /* ===== شريط البحث العلوي وقائمة القصيدة ===== */
         .top-bar .brand .icon { width: 34px; height: 34px; }
         .top-search { flex: 1; display: flex; align-items: center; gap: 7px; background: #f3ece4; border-radius: 20px; padding: 8px 12px; margin: 0 10px; min-width: 0; }
@@ -878,7 +884,6 @@
                 <div class="row"><button class="cancel" onclick="app.closeMsgEdit()">إلغاء</button><button class="save" onclick="app.saveMsgEdit()">حفظ</button></div>
             </div>
         </div>
-        <div class="poem-menu" id="poemMenu"></div>
         <div class="emoji-pop" id="emojiPop"></div>
         <div class="chat-send">
             <div class="chat-field">
@@ -920,26 +925,15 @@
     <div class="container">
         <button class="edit-btn" onclick="app.openEditModal()"><i class="fas fa-user-pen"></i> تعديل بيانات الحساب</button>
         <div class="profile-tiles">
-            <button class="ptile" onclick="app.navigate('myphotos')"><i class="fas fa-image"></i><strong id="tilePhotos">0</strong><span>صوري</span></button>
-            <button class="ptile" onclick="app.navigate('friends')"><i class="fas fa-user-plus"></i><strong id="tileFriends">0</strong><span>أصدقائي</span></button>
-            <button class="ptile" onclick="app.navigate('mypoems')"><i class="fas fa-feather-alt"></i><strong id="tilePoems">0</strong><span>قصائدي</span></button>
+            <button class="ptile on" data-ptab="poems" onclick="app.profileTab('poems')"><i class="fas fa-feather-alt"></i><strong id="tilePoems">0</strong><span>قصائدي</span></button>
+            <button class="ptile" data-ptab="friends" onclick="app.profileTab('friends')"><i class="fas fa-user-plus"></i><strong id="tileFriends">0</strong><span>أصدقائي</span></button>
+            <button class="ptile" data-ptab="photos" onclick="app.profileTab('photos')"><i class="fas fa-image"></i><strong id="tilePhotos">0</strong><span>صوري</span></button>
         </div>
-    </div>
-</div>
-
-<!-- ============ MY POEMS ============ -->
-<div class="page" id="page-mypoems">
-    <div class="container">
-        <div class="page-header"><h2 class="page-title"><i class="fas fa-feather-alt" style="color:var(--primary);"></i>قصائدي</h2></div>
-        <div id="userPosts"></div>
-    </div>
-</div>
-
-<!-- ============ MY PHOTOS ============ -->
-<div class="page" id="page-myphotos">
-    <div class="container">
-        <div class="page-header"><h2 class="page-title"><i class="fas fa-image" style="color:var(--primary);"></i>صوري</h2></div>
-        <div id="profilePhotos"></div>
+        <div class="profile-tab-body">
+            <div class="ptab-pane show" data-pane="poems"><div id="userPosts"></div></div>
+            <div class="ptab-pane" data-pane="friends"><div id="profileFriends"></div></div>
+            <div class="ptab-pane" data-pane="photos"><div id="profilePhotos"></div></div>
+        </div>
     </div>
 </div>
 
@@ -1440,7 +1434,7 @@ const app = {
         app._firstNav = false;
 
         if (page === 'home') app.loadPosts();
-        if (page === 'profile' || page === 'mypoems' || page === 'myphotos') app.loadProfile();
+        if (page === 'profile') app.loadProfile();
         if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); }
         if (page === 'friends') app.loadFriends();
         if (page === 'chats') app.loadChats();
@@ -1580,42 +1574,31 @@ const app = {
         return { activeClass: '', btnText: 'تفاعل', iconClass: 'far fa-heart' };
     },
 
-    renderPosts() {
-        const container = document.getElementById('postsContainer');
+    postCardHtml(p, scope) {
+        scope = scope || 'feed';
         const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDIiIGhlaWdodD0iNDIiIHZpZXdCb3g9IjAgMCA0MiA0MiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMSIgY3k9IjIxIiByPSIyMSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
-        if (!app.allPosts.length) {
-            container.innerHTML = '<div class="empty-state empty-feed"><i class="fas fa-feather-alt"></i>' +
-                '<p>الديوان فاضي دلوقتي. أول قصيدة تبقى بداية المكان.</p>' +
-                '<button class="btn btn-primary" style="margin-top:14px;" onclick="app.openAddPostModal()"><i class="fas fa-pen-nib"></i> انشر أول قصيدة</button></div>';
-            return;
+        const reactDetails = app.getReactionDetails(p);
+        let uniqueReactions = [];
+        if (p.likes) {
+            Object.values(p.likes).forEach(r => {
+                let symbol = '👍';
+                if (r === 'love') symbol = '❤️';
+                if (r === 'support') symbol = '🤝';
+                if (r === 'haha') symbol = '😆';
+                if (r === 'wow') symbol = '😮';
+                if (r === 'sad') symbol = '😢';
+                if (!uniqueReactions.includes(symbol)) uniqueReactions.push(symbol);
+            });
         }
-        const openCommentSections = Array.from(document.querySelectorAll('#postsContainer .comments-section.open')).map(el => el.id);
-        const keepScroll = window.scrollY;
-        container.innerHTML = app.allPosts.map((p, index) => {
-            const reactDetails = app.getReactionDetails(p);
-            
-            let uniqueReactions = [];
-            if (p.likes) {
-                Object.values(p.likes).forEach(r => {
-                    let symbol = '👍';
-                    if (r === 'love') symbol = '❤️';
-                    if (r === 'support') symbol = '🤝';
-                    if (r === 'haha') symbol = '😆';
-                    if (r === 'wow') symbol = '😮';
-                    if (r === 'sad') symbol = '😢';
-                    if (!uniqueReactions.includes(symbol)) uniqueReactions.push(symbol);
-                });
-            }
-            
-            const reactionsRowHtml = p.likesCount && p.likesCount > 0 ? `
+        const reactionsRowHtml = p.likesCount && p.likesCount > 0 ? `
                 <div class="post-reactions-display">
                     <div class="icons">${uniqueReactions.slice(0, 3).join('')}</div>
                     <span>${p.likesCount} تفاعلات</span>
                 </div>
             ` : '';
-
-            const mine = app.currentUser && p.userId === app.currentUser.uid;
-            return `<div class="post-card" id="post-card-${p.id}">
+        const mine = app.currentUser && p.userId === app.currentUser.uid;
+        const cardId = scope === 'feed' ? ('post-card-' + p.id) : ('post-card-' + scope + '-' + p.id);
+        return `<div class="post-card${mine ? ' has-menu' : ''}" id="${cardId}">
                 ${mine ? `<button class="poem-menu-btn" style="position:absolute;top:12px;left:12px;z-index:3" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>` : ''}
                 <div class="post-header" onclick="app.openPoet('${p.userId}')">
                     <img src="${p.userImage || dImg}" loading="lazy" decoding="async" onerror="this.src='${dImg}'">
@@ -1630,7 +1613,7 @@ const app = {
                 </div>
                 <div class="post-content">${p.content}</div>
                 ${(p.image || p.imageUrl) ? `<img src="${p.image || p.imageUrl}" class="post-image" alt="${p.title || 'قصيدة'}" loading="lazy" decoding="async">` : ''}
-                
+
                 ${reactionsRowHtml}
 
                 <div class="post-actions">
@@ -1647,12 +1630,27 @@ const app = {
                             <span class="reaction-icon" title="أحزنني" onclick="event.stopPropagation(); app.toggleLike('${p.id}', 'sad')">😢</span>
                         </div>
                     </div>
-                    <button class="action-btn" onclick="app.toggleComments('${p.id}','feed')"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
+                    <button class="action-btn" onclick="app.toggleComments('${p.id}','${scope}')"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
                     <button class="action-btn" onclick="app.toggleFav('${p.id}')"><i class="fas fa-floppy-disk"></i> <span data-fav-label="${p.id}">حفظ</span></button>
                     <button class="action-btn" onclick="app.openShareModal('${p.id}')"><i class="fas fa-share-nodes"></i> مشاركة</button>
                 </div>
-                ${app.commentsSectionHtml(p.id, 'feed')}
+                ${app.commentsSectionHtml(p.id, scope)}
             </div>`;
+    },
+
+    renderPosts() {
+        const container = document.getElementById('postsContainer');
+        const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDIiIGhlaWdodD0iNDIiIHZpZXdCb3g9IjAgMCA0MiA0MiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMSIgY3k9IjIxIiByPSIyMSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
+        if (!app.allPosts.length) {
+            container.innerHTML = '<div class="empty-state empty-feed"><i class="fas fa-feather-alt"></i>' +
+                '<p>الديوان فاضي دلوقتي. أول قصيدة تبقى بداية المكان.</p>' +
+                '<button class="btn btn-primary" style="margin-top:14px;" onclick="app.openAddPostModal()"><i class="fas fa-pen-nib"></i> انشر أول قصيدة</button></div>';
+            return;
+        }
+        const openCommentSections = Array.from(document.querySelectorAll('#postsContainer .comments-section.open')).map(el => el.id);
+        const keepScroll = window.scrollY;
+        container.innerHTML = app.allPosts.map((p, index) => {
+            return app.postCardHtml(p, 'feed');
         }).join('');
 
         // قصيدة مفتوحة من رابط مشاركة: ننزل عليها وننوّرها
@@ -1767,11 +1765,14 @@ const app = {
                 }).then(() => app.pushNotify(postSnap.val().userId, { notificationId: reactNotifId, body: reactBody })).catch(() => {});
             }
         }
-        await db.ref(`posts/${postId}`).update({ likes, likesCount: Object.keys(likes).length });
+        const likesCount = Object.keys(likes).length;
+        await db.ref(`posts/${postId}`).update({ likes, likesCount: likesCount });
+        app.applyLocalLikes(postId, likes, likesCount);
+        app.repaintPosts();
     },
 
     async openShareModal(postId) {
-        let post = app.allPosts.find(p => p.id === postId);
+        let post = app.findPost(postId);
         if (!post) {
             try { const snap = await db.ref('posts/' + postId).once('value'); post = snap.exists() ? { id: postId, ...snap.val() } : null; } catch (e) {}
         }
@@ -1798,7 +1799,7 @@ const app = {
     sharePostUrl(postId) { return 'https://ash3ari.vercel.app/p/' + postId; },
 
     sharePoemNative(postId) {
-        const post = app.allPosts.find(p => p.id === postId);
+        const post = app.findPost(postId);
         const url = app.sharePostUrl(postId);
         document.getElementById('sharePostModal').classList.remove('active');
         const title = (post && post.title) || 'قصيدة';
@@ -1823,7 +1824,7 @@ const app = {
     },
 
     async copyPostLink(postId) {
-        const post = app.allPosts.find(p => p.id === postId);
+        const post = app.findPost(postId);
         if (!post) return;
         try {
             await navigator.clipboard.writeText(`قصيدة: ${post.title}\nللشاعر: ${post.username}\n\n${post.content}\n\n${app.sharePostUrl(postId)}`);
@@ -1854,7 +1855,7 @@ const app = {
     },
     async editPost(postId) {
         document.getElementById('poemMenu').classList.remove('show');
-        let post = (app.allPosts || []).find(p => p.id === postId);
+        let post = app.findPost(postId);
         if (!post) {
             try { const snap = await db.ref('posts/' + postId).once('value'); post = snap.val() ? Object.assign({ id: postId }, snap.val()) : null; } catch (e) { post = null; }
         }
@@ -2105,7 +2106,7 @@ const app = {
     async notifyCommentReaction(postId, c, commentId) {
         const me = app.currentUser;
         if (!me || !c.userId || c.userId === me.uid) return;
-        const post = (app.allPosts || []).find(p => p.id === postId) || {};
+        const post = app.findPost(postId) || {};
         const now = new Date().toISOString();
         const nid = Date.now() + '-cl-' + me.uid.slice(-4);
         const rec = { type: 'comment_like', fromUser: me.username || '', postId: postId, postTitle: post.title || '', commentId: commentId, read: false, createdAt: now };
@@ -2765,6 +2766,7 @@ const app = {
         updates['friends/' + me.uid + '/' + uid] = null;
         updates['friends/' + uid + '/' + me.uid] = null;
         try { await db.ref().update(updates); } catch(e) {}
+        if (app._currentPage === 'profile') app.loadProfile();
     },
 
     // ============ الملف الشخصي وإدارة قصائد الشاعر ============
@@ -2776,7 +2778,7 @@ const app = {
         document.getElementById('profileEmail').textContent = app.currentUser.email;
         document.getElementById('profileBadge').style.display = app.currentUser.verified ? 'inline-flex' : 'none';
         
-        db.ref('posts').orderByChild('userId').equalTo(app.currentUser.uid).once('value', (snap) => {
+        db.ref('posts').orderByChild('userId').equalTo(app.currentUser.uid).once('value', async (snap) => {
             let uCount = 0, uLikes = 0;
             const list = [];
             if(snap.exists()) {
@@ -2793,33 +2795,60 @@ const app = {
             document.getElementById('totalLikes').textContent = uLikes;
             const photos = list.filter(p => p.image || p.imageUrl).length;
             const tP = document.getElementById('tilePhotos'); if (tP) tP.textContent = photos;
-            const tF = document.getElementById('tileFriends'); if (tF) tF.textContent = Object.keys(app._friends || {}).length;
             const tPo = document.getElementById('tilePoems'); if (tPo) tPo.textContent = uCount;
             app.renderUserPosts(list);
-            app.renderPoetExtras(app.currentUser.uid, list, 'profilePhotos', null);
+            const photosEl = document.getElementById('profilePhotos');
+            if (photosEl) photosEl.innerHTML = app.photosGridHtml(list);
+            if (!app._friends) {
+                try { const fs = await db.ref('friends/' + app.currentUser.uid).once('value'); app._friends = fs.val() || {}; } catch(e) { app._friends = {}; }
+            }
+            const tF = document.getElementById('tileFriends'); if (tF) tF.textContent = Object.keys(app._friends || {}).length;
+            const frEl = document.getElementById('profileFriends');
+            if (frEl) frEl.innerHTML = app.profileFriendsHtml();
+            app.profileTab(app._profileTab || 'poems');
         });
     },
     renderUserPosts(posts) {
         const wrap = document.getElementById('userPosts');
-        if(!posts.length) { wrap.innerHTML = '<div class="empty-state"><i class="fas fa-feather"></i><p>لم تقم بنشر أي قصائد في ديوانك الخاص بعد.</p></div>'; return; }
-        posts.reverse();
-        wrap.innerHTML = posts.map(p => `
-            <div class="result-card poem-card">
-                ${(p.image || p.imageUrl) ? `<img src="${p.image || p.imageUrl}" class="poem-card-img" alt="${p.title || 'قصيدة'}" loading="lazy" decoding="async">` : ''}
-                <div class="poem-card-body">
-                    <div class="search-wrapper-fields">
-                        <strong style="color:var(--primary-dark); font-size:16px; font-family:Amiri;">${p.title}</strong>
-                        <span style="font-size:11px; color:var(--gray); margin-top:4px;"><i class="fas fa-heart" style="color:var(--red);"></i> ${p.likesCount || 0} تفاعل</span>
-                    </div>
-                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                        <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.toggleComments('${p.id}','profile')"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
-                        <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.openShareModal('${p.id}')"><i class="fas fa-share-nodes"></i> مشاركة</button>
-                        <button class="poem-menu-btn" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>
-                    </div>
-                </div>
-                ${app.commentsSectionHtml(p.id, 'profile')}
-            </div>
-        `).join('');
+        if (!wrap) return;
+        app._profilePosts = posts.slice();
+        if (!posts.length) { wrap.innerHTML = '<div class="empty-state"><i class="fas fa-feather"></i><p>لم تقم بنشر أي قصائد في ديوانك الخاص بعد.</p></div>'; return; }
+        const openSections = Array.from(wrap.querySelectorAll('.comments-section.open')).map(el => el.id);
+        wrap.innerHTML = posts.slice().reverse().map(p => app.postCardHtml(p, 'profile')).join('');
+        wrap.querySelectorAll('[data-views-for]').forEach(el => {
+            el.textContent = Number((app._views || {})[el.getAttribute('data-views-for')] || 0);
+        });
+        openSections.forEach(id => {
+            const m = String(id).match(/^comments-profile-(.+)$/);
+            const sect = document.getElementById(id);
+            if (m && sect) { sect.classList.add('open'); app.loadComments(m[1], 'profile'); }
+        });
+        app.syncFavLabels();
+    },
+    profileTab(name) {
+        app._profileTab = name || 'poems';
+        document.querySelectorAll('#page-profile .profile-tiles .ptile').forEach(b => b.classList.toggle('on', b.getAttribute('data-ptab') === app._profileTab));
+        document.querySelectorAll('#page-profile .ptab-pane').forEach(pn => pn.classList.toggle('show', pn.getAttribute('data-pane') === app._profileTab));
+    },
+    profileFriendsHtml() {
+        const list = Object.keys(app._friends || {}).map(uid => Object.assign({ uid: uid }, app._friends[uid] || {}));
+        if (!list.length) return '<p class="friends-hint">لسه مفيش أصدقاء. دوّر على اسم شاعر من صفحة الأصدقاء وابعتله طلب صداقة.</p>';
+        return list.map(f => app.friendRow(
+            { name: f.name, image: f.image, sub: f.since ? 'صديق من ' + app.notifTime(f.since) : 'صديق' },
+            '<button class="friend-btn ghost" onclick="app.openDirectChat(\'' + f.uid + '\')"><i class="fas fa-comment"></i></button>' +
+            '<button class="friend-btn ghost" onclick="app.removeFriend(\'' + f.uid + '\')">إزالة</button>')).join('');
+    },
+    findPost(postId) {
+        return (app.allPosts || []).find(p => p.id === postId) || (app._profilePosts || []).find(p => p.id === postId) || null;
+    },
+    applyLocalLikes(postId, likes, likesCount) {
+        const apply = (list) => (list || []).forEach(x => { if (x.id === postId) { x.likes = likes; x.likesCount = likesCount; } });
+        apply(app.allPosts);
+        apply(app._profilePosts);
+    },
+    repaintPosts() {
+        if (app._currentPage === 'home' && document.getElementById('postsContainer')) app.renderPosts();
+        if (app._currentPage === 'profile' && app._profilePosts) app.renderUserPosts(app._profilePosts);
     },
     confirmDeletePost(postId) {
         app.showCustomPopup('confirm', 'تأكيد الحذف', 'هل أنت متأكد من حذف هذه القصيدة نهائياً من منصة أشعاري وديوانك؟', () => {
@@ -4334,7 +4363,7 @@ const app = {
                 pText.textContent = 'جاري إعداد الملف للتحميل...';
 
                 canvas.toBlob(async (blob) => {
-                    const post = app.allPosts.find(p => p.id === postId) || {};
+                    const post = app.findPost(postId) || {};
                     let shared = false;
                     try {
                         if (blob && navigator.canShare) {
@@ -4383,5 +4412,6 @@ window.onload = () => {
     }
 };
 </script>
+<div class="poem-menu" id="poemMenu"></div>
 </body>
 </html>
