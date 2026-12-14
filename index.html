@@ -340,6 +340,44 @@
         .badge { position: absolute; top: 0; right: 14px; background: var(--red); color: white; min-width: 18px; height: 18px; border-radius: 50%; font-size: 10px; display: none; align-items: center; justify-content: center; font-weight: 700; border: 2px solid white; box-shadow: var(--shadow-sm); }
         .badge.show { display: flex; }
 
+
+        /* ===== الدردشة ===== */
+        .chat-tools { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+        .chat-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border-radius: 14px; box-shadow: var(--shadow-sm); margin-bottom: 8px; cursor: pointer; }
+        .chat-row:active { transform: scale(0.995); }
+        .chat-row img, .chat-row .grp { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; flex: 0 0 46px; background: #f3e6d8; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 18px; }
+        .chat-row .cmeta { flex: 1; min-width: 0; }
+        .chat-row .cname { font-weight: 700; color: var(--primary-dark); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-row .cprev { font-size: 12px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+        .chat-row .cside { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: 0 0 auto; }
+        .chat-row .ctime { font-size: 10px; color: var(--gray); }
+        .chat-row .cdot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); display: block; }
+        .chat-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border-radius: 14px; box-shadow: var(--shadow-sm); margin-bottom: 10px; }
+        .chat-head .back { width: 34px; height: 34px; border-radius: 50%; border: none; background: #f3e6d8; color: var(--primary); font-size: 14px; flex: 0 0 34px; }
+        .chat-head img, .chat-head .grp { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #f3e6d8; display: flex; align-items: center; justify-content: center; color: var(--primary); flex: 0 0 40px; }
+        .chat-head .hinfo { flex: 1; min-width: 0; }
+        .chat-head .hinfo strong { display: block; font-size: 14px; color: var(--primary-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-head .hinfo span { display: block; font-size: 11px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-msgs { height: calc(100vh - 330px); min-height: 220px; overflow-y: auto; padding: 6px 2px; scrollbar-width: thin; }
+        .chat-inner { display: flex; flex-direction: column; min-height: 100%; justify-content: flex-end; }
+        .chat-msgs::-webkit-scrollbar { width: 6px; }
+        .chat-msgs::-webkit-scrollbar-thumb { background: rgba(139,69,19,0.25); border-radius: 3px; }
+        .msg { max-width: 82%; margin: 0 0 8px; padding: 8px 12px; border-radius: 16px; font-size: 14px; line-height: 1.6; word-break: break-word; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .msg.me { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-left-radius: 6px; }
+        .msg.them { align-self: flex-start; background: #fff; color: var(--dark); border-bottom-right-radius: 6px; }
+        .msg .mwho { display: block; font-size: 10px; font-weight: 700; color: var(--primary); margin-bottom: 2px; }
+        .msg .mt { display: block; font-size: 9px; opacity: 0.7; margin-top: 3px; text-align: left; }
+        .chat-send { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+        .chat-send input { flex: 1; border: 1px solid rgba(139,69,19,0.18); border-radius: 24px; padding: 11px 14px; font-family: inherit; font-size: 14px; outline: none; background: #fff; color: var(--dark); }
+        .chat-send button { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--primary); color: #fff; font-size: 16px; flex: 0 0 44px; }
+        .chat-empty { text-align: center; color: var(--gray); font-size: 13px; padding: 26px 10px; line-height: 1.9; }
+        .grp-pick { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #fff; border-radius: 12px; margin-bottom: 6px; box-shadow: var(--shadow-sm); }
+        .grp-pick input { width: 18px; height: 18px; }
+        .grp-pick img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+        .grp-pick span { font-size: 13px; color: var(--primary-dark); font-weight: 700; }
+        .bottom-nav .nav-item { padding: 4px 8px; font-size: 10.5px; }
+        .bottom-nav .nav-item i { font-size: 20px; }
+
         /* MODALS */
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 300; display: none; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(4px); transition: var(--transition); }
         .modal-overlay.active { display: flex; }
@@ -648,6 +686,7 @@
         </div>
         <div class="poet-actions">
             <button class="friend-btn" id="poetFriendBtn" onclick="app.poetFriendAction()"><i class="fas fa-user-plus"></i> إضافة صديق</button>
+            <button class="friend-btn ghost" id="poetMsgBtn" onclick="app.messagePoet()"><i class="fas fa-comment"></i> مراسلة</button>
             <button class="friend-btn ghost" onclick="app.sharePoet()"><i class="fas fa-share-nodes"></i> شير</button>
         </div>
     </div>
@@ -658,6 +697,45 @@
         <div id="poetFriends"></div>
         <h3 class="section-title"><i class="fas fa-feather-alt" style="color:var(--primary);"></i>قصائده</h3>
         <div id="poetPosts"></div>
+    </div>
+</div>
+
+<!-- ============ MESSAGES ============ -->
+<div class="page" id="page-chats">
+    <div class="container">
+        <div class="page-header"><h2 class="page-title"><i class="fas fa-comment" style="color:var(--primary);"></i>الرسائل</h2></div>
+        <div class="chat-tools">
+            <button class="friend-btn" onclick="app.openNewGroup()"><i class="fas fa-user-plus"></i> مجموعة جديدة</button>
+            <button class="friend-btn ghost" onclick="app.navigate('friends')"><i class="fas fa-user-plus"></i> أصدقائي</button>
+        </div>
+        <div id="chatList"></div>
+    </div>
+</div>
+
+<!-- ============ ONE CONVERSATION ============ -->
+<div class="page" id="page-chat">
+    <div class="container">
+        <div class="chat-head">
+            <button class="back" onclick="app.navigate('chats')"><i class="fas fa-angle-left" style="transform:rotate(180deg);"></i></button>
+            <div id="chatAvatar"></div>
+            <div class="hinfo"><strong id="chatTitle"></strong><span id="chatMembers"></span></div>
+        </div>
+        <div class="chat-msgs" id="chatMsgs"><div class="chat-inner" id="chatInner"></div></div>
+        <div class="chat-send">
+            <input id="chatInput" placeholder="اكتب رسالة..." onkeydown="if(event.key==='Enter'){event.preventDefault();app.sendChatMessage();}">
+            <button onclick="app.sendChatMessage()"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
+</div>
+
+<!-- ============ NEW GROUP ============ -->
+<div class="page" id="page-newgroup">
+    <div class="container">
+        <div class="page-header"><h2 class="page-title"><i class="fas fa-user-plus" style="color:var(--primary);"></i>مجموعة جديدة</h2></div>
+        <div class="search-box"><input class="search-input" id="groupName" placeholder="اسم المجموعة (مثال: أصحاب القافية)"></div>
+        <h3 class="friends-title">اختار مين معاك</h3>
+        <div id="groupFriends"></div>
+        <button class="friend-btn" style="width:100%;margin-top:14px;justify-content:center;" onclick="app.createGroup()"><i class="fas fa-check"></i> اعمل المجموعة</button>
     </div>
 </div>
 
@@ -842,6 +920,7 @@
     <div class="nav-item" data-page="search" onclick="app.navigate('search')"><i class="fas fa-magnifying-glass"></i><span>البحث</span></div>
     <div class="nav-item" data-page="notifications" onclick="app.navigate('notifications')"><i class="fas fa-bell"></i><span>الإشعارات</span><span class="badge" id="notifBadge">0</span></div>
     <div class="nav-item" data-page="friends" onclick="app.navigate('friends')"><i class="fas fa-user-plus"></i><span>الأصدقاء</span><span class="badge" id="friendNavBadge" style="display:none">0</span></div>
+    <div class="nav-item" data-page="chats" onclick="app.navigate('chats')"><i class="fas fa-comment"></i><span>الرسائل</span><span class="badge" id="chatNavBadge">0</span></div>
     <div class="nav-item" data-page="profile" onclick="app.navigate('profile')"><i class="fas fa-user-gear"></i><span>حسابي</span></div>
 </nav>
 
@@ -929,6 +1008,7 @@ const app = {
                 app.listenToUnreadNotificationsCount();
                 app.listenToAdminAlerts();
                 app.loadFriends();
+                app.loadChats();
                 app.loadPeople();
                 app.listenFavs();
                 app._firstNav = true;
@@ -1158,6 +1238,7 @@ const app = {
         if (page === 'profile') app.loadProfile();
         if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); }
         if (page === 'friends') app.loadFriends();
+        if (page === 'chats') app.loadChats();
         if (page === 'favs') app.loadFavs();
         if (page === 'poet') app.loadPoet();
         if (page === 'verification') app.checkVerifStatus();
@@ -1245,6 +1326,9 @@ const app = {
     },
 
     async logout() {
+        app.stopChatMessages();
+        if (app._chatIndexRef) { try { app._chatIndexRef.off(); } catch(e) {} app._chatIndexRef = null; }
+        app._chatIndex = {}; app._chatCid = null; app._chatMeta = {};
         await auth.signOut();
         localStorage.removeItem('currentUser');
         document.getElementById('mainTopBar').style.display = 'none';
@@ -2318,6 +2402,7 @@ const app = {
         if (!list.length) { wrap.innerHTML = '<p class="friends-hint">لسه مفيش أصدقاء. دوّر على اسم شاعر فوق وابعتله طلب صداقة.</p>'; return; }
         wrap.innerHTML = '<h3 class="friends-title">أصدقائي (' + list.length + ')</h3>' + list.map(f => app.friendRow(
             { name: f.name, image: f.image, sub: f.since ? 'صديق من ' + app.notifTime(f.since) : 'صديق' },
+            '<button class="friend-btn ghost" onclick="app.openDirectChat(\'' + f.uid + '\')"><i class="fas fa-comment"></i></button>' +
             '<button class="friend-btn ghost" onclick="app.removeFriend(\'' + f.uid + '\')">إزالة</button>')).join('');
     },
     renderFriendRequests() {
@@ -2915,6 +3000,243 @@ const app = {
         app.navigate('home');
     },
 
+    // ============ الدردشة ============
+    _chatDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
+    chatCidFor(a, b) { return 'd_' + [a, b].sort().join('_'); },
+    loadChats() {
+        if (!app.currentUser) return;
+        if (!app._chatIndexRef) {
+            app._chatIndexRef = db.ref('userConversations/' + app.currentUser.uid);
+            app._chatIndexRef.on('value', (snap) => {
+                app._chatIndex = snap.val() || {};
+                app.renderChatList();
+            }, () => {});
+        } else {
+            app.renderChatList();
+        }
+    },
+    chatUnreadCount() {
+        const list = app._chatIndex || {};
+        const me = (app.currentUser || {}).uid;
+        return Object.keys(list).filter(cid => {
+            const c = list[cid] || {};
+            return c.senderId && c.senderId !== me && Number(c.previewAt || 0) > Number(c.lastReadAt || 0);
+        }).length;
+    },
+    renderChatList() {
+        const wrap = document.getElementById('chatList');
+        const badge = document.getElementById('chatNavBadge');
+        const n = app.chatUnreadCount();
+        if (badge) { badge.textContent = n; badge.style.display = n ? 'inline-flex' : 'none'; }
+        if (!wrap) return;
+        const list = app._chatIndex || {};
+        const rows = Object.keys(list).map(cid => Object.assign({ cid: cid }, list[cid] || {}));
+        rows.sort((a, b) => (Number(b.previewAt) || 0) - (Number(a.previewAt) || 0));
+        if (!rows.length) {
+            wrap.innerHTML = '<div class="chat-empty"><i class="fas fa-comment-slash" style="font-size:26px;color:var(--secondary);"></i><br>لسه مفيش رسائل.<br>افتح صفحة شاعر أو صاحبك من قائمة الأصدقاء وابدأ من زرار «مراسلة».</div>';
+            return;
+        }
+        wrap.innerHTML = rows.map(c => {
+            const unread = c.senderId && c.senderId !== app.currentUser.uid && Number(c.previewAt || 0) > Number(c.lastReadAt || 0);
+            const av = c.type === 'group'
+                ? '<div class="grp"><i class="fas fa-user-plus"></i></div>'
+                : '<img src="' + app.escapeHtml(c.image || app._chatDImg) + '" alt="" loading="lazy" decoding="async" onerror="this.src=\'' + app._chatDImg + '\'">';
+            const name = c.type === 'group' ? (c.title || 'مجموعة') : (c.title || 'شاعر');
+            const prev = c.preview ? (c.senderId === app.currentUser.uid ? 'أنت: ' : '') + c.preview : 'ابدأ الكلام';
+            return '<div class="chat-row" onclick="app.openChat(\'' + c.cid + '\')">' + av +
+                '<div class="cmeta"><div class="cname">' + app.escapeHtml(name) + '</div><div class="cprev">' + app.escapeHtml(prev) + '</div></div>' +
+                '<div class="cside"><span class="ctime">' + (c.previewAt ? app.notifTime(c.previewAt) : '') + '</span>' + (unread ? '<span class="cdot"></span>' : '') + '</div></div>';
+        }).join('');
+    },
+    openChat(cid) {
+        if (!cid || !app.currentUser) return;
+        app._chatCid = cid;
+        const idx = (app._chatIndex || {})[cid] || {};
+        app._chatMeta = Object.assign({}, idx);
+        const titleEl = document.getElementById('chatTitle');
+        const memEl = document.getElementById('chatMembers');
+        const avEl = document.getElementById('chatAvatar');
+        const paint = () => {
+            const m = app._chatMeta || {};
+            const isGroup = m.type === 'group';
+            if (titleEl) titleEl.textContent = m.title || (isGroup ? 'مجموعة' : 'محادثة');
+            if (avEl) avEl.innerHTML = isGroup
+                ? '<div class="grp"><i class="fas fa-user-plus"></i></div>'
+                : '<img src="' + app.escapeHtml(m.image || app._chatDImg) + '" alt="" onerror="this.src=\'' + app._chatDImg + '\'">';
+            if (memEl) {
+                const names = Object.values(m.members || {}).filter(Boolean);
+                memEl.textContent = isGroup ? (names.length ? names.join('، ') : '') : '';
+            }
+        };
+        paint();
+        app.navigate('chat');
+        db.ref('conversations/' + cid + '/meta').once('value').then(s => {
+            const meta = s.val() || {};
+            if (meta.title) app._chatMeta.title = meta.title;
+            paint();
+        }).catch(() => {});
+        db.ref('conversations/' + cid + '/members').once('value').then(s => {
+            const members = s.val() || {};
+            const names = Object.keys(members).map(uid => (app._chatMeta.members || {})[uid] || '');
+            app._chatMeta.members = {};
+            Object.keys(members).forEach((uid, i) => { app._chatMeta.members[uid] = names[i] || ''; });
+            paint();
+        }).catch(() => {});
+        app.listenChatMessages(cid);
+    },
+    listenChatMessages(cid) {
+        app.stopChatMessages();
+        const box = document.getElementById('chatInner');
+        if (box) box.innerHTML = '<div class="chat-empty"><i class="fas fa-circle-notch fa-spin"></i></div>';
+        app._chatMsgRef = db.ref('messages/' + cid).limitToLast(60);
+        app._chatMsgRef.on('value', (snap) => {
+            const rows = [];
+            snap.forEach(c => rows.push(Object.assign({ id: c.key }, c.val() || {})));
+            app.renderChatMessages(rows);
+            const page = document.getElementById('page-chat');
+            if (page && page.classList.contains('active')) {
+                db.ref('userConversations/' + app.currentUser.uid + '/' + cid + '/lastReadAt').set(Date.now()).catch(() => {});
+            }
+        }, () => {
+            const b = document.getElementById('chatInner');
+            if (b) b.innerHTML = '<div class="chat-empty">تعذر تحميل الرسائل. اقفل الصفحة وارجع تفتحها.</div>';
+        });
+    },
+    stopChatMessages() {
+        if (app._chatMsgRef) { try { app._chatMsgRef.off(); } catch(e) {} app._chatMsgRef = null; }
+    },
+    renderChatMessages(rows) {
+        const box = document.getElementById('chatInner');
+        const scroller = document.getElementById('chatMsgs');
+        if (!box) return;
+        if (!rows.length) { box.innerHTML = '<div class="chat-empty">لسه مفيش رسائل هنا. اكتب أول رسالة.</div>'; return; }
+        const me = app.currentUser.uid;
+        const isGroup = (app._chatMeta || {}).type === 'group';
+        box.innerHTML = rows.map(m => {
+            const mine = m.senderId === me;
+            return '<div class="msg ' + (mine ? 'me' : 'them') + '">' +
+                (isGroup && !mine && m.senderName ? '<span class="mwho">' + app.escapeHtml(m.senderName) + '</span>' : '') +
+                app.escapeHtml(m.text || '') +
+                '<span class="mt">' + app.notifTime(m.createdAt) + '</span></div>';
+        }).join('');
+        if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    },
+    async sendChatMessage() {
+        const input = document.getElementById('chatInput');
+        const cid = app._chatCid;
+        const me = app.currentUser;
+        if (!input || !cid || !me) return;
+        const text = (input.value || '').trim();
+        if (!text) return;
+        const clean = text.slice(0, 4000);
+        const now = Date.now();
+        const preview = clean.slice(0, 60);
+        input.value = '';
+        try {
+            await db.ref('messages/' + cid).push({ senderId: me.uid, senderName: me.username || '', text: clean, createdAt: now });
+        } catch (e) {
+            input.value = text;
+            app.showCustomPopup('error', 'الرسالة ماوصلتش', 'حاول تاني بعد لحظة.');
+            return;
+        }
+        const members = Object.keys((app._chatMeta || {}).members || {});
+        const upd = {};
+        upd['conversations/' + cid + '/meta/updatedAt'] = now;
+        upd['conversations/' + cid + '/meta/lastMessage'] = { text: preview, senderId: me.uid, senderName: me.username || '', at: now };
+        const others = [];
+        members.forEach(m => {
+            upd['userConversations/' + m + '/' + cid + '/preview'] = preview;
+            upd['userConversations/' + m + '/' + cid + '/previewAt'] = now;
+            upd['userConversations/' + m + '/' + cid + '/senderId'] = me.uid;
+            upd['userConversations/' + m + '/' + cid + '/senderName'] = me.username || '';
+            if (m === me.uid) return;
+            const nid = now + '-' + m.slice(-4);
+            upd['notifications/' + m + '/' + nid] = {
+                type: 'message', fromUser: me.username || '', conversationId: cid,
+                text: preview, read: false, createdAt: new Date(now).toISOString()
+            };
+            others.push({ uid: m, nid: nid });
+        });
+        try { await db.ref().update(upd); } catch (e) {}
+        others.forEach(o => app.pushNotify(o.uid, { notificationId: o.nid, body: (me.username || '') + ': ' + preview }));
+    },
+    messagePoet() {
+        if (app._poetUid) app.openDirectChat(app._poetUid);
+    },
+    async openDirectChat(otherUid) {
+        const me = app.currentUser;
+        if (!otherUid || !me || otherUid === me.uid) return;
+        const friends = app._friends || {};
+        if (!friends[otherUid]) {
+            app.showCustomPopup('info', 'محتاجين نتعرف الأول', 'المراسلة بتفتح بعد ما تبقوا أصدقاء. ابعتله طلب صداقة، وأول ما يقبل تقدر تكلمه من هنا.');
+            return;
+        }
+        const f = friends[otherUid] || {};
+        const cid = app.chatCidFor(me.uid, otherUid);
+        if (!(app._chatIndex || {})[cid]) {
+            try {
+                const snap = await db.ref('conversations/' + cid).once('value');
+                if (!snap.exists()) {
+                    const now = Date.now();
+                    const members = {}; members[me.uid] = true; members[otherUid] = true;
+                    await db.ref('conversations/' + cid).set({ type: 'direct', members: members, meta: { createdAt: now, updatedAt: now } });
+                }
+                const names = {}; names[me.uid] = me.username || ''; names[otherUid] = f.name || '';
+                const upd = {};
+                upd['userConversations/' + me.uid + '/' + cid] = { type: 'direct', title: f.name || '', image: f.image || '', members: names, previewAt: 0 };
+                upd['userConversations/' + otherUid + '/' + cid] = { type: 'direct', title: me.username || '', image: me.profileImage || '', members: names, previewAt: 0 };
+                await db.ref().update(upd);
+            } catch (e) {
+                app.showCustomPopup('error', 'المحادثة مفتحتش', 'حاول تاني بعد لحظة.');
+                return;
+            }
+        }
+        app.openChat(cid);
+    },
+    openNewGroup() {
+        if (!app.currentUser) return;
+        const list = Object.keys(app._friends || {}).map(uid => Object.assign({ uid: uid }, app._friends[uid] || {}));
+        const wrap = document.getElementById('groupFriends');
+        const nameInput = document.getElementById('groupName');
+        if (nameInput) nameInput.value = '';
+        if (wrap) {
+            wrap.innerHTML = list.length ? list.map(f =>
+                '<label class="grp-pick"><input type="checkbox" value="' + f.uid + '" data-name="' + app.escapeHtml(f.name || '') + '">' +
+                '<img src="' + app.escapeHtml(f.image || app._chatDImg) + '" alt="" onerror="this.src=\'' + app._chatDImg + '\'">' +
+                '<span>' + app.escapeHtml(f.name || '') + '</span></label>').join('')
+                : '<p class="friends-hint">محتاج تضيف أصدقاء الأول من صفحة الأصدقاء.</p>';
+        }
+        app.navigate('newgroup');
+    },
+    async createGroup() {
+        const me = app.currentUser;
+        if (!me) return;
+        const name = ((document.getElementById('groupName') || {}).value || '').trim();
+        if (name.length < 2) { app.showCustomPopup('error', 'اسم المجموعة', 'اكتب اسم للمجموعة الأول.'); return; }
+        const boxes = Array.prototype.slice.call(document.querySelectorAll('#groupFriends input[type=checkbox]:checked'));
+        if (!boxes.length) { app.showCustomPopup('error', 'مفيش أعضاء', 'اختار صديق واحد على الأقل.'); return; }
+        const members = {}; const names = {};
+        members[me.uid] = true; names[me.uid] = me.username || '';
+        boxes.forEach(b => { members[b.value] = true; names[b.value] = b.getAttribute('data-name') || ''; });
+        const ref = db.ref('conversations').push();
+        const cid = ref.key;
+        const now = Date.now();
+        try {
+            await ref.set({ type: 'group', members: members, meta: { title: name, createdBy: me.uid, createdAt: now, updatedAt: now } });
+            const upd = {};
+            Object.keys(members).forEach(uid => {
+                upd['userConversations/' + uid + '/' + cid] = { type: 'group', title: name, image: '', members: names, previewAt: 0 };
+            });
+            await db.ref().update(upd);
+        } catch (e) {
+            app.showCustomPopup('error', 'المجموعة مفتحتش', 'حاول تاني بعد لحظة.');
+            return;
+        }
+        app._chatIndex = app._chatIndex || {};
+        app._chatIndex[cid] = { type: 'group', title: name, members: names, previewAt: 0 };
+        app.openChat(cid);
+    },
+
     // ============ نظام الإشعارات ============
     listenToUnreadNotificationsCount() {
         if(!app.currentUser) return;
@@ -2943,7 +3265,7 @@ const app = {
         if(!el || !n) return;
         const inbox = document.getElementById('page-notifications');
         if(inbox && inbox.classList.contains('active')) return;
-        const lines = { comment_like: 'تفاعل مع تعليقك', friend_request: 'طلب صداقة جديد', friend_accept: 'قبل طلب صداقتك', comment: 'رد جديد على قصيدتك', reply: 'رد على تعليقك', mention: 'أشار إليك في تعليق', approved: 'تم توثيق حسابك', rejected: 'تم رفض طلب التوثيق' };
+        const lines = { message: 'بعتلك رسالة', comment_like: 'تفاعل مع تعليقك', friend_request: 'طلب صداقة جديد', friend_accept: 'قبل طلب صداقتك', comment: 'رد جديد على قصيدتك', reply: 'رد على تعليقك', mention: 'أشار إليك في تعليق', approved: 'تم توثيق حسابك', rejected: 'تم رفض طلب التوثيق' };
         el.innerHTML = '<i class="fas fa-bell"></i><div><strong>' + (n.fromUser || 'الإدارة') + '</strong><span>' + (lines[n.type] || 'تفاعل جديد على قصيدتك') + (n.postTitle ? ' — «' + n.postTitle + '»' : '') + '</span></div>';
         el.classList.add('show');
         clearTimeout(app._notifToastTimer);
@@ -3015,10 +3337,10 @@ const app = {
             snap.forEach(c => { const v = c.val() || {}; if(!v.type) return; app.allNotifs.push({ id: c.key, ...v }); });
             app.allNotifs.reverse();
             
-            const txts = { comment_like: 'تفاعل مع تعليقك.', friend_request: 'بعتلك طلب صداقة.', friend_accept: 'قبل طلب صداقتك.', reply: 'رد على تعليقك.', mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
+            const txts = { message: 'بعتلك رسالة.', comment_like: 'تفاعل مع تعليقك.', friend_request: 'بعتلك طلب صداقة.', friend_accept: 'قبل طلب صداقتك.', reply: 'رد على تعليقك.', mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
             wrap.innerHTML = app.allNotifs.map(n => `
-                <div class="notif-card${n.read ? '':' unread'}" onclick="app.readNotif('${n.id}', '${n.postId || ''}', '${n.commentId || ''}', '${n.type || ''}')">
-                    <div class="notif-icon ${n.type}"><i class="${(n.type==='comment'||n.type==='mention'||n.type==='reply')?'far fa-comment': ((n.type==='comment_like')?'fas fa-heart': ((n.type==='friend_request'||n.type==='friend_accept')?'fas fa-user-plus': (n.type==='approved'||n.type==='rejected'?'fas fa-certificate':'fas fa-heart')))}"></i></div>
+                <div class="notif-card${n.read ? '':' unread'}" onclick="app.readNotif('${n.id}', '${n.postId || ''}', '${n.commentId || ''}', '${n.type || ''}', '${n.conversationId || ''}')">
+                    <div class="notif-icon ${n.type}"><i class="${(n.type==='message')?'fas fa-comment':((n.type==='comment'||n.type==='mention'||n.type==='reply')?'far fa-comment': ((n.type==='comment_like')?'fas fa-heart': ((n.type==='friend_request'||n.type==='friend_accept')?'fas fa-user-plus': (n.type==='approved'||n.type==='rejected'?'fas fa-certificate':'fas fa-heart'))))}"></i></div>
                     <div class="notif-body">
                         <div class="text"><strong>${n.fromUser || 'الإدارة'}</strong> ${txts[n.type] || 'أرسل تنبيهاً جديداً.'}${n.postTitle ? ' <span class="notif-post">«' + n.postTitle + '»</span>' : ''}</div>
                         <div class="time">${app.notifTime(n.createdAt)}</div>
@@ -3027,9 +3349,14 @@ const app = {
             `).join('');
         });
     },
-    async readNotif(id, postId, commentId, type) {
+    async readNotif(id, postId, commentId, type, conversationId) {
         await db.ref(`notifications/${app.currentUser.uid}/${id}`).update({ read: true });
         if (type === 'friend_request' || type === 'friend_accept') { app.navigate('friends'); return; }
+        if (type === 'message') {
+            app.navigate('chats');
+            if (conversationId) setTimeout(() => app.openChat(conversationId), 200);
+            return;
+        }
         if(postId) {
             app.navigate('home');
             setTimeout(() => {
