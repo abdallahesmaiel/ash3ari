@@ -811,12 +811,14 @@
             <button onclick="app.stopVoice(true)">إرسال</button>
         </div>
         <div class="attach-sheet" id="attachSheet">
-            <button onclick="app.attachPhoto()"><i class="fas fa-image"></i> صورة</button>
-            <button onclick="app.attachFile()"><i class="fas fa-folder-open"></i> ملف</button>
+            <button onclick="app.attachPhoto()"><i class="fas fa-image"></i> صورة من المعرض</button>
+            <button onclick="app.attachCamera()"><i class="fas fa-camera"></i> كاميرا</button>
+            <button onclick="app.attachFile()"><i class="fas fa-folder-open"></i> ملف من التليفون</button>
             <button onclick="app.attachLocation()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg> الموقع</button>
             <button onclick="app.attachContact()"><i class="fas fa-address-card"></i> جهة اتصال</button>
         </div>
         <input type="file" id="chatPhotoInput" accept="image/*" style="display:none" onchange="app.sendChatPhoto(this)">
+        <input type="file" id="chatCameraInput" accept="image/*" capture="environment" style="display:none" onchange="app.sendChatPhoto(this)">
         <input type="file" id="chatFileInput" style="display:none" onchange="app.sendChatFile(this)">
         <div class="msg-menu" id="msgMenu"></div>
         <div class="msg-edit" id="msgEdit">
@@ -3355,6 +3357,10 @@ const app = {
         document.getElementById('attachSheet').classList.remove('show');
         const i = document.getElementById('chatPhotoInput'); i.value = ''; i.click();
     },
+    attachCamera() {
+        document.getElementById('attachSheet').classList.remove('show');
+        const i = document.getElementById('chatCameraInput'); i.value = ''; i.click();
+    },
     attachFile() {
         document.getElementById('attachSheet').classList.remove('show');
         const i = document.getElementById('chatFileInput'); i.value = ''; i.click();
@@ -3394,11 +3400,28 @@ const app = {
             app.showCustomPopup('error', 'الموقع مقفول', 'لازم تسمح للموقع يعرف مكانك من إعدادات المتصفح.');
         }, { enableHighAccuracy: true, timeout: 12000 });
     },
-    attachContact() {
+    async attachContact() {
         document.getElementById('attachSheet').classList.remove('show');
+        if (navigator.contacts && typeof navigator.contacts.select === 'function') {
+            try {
+                const picked = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+                if (picked && picked.length) {
+                    const c = picked[0] || {};
+                    const name = (c.name && c.name[0]) || '';
+                    const tel = (c.tel && c.tel[0]) || '';
+                    if (name || tel) { app.sendChatMessage({ contactName: name || tel, contactTel: tel }); return; }
+                }
+                return;
+            } catch (e) {
+                if (String(e && e.name) === 'InvalidStateError') return;
+            }
+        }
+        app.showFriendContactSheet();
+    },
+    showFriendContactSheet() {
         const list = Object.keys(app._friends || {}).map(uid => Object.assign({ uid: uid }, app._friends[uid] || {}));
         const sheet = document.getElementById('attachSheet');
-        if (!list.length) { app.showCustomPopup('info', 'مفيش أصدقاء', 'ضيف صديق الأول من صفحة الأصدقاء، وبعدها تقدر تشارك جهة اتصاله.'); return; }
+        if (!list.length) { app.showCustomPopup('info', 'مفيش أصدقاء', 'المتصفح ده مبيسمحش بقراءة دفتر التليفون، ومفيش أصدقاء في أشعاري كمان. ضيف صديق من صفحة الأصدقاء.'); return; }
         sheet.innerHTML = list.slice(0, 30).map(f =>
             '<button onclick="app.sendContactCard(\'' + f.uid + '\')"><img src="' + app.escapeHtml(f.image || app._chatDImg) + '" style="width:18px;height:18px;border-radius:50%;object-fit:cover"> ' + app.escapeHtml(f.name || '') + '</button>').join('');
         const btn = document.getElementById('chatAttach');
@@ -3415,8 +3438,9 @@ const app = {
         setTimeout(() => { sheet.innerHTML = app.attachSheetDefaultHtml(); }, 200);
     },
     attachSheetDefaultHtml() {
-        return '<button onclick="app.attachPhoto()"><i class="fas fa-image"></i> صورة</button>' +
-            '<button onclick="app.attachFile()"><i class="fas fa-folder-open"></i> ملف</button>' +
+        return '<button onclick="app.attachPhoto()"><i class="fas fa-image"></i> صورة من المعرض</button>' +
+            '<button onclick="app.attachCamera()"><i class="fas fa-camera"></i> كاميرا</button>' +
+            '<button onclick="app.attachFile()"><i class="fas fa-folder-open"></i> ملف من التليفون</button>' +
             '<button onclick="app.attachLocation()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg> الموقع</button>' +
             '<button onclick="app.attachContact()"><i class="fas fa-address-card"></i> جهة اتصال</button>';
     },
@@ -3609,6 +3633,8 @@ const app = {
                 body = '<a class="mfile" href="' + app.escapeHtml(m.fileUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()"><i class="fas fa-folder-open"></i><span><span class="fname">' + app.escapeHtml(m.fileName || 'ملف') + '</span><br><span class="fsize">' + app.humanSize(m.fileSize || 0) + '</span></span></a>';
             } else if (m.lat !== undefined && m.lng !== undefined) {
                 body = '<a class="mloc" href="https://maps.google.com/?q=' + m.lat + ',' + m.lng + '" target="_blank" rel="noopener" onclick="event.stopPropagation()"><span class="pin"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg></span><span>الموقع<br><span style="font-size:10px;opacity:.8">اضغط تفتح الخريطة</span></span></a>';
+            } else if (m.contactTel) {
+                body = '<a class="mcontact" href="tel:' + app.escapeHtml(m.contactTel) + '" onclick="event.stopPropagation()"><span class="pin"><i class="fas fa-address-card"></i></span><span><span class="cname">' + app.escapeHtml(m.contactName || m.contactTel) + '</span><br><span style="font-size:11px;opacity:.85" dir="ltr">' + app.escapeHtml(m.contactTel) + '</span></span></a>';
             } else if (m.contactUid) {
                 body = '<a class="mcontact" onclick="event.stopPropagation();app.openPoet(\'' + m.contactUid + '\')"><img src="' + app.escapeHtml(m.contactImage || app._chatDImg) + '" alt=""><span><span class="cname">' + app.escapeHtml(m.contactName || 'شاعر') + '</span><br><span style="font-size:10px;opacity:.8">جهة اتصال</span></span></a>';
             } else if (m.audioUrl) {
@@ -3713,6 +3739,7 @@ const app = {
         else if (extra && extra.imageUrl) preview = '📷 صورة';
         else if (extra && extra.fileUrl) preview = '📎 ' + (extra.fileName || 'ملف');
         else if (extra && extra.lat !== undefined) preview = '📍 الموقع';
+        else if (extra && extra.contactTel) preview = '👤 ' + (extra.contactName || extra.contactTel);
         else if (extra && extra.contactUid) preview = '👤 ' + (extra.contactName || 'جهة اتصال');
         if (input) input.value = '';
         const msg = { senderId: me.uid, senderName: me.username || '', text: clean, createdAt: now };
