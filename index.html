@@ -341,6 +341,30 @@
         .badge.show { display: flex; }
 
 
+
+        /* ===== الدردشة: علامات التسليم، الحضور، الكتابة، الصوت ===== */
+        .chat-head .hinfo span.typing { color: #1D9BF0; font-weight: 700; }
+        .ticks { display: inline-block; font-size: 10px; letter-spacing: -2px; margin-right: 4px; color: rgba(255,255,255,0.65); }
+        .ticks.read { color: #6FD3FF; }
+        .mic-btn { width: 44px; height: 44px; border-radius: 50%; border: none; background: #f3e6d8; color: var(--primary); display: flex; align-items: center; justify-content: center; flex: 0 0 44px; }
+        .mic-btn.rec { background: var(--red); color: #fff; }
+        .chat-rec { display: none; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; background: #fff3f3; border: 1px solid rgba(220,38,38,0.2); border-radius: 14px; font-size: 13px; color: var(--red); font-weight: 700; }
+        .chat-rec.show { display: flex; }
+        .chat-rec .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: recpulse 1s infinite; }
+        @keyframes recpulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+        .chat-rec .grow { flex: 1; }
+        .chat-rec button { border: none; background: var(--red); color: #fff; border-radius: 10px; padding: 6px 12px; font-family: inherit; font-size: 12px; font-weight: 700; }
+        .chat-rec button.ghost { background: #fff; color: var(--red); border: 1px solid rgba(220,38,38,0.35); }
+        .voice { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+        .vplay { width: 32px; height: 32px; border-radius: 50%; border: none; background: rgba(255,255,255,0.28); color: inherit; display: flex; align-items: center; justify-content: center; flex: 0 0 32px; }
+        .msg.them .vplay { background: rgba(139,69,19,0.12); }
+        .vplay .tri { width: 0; height: 0; border-left: 9px solid currentColor; border-top: 6px solid transparent; border-bottom: 6px solid transparent; margin-right: -2px; }
+        .vplay .pause { width: 10px; height: 12px; border-left: 3px solid currentColor; border-right: 3px solid currentColor; }
+        .vbar { flex: 1; height: 4px; border-radius: 2px; background: rgba(0,0,0,0.15); overflow: hidden; }
+        .msg.me .vbar { background: rgba(255,255,255,0.3); }
+        .vfill { display: block; height: 100%; width: 0; background: currentColor; }
+        .vdur { font-size: 11px; opacity: 0.85; flex: 0 0 auto; }
+
         /* ===== الدردشة ===== */
         .chat-tools { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
         .chat-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border-radius: 14px; box-shadow: var(--shadow-sm); margin-bottom: 8px; cursor: pointer; }
@@ -352,13 +376,16 @@
         .chat-row .cside { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: 0 0 auto; }
         .chat-row .ctime { font-size: 10px; color: var(--gray); }
         .chat-row .cdot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); display: block; }
-        .chat-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border-radius: 14px; box-shadow: var(--shadow-sm); margin-bottom: 10px; }
+        #page-chat { position: fixed; left: 0; right: 0; top: 64px; bottom: 0; z-index: 90; background: #f7f4f0; padding: 8px 10px 0; }
+        #page-chat.active { display: flex; flex-direction: column; }
+        .chat-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border-radius: 14px; box-shadow: var(--shadow-sm); margin-bottom: 8px; }
+        .chat-foot { flex: 0 0 auto; padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: #f7f4f0; }
         .chat-head .back { width: 34px; height: 34px; border-radius: 50%; border: none; background: #f3e6d8; color: var(--primary); font-size: 14px; flex: 0 0 34px; }
         .chat-head img, .chat-head .grp { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #f3e6d8; display: flex; align-items: center; justify-content: center; color: var(--primary); flex: 0 0 40px; }
         .chat-head .hinfo { flex: 1; min-width: 0; }
         .chat-head .hinfo strong { display: block; font-size: 14px; color: var(--primary-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .chat-head .hinfo span { display: block; font-size: 11px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .chat-msgs { height: calc(100vh - 330px); min-height: 220px; overflow-y: auto; padding: 6px 2px; scrollbar-width: thin; }
+        .chat-msgs { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 2px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
         .chat-inner { display: flex; flex-direction: column; min-height: 100%; justify-content: flex-end; }
         .chat-msgs::-webkit-scrollbar { width: 6px; }
         .chat-msgs::-webkit-scrollbar-thumb { background: rgba(139,69,19,0.25); border-radius: 3px; }
@@ -714,18 +741,25 @@
 
 <!-- ============ ONE CONVERSATION ============ -->
 <div class="page" id="page-chat">
-    <div class="container">
-        <div class="chat-head">
+    <div class="chat-head">
             <button class="back" onclick="app.navigate('chats')"><i class="fas fa-angle-left" style="transform:rotate(180deg);"></i></button>
             <div id="chatAvatar"></div>
             <div class="hinfo"><strong id="chatTitle"></strong><span id="chatMembers"></span></div>
-        </div>
+    </div>
         <div class="chat-msgs" id="chatMsgs"><div class="chat-inner" id="chatInner"></div></div>
+        <div class="chat-foot">
+        <div class="chat-rec" id="chatRec">
+            <span class="dot"></span><span id="chatRecTime">0:00</span>
+            <span class="grow"></span>
+            <button class="ghost" onclick="app.stopVoice(false)">إلغاء</button>
+            <button onclick="app.stopVoice(true)">إرسال</button>
+        </div>
         <div class="chat-send">
-            <input id="chatInput" placeholder="اكتب رسالة..." onkeydown="if(event.key==='Enter'){event.preventDefault();app.sendChatMessage();}">
+            <input id="chatInput" placeholder="اكتب رسالة..." oninput="app.markTyping()" onkeydown="if(event.key==='Enter'){event.preventDefault();app.sendChatMessage();}">
+            <button class="mic-btn" id="chatMic" onclick="app.toggleVoice()" title="رسالة صوتية"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2z"/></svg></button>
             <button onclick="app.sendChatMessage()"><i class="fas fa-paper-plane"></i></button>
         </div>
-    </div>
+        </div>
 </div>
 
 <!-- ============ NEW GROUP ============ -->
@@ -1146,6 +1180,33 @@ const app = {
         }
     },
 
+    async uploadAudio(blob) {
+        if (!blob || !auth.currentUser) return null;
+        try {
+            const idToken = await auth.currentUser.getIdToken();
+            const signRes = await fetch('https://ash3ari.vercel.app/api/sign-upload', {
+                method: 'POST',
+                headers: { Authorization: 'Bearer ' + idToken }
+            });
+            if (!signRes.ok) return null;
+            const sign = await signRes.json();
+            const form = new FormData();
+            form.append('file', blob);
+            form.append('api_key', sign.api_key);
+            form.append('timestamp', sign.timestamp);
+            form.append('folder', sign.folder);
+            form.append('signature', sign.signature);
+            // الصوت في كلاوديناري بيتخزن تحت نوع video
+            const upRes = await fetch('https://api.cloudinary.com/v1_1/' + sign.cloud_name + '/video/upload', { method: 'POST', body: form });
+            if (!upRes.ok) return null;
+            const out = await upRes.json();
+            if (!out || !out.secure_url) return null;
+            return { url: out.secure_url, publicId: out.public_id };
+        } catch (e) {
+            return null;
+        }
+    },
+
     // رابط الصورة بالمقاس المطلوب (ضغط ونسق تلقائي من Cloudinary)
     cdnUrl(secureUrl, width) {
         if (!secureUrl) return '';
@@ -1193,6 +1254,7 @@ const app = {
     navigate(page, fromHistory = false) {
         // مكان الفيد بيتسجل قبل إخفاء الصفحة، لأن إخفاءها بيرجّع التمرير لأولها
         if (app._currentPage === 'home' && page !== 'home') app._homeScroll = window.scrollY;
+        if (app._currentPage === 'chat' && page !== 'chat') app.stopChatAll();
         if (page === 'admin' && app.currentUser && app.currentUser.email !== ADMIN_EMAIL) {
             app.showCustomPopup('error', 'غير مصرح', 'غير مصرح لك بالدخول إلى لوحة التحكم الإدارية');
             return;
@@ -1201,6 +1263,10 @@ const app = {
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
         const el = document.getElementById('page-' + page);
         if (el) el.classList.add('active');
+        const nav = document.getElementById('bottomNav');
+        if (nav) nav.style.display = (page === 'chat') ? 'none' : 'flex';
+        if (page === 'chat') { app.layoutChat(); setTimeout(app.layoutChat, 120); }
+        else document.body.style.overflow = '';
         
         document.querySelectorAll('.bottom-nav .nav-item').forEach(n => n.classList.remove('active'));
         const navItem = document.querySelector(`.nav-item[data-page="${page}"]`);
@@ -1326,7 +1392,7 @@ const app = {
     },
 
     async logout() {
-        app.stopChatMessages();
+        app.stopChatAll();
         if (app._chatIndexRef) { try { app._chatIndexRef.off(); } catch(e) {} app._chatIndexRef = null; }
         app._chatIndex = {}; app._chatCid = null; app._chatMeta = {};
         await auth.signOut();
@@ -3010,6 +3076,18 @@ const app = {
             app._chatIndexRef.on('value', (snap) => {
                 app._chatIndex = snap.val() || {};
                 app.renderChatList();
+                // وصلت للجهاز: بنعلّم على آخر رسالة وصلت في كل محادثة (مش رسايلي أنا)
+                const me = app.currentUser && app.currentUser.uid;
+                if (!me) return;
+                Object.keys(app._chatIndex).forEach(cid => {
+                    const c = app._chatIndex[cid] || {};
+                    const at = Number(c.previewMsgAt || 0);
+                    if (!at || c.senderId === me) return;
+                    if (Number((app._deliveredMarked || {})[cid] || 0) >= at) return;
+                    app._deliveredMarked = app._deliveredMarked || {};
+                    app._deliveredMarked[cid] = at;
+                    db.ref('conversations/' + cid + '/meta/delivered/' + me).set(at).catch(() => {});
+                });
             }, () => {});
         } else {
             app.renderChatList();
@@ -3082,7 +3160,138 @@ const app = {
             Object.keys(members).forEach((uid, i) => { app._chatMeta.members[uid] = names[i] || ''; });
             paint();
         }).catch(() => {});
+        app.startChatPresence(cid);
+        app.listenChatMeta(cid);
         app.listenChatMessages(cid);
+    },
+    listenChatMeta(cid) {
+        app.stopChatMeta();
+        app._chatPresence = {}; app._chatTyping = {}; app._chatReads = {}; app._chatDelivered = {};
+        const paint = () => { app.paintChatHeader(); if (app._chatRows) app.renderChatMessages(Object.keys(app._chatRows).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {}))); };
+        const pRef = db.ref('conversations/' + cid + '/meta/presence');
+        const tRef = db.ref('conversations/' + cid + '/meta/typing');
+        const rRef = db.ref('conversations/' + cid + '/meta/reads');
+        const dRef = db.ref('conversations/' + cid + '/meta/delivered');
+        pRef.on('value', s => { app._chatPresence = s.val() || {}; paint(); });
+        tRef.on('value', s => { app._chatTyping = s.val() || {}; paint(); });
+        rRef.on('value', s => { app._chatReads = s.val() || {}; paint(); });
+        dRef.on('value', s => { app._chatDelivered = s.val() || {}; paint(); });
+        app._chatMetaRefs = [pRef, tRef, rRef, dRef];
+        if (app._chatHeadTimer) clearInterval(app._chatHeadTimer);
+        app._chatHeadTimer = setInterval(() => app.paintChatHeader(), 5000);
+        if (!app._chatVpBound) {
+            app._chatVpBound = true;
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', () => app.layoutChat());
+                window.visualViewport.addEventListener('scroll', () => app.layoutChat());
+            }
+            window.addEventListener('resize', app.layoutChat);
+        }
+    },
+    stopChatMeta() {
+        (app._chatMetaRefs || []).forEach(r => { try { r.off(); } catch (e) {} });
+        app._chatMetaRefs = [];
+        if (app._chatHeadTimer) { clearInterval(app._chatHeadTimer); app._chatHeadTimer = null; }
+    },
+    startChatPresence(cid) {
+        app.stopChatPresence();
+        const me = app.currentUser.uid;
+        const ref = db.ref('conversations/' + cid + '/meta/presence/' + me);
+        app._chatPresenceRef = ref;
+        const arm = () => {
+            ref.set({ online: true, at: firebase.database.ServerValue.TIMESTAMP }).catch(() => {});
+            ref.onDisconnect().set({ online: false, at: firebase.database.ServerValue.TIMESTAMP }).catch(() => {});
+        };
+        arm();
+        app._chatConnRef = db.ref('.info/connected');
+        app._chatConnRef.on('value', (snap) => { if (snap.val() === true) arm(); });
+    },
+    stopChatPresence() {
+        try { if (app._chatPresenceRef) { app._chatPresenceRef.onDisconnect().cancel(); app._chatPresenceRef.set({ online: false, at: firebase.database.ServerValue.TIMESTAMP }); } } catch (e) {}
+        if (app._chatConnRef) { try { app._chatConnRef.off(); } catch (e) {} app._chatConnRef = null; }
+        app._chatPresenceRef = null;
+    },
+    markTyping() {
+        const cid = app._chatCid, me = app.currentUser && app.currentUser.uid;
+        if (!cid || !me) return;
+        const now = Date.now();
+        if (now - (app._lastTypingWrite || 0) < 2500) return;
+        app._lastTypingWrite = now;
+        db.ref('conversations/' + cid + '/meta/typing/' + me).set(firebase.database.ServerValue.TIMESTAMP).catch(() => {});
+    },
+    agoText(at) {
+        const diff = Math.max(0, Date.now() - Number(at || 0)) / 1000;
+        if (diff < 60) return 'لحظات';
+        const m = Math.floor(diff / 60);
+        if (m === 1) return 'دقيقة';
+        if (m === 2) return 'دقيقتين';
+        if (m < 60) return m + ' دقيقة';
+        const h = Math.floor(m / 60);
+        if (h === 1) return 'ساعة';
+        if (h === 2) return 'ساعتين';
+        if (h < 24) return h + ' ساعات';
+        const d = Math.floor(h / 24);
+        if (d === 1) return 'يوم';
+        if (d === 2) return 'يومين';
+        if (d < 30) return d + ' أيام';
+        try { return new Date(Number(at)).toLocaleDateString('ar-EG'); } catch (e) { return 'مدة'; }
+    },
+    chatOtherUids() {
+        const me = (app.currentUser || {}).uid;
+        return Object.keys((app._chatMeta || {}).members || {}).filter(u => u !== me);
+    },
+    layoutChat() {
+        const el = document.getElementById('page-chat');
+        if (!el || !el.classList.contains('active')) return;
+        const bar = document.getElementById('mainTopBar');
+        const barH = (bar && bar.style.display !== 'none') ? Math.round(bar.getBoundingClientRect().height) : 0;
+        const vv = window.visualViewport;
+        const h = vv ? vv.height : window.innerHeight;
+        el.style.top = barH + 'px';
+        el.style.height = Math.max(220, Math.round(h - barH)) + 'px';
+        const box = document.getElementById('chatMsgs');
+        if (box) box.scrollTop = box.scrollHeight;
+    },
+    paintChatHeader() {
+        const el = document.getElementById('chatMembers');
+        const m = app._chatMeta || {};
+        if (!el) return;
+        if (m.type === 'group') {
+            const names = Object.values(m.members || {}).filter(Boolean);
+            el.textContent = names.join('، ');
+            el.className = '';
+            return;
+        }
+        const other = app.chatOtherUids()[0];
+        if (!other) { el.textContent = ''; return; }
+        const typ = Number((app._chatTyping || {})[other] || 0);
+        if (typ && Date.now() - typ < 7000) { el.textContent = 'يكتب الآن...'; el.className = 'typing'; return; }
+        el.className = '';
+        const p = (app._chatPresence || {})[other];
+        if (p && p.online) { el.textContent = 'متصل الآن'; return; }
+        if (p && p.at) { el.textContent = 'كان متصل منذ ' + app.agoText(p.at); return; }
+        el.textContent = '';
+    },
+    chatTickHtml(m) {
+        if (!m || m.senderId !== (app.currentUser || {}).uid) return '';
+        const others = app.chatOtherUids();
+        if (!others.length) return '';
+        const reads = app._chatReads || {}, deliv = app._chatDelivered || {};
+        const at = Number(m.createdAt || 0);
+        const allRead = others.every(u => Number(reads[u] || 0) >= at && at > 0);
+        const allDeliv = others.every(u => Number(deliv[u] || 0) >= at && at > 0);
+        if (allRead) return '<span class="ticks read">✓✓</span>';
+        if (allDeliv) return '<span class="ticks">✓✓</span>';
+        return '<span class="ticks">✓</span>';
+    },
+    markChatRead() {
+        const cid = app._chatCid, me = app.currentUser && app.currentUser.uid;
+        if (!cid || !me || !app._chatRows) return;
+        let maxAt = 0;
+        Object.keys(app._chatRows).forEach(k => { const v = app._chatRows[k] || {}; if (Number(v.createdAt) > maxAt && v.senderId !== me) maxAt = Number(v.createdAt); });
+        if (!maxAt) return;
+        if (Number((app._chatReads || {})[me] || 0) >= maxAt) return;
+        db.ref('conversations/' + cid + '/meta/reads/' + me).set(maxAt).catch(() => {});
     },
     listenChatMessages(cid) {
         app.stopChatMessages();
@@ -3101,6 +3310,7 @@ const app = {
             if (page && page.classList.contains('active') && Date.now() - lastMark > 3000) {
                 lastMark = Date.now();
                 db.ref('userConversations/' + app.currentUser.uid + '/' + cid + '/lastReadAt').set(lastMark).catch(() => {});
+                app.markChatRead();
             }
         };
         const schedule = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; paint(); }, 30); };
@@ -3112,6 +3322,11 @@ const app = {
     stopChatMessages() {
         if (app._chatMsgRef) { try { app._chatMsgRef.off(); } catch(e) {} app._chatMsgRef = null; }
     },
+    stopChatAll() {
+        app.stopChatMessages();
+        app.stopChatMeta();
+        app.stopChatPresence();
+    },
     renderChatMessages(rows) {
         const box = document.getElementById('chatInner');
         const scroller = document.getElementById('chatMsgs');
@@ -3121,28 +3336,108 @@ const app = {
         const isGroup = (app._chatMeta || {}).type === 'group';
         box.innerHTML = rows.map(m => {
             const mine = m.senderId === me;
-            return '<div class="msg ' + (mine ? 'me' : 'them') + '">' +
-                (isGroup && !mine && m.senderName ? '<span class="mwho">' + app.escapeHtml(m.senderName) + '</span>' : '') +
-                app.escapeHtml(m.text || '') +
-                '<span class="mt">' + app.notifTime(m.createdAt) + '</span></div>';
+            const who = (isGroup && !mine && m.senderName) ? '<span class="mwho">' + app.escapeHtml(m.senderName) + '</span>' : '';
+            let body;
+            if (m.audioUrl) {
+                const dur = Number(m.audioDur || 0);
+                body = '<div class="voice"><button class="vplay" onclick="app.playVoice(this)"><span class="tri"></span></button>' +
+                    '<span class="vbar"><span class="vfill"></span></span>' +
+                    '<span class="vdur">' + app.voiceDur(dur) + '</span>' +
+                    '<audio preload="metadata" src="' + app.escapeHtml(m.audioUrl) + '"></audio></div>';
+            } else {
+                body = app.escapeHtml(m.text || '');
+            }
+            return '<div class="msg ' + (mine ? 'me' : 'them') + '">' + who + body +
+                '<span class="mt">' + app.chatTickHtml(m) + app.notifTime(m.createdAt) + '</span></div>';
         }).join('');
         if (scroller) scroller.scrollTop = scroller.scrollHeight;
     },
-    async sendChatMessage() {
+    voiceDur(sec) {
+        const n = Math.max(0, Math.round(Number(sec) || 0));
+        return Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2);
+    },
+    toggleVoice() {
+        if (app._rec && app._rec.state === 'recording') { app.stopVoice(true); return; }
+        app.startVoice();
+    },
+    async startVoice() {
+        if (!navigator.mediaDevices || !window.MediaRecorder) { app.showCustomPopup('error', 'مش مدعوم', 'جهازك أو المتصفح ده مبيسمحش بتسجيل الصوت من الموقع.'); return; }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+            const mime = types.find(t => window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+            const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+            app._recStream = stream;
+            app._recChunks = [];
+            app._recStart = Date.now();
+            rec.ondataavailable = (e) => { if (e.data && e.data.size) app._recChunks.push(e.data); };
+            rec.start();
+            app._rec = rec;
+            const bar = document.getElementById('chatRec');
+            const mic = document.getElementById('chatMic');
+            if (bar) bar.classList.add('show');
+            if (mic) mic.classList.add('rec');
+            if (app._recTimer) clearInterval(app._recTimer);
+            app._recTimer = setInterval(() => {
+                const el = document.getElementById('chatRecTime');
+                if (el) el.textContent = app.voiceDur((Date.now() - app._recStart) / 1000);
+            }, 500);
+        } catch (e) {
+            app.showCustomPopup('error', 'المايك مقفول', 'لازم تسمح للموقع يستخدم المايك من إعدادات المتصفح.');
+        }
+    },
+    stopVoice(send) {
+        const rec = app._rec;
+        if (!rec) return;
+        const secs = Math.max(1, Math.round((Date.now() - app._recStart) / 1000));
+        const finish = async () => {
+            if (app._recTimer) { clearInterval(app._recTimer); app._recTimer = null; }
+            const bar = document.getElementById('chatRec');
+            const mic = document.getElementById('chatMic');
+            if (bar) bar.classList.remove('show');
+            if (mic) mic.classList.remove('rec');
+            if (app._recStream) { app._recStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); app._recStream = null; }
+            app._rec = null;
+            if (!send) return;
+            const blob = new Blob(app._recChunks || [], { type: (rec.mimeType || 'audio/webm') });
+            app._recChunks = [];
+            if (!blob.size) { app.showCustomPopup('error', 'مفيش تسجيل', 'جرّب تسجل تاني.'); return; }
+            const up = await app.uploadAudio(blob);
+            if (!up || !up.url) { app.showCustomPopup('error', 'الصوت مارفعش', 'جرّب تاني بعد لحظة.'); return; }
+            app.sendChatMessage({ audioUrl: up.url, audioDur: secs });
+        };
+        try { rec.onstop = finish; rec.stop(); } catch (e) { finish(); }
+    },
+    playVoice(btn) {
+        const wrap = btn.closest('.voice');
+        if (!wrap) return;
+        const audio = wrap.querySelector('audio');
+        const fill = wrap.querySelector('.vfill');
+        if (!audio) return;
+        if (!audio.paused) { audio.pause(); btn.innerHTML = '<span class="tri"></span>'; return; }
+        document.querySelectorAll('.voice audio').forEach(a => { if (a !== audio) { a.pause(); const b = a.closest('.voice'); const bb = b && b.querySelector('.vplay'); if (bb) bb.innerHTML = '<span class="tri"></span>'; } });
+        audio.play().then(() => { btn.innerHTML = '<span class="pause"></span>'; }).catch(() => {});
+        audio.onended = () => { btn.innerHTML = '<span class="tri"></span>'; if (fill) fill.style.width = '0'; };
+        audio.ontimeupdate = () => { if (fill && audio.duration) fill.style.width = Math.min(100, (audio.currentTime / audio.duration) * 100) + '%'; };
+    },
+    async sendChatMessage(extra) {
         const input = document.getElementById('chatInput');
         const cid = app._chatCid;
         const me = app.currentUser;
-        if (!input || !cid || !me) return;
-        const text = (input.value || '').trim();
-        if (!text) return;
-        const clean = text.slice(0, 4000);
+        if (!cid || !me) return;
+        const audio = extra && extra.audioUrl ? extra : null;
+        const text = input ? (input.value || '').trim() : '';
+        if (!audio && !text) return;
+        const clean = audio ? '' : text.slice(0, 4000);
         const now = Date.now();
-        const preview = clean.slice(0, 60);
-        input.value = '';
+        const preview = audio ? '🎤 رسالة صوتية' : clean.slice(0, 60);
+        if (input) input.value = '';
+        const msg = { senderId: me.uid, senderName: me.username || '', text: clean, createdAt: now };
+        if (audio) { msg.audioUrl = audio.audioUrl; msg.audioDur = Number(audio.audioDur || 0); }
         try {
-            await db.ref('messages/' + cid).push({ senderId: me.uid, senderName: me.username || '', text: clean, createdAt: now });
+            await db.ref('messages/' + cid).push(msg);
         } catch (e) {
-            input.value = text;
+            if (input) input.value = text;
             app.showCustomPopup('error', 'الرسالة ماوصلتش', 'حاول تاني بعد لحظة.');
             return;
         }
@@ -3156,6 +3451,7 @@ const app = {
             upd['userConversations/' + m + '/' + cid + '/previewAt'] = now;
             upd['userConversations/' + m + '/' + cid + '/senderId'] = me.uid;
             upd['userConversations/' + m + '/' + cid + '/senderName'] = me.username || '';
+            upd['userConversations/' + m + '/' + cid + '/previewMsgAt'] = now;
             if (m === me.uid) return;
             const nid = now + '-' + m.slice(-4);
             upd['notifications/' + m + '/' + nid] = {
