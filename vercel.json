@@ -1,5 +1,6 @@
 {
   "rewrites": [
-    { "source": "/p/:id", "destination": "/api/poem?id=:id" }
+    { "source": "/p/:id", "destination": "/api/poem?id=:id" },
+    { "source": "/u/:id", "destination": "/api/poet?id=:id" }
   ]
 }
