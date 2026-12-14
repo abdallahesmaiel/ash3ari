@@ -152,6 +152,19 @@
         .comment-username { font-weight: 700; font-size: 13px; color: var(--primary-dark); display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
         .comment-text { font-size: 13.5px; color: var(--dark); line-height: 1.6; }
         .comment-text .mention { color: var(--mention-blue); font-weight: 700; cursor: pointer; }
+        .comment-actions { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+        .comment-actions button { background: none; border: 0; color: var(--primary); font-family: 'Cairo', sans-serif; font-size: 11.5px; font-weight: 700; cursor: pointer; padding: 2px 0; }
+        .comment-actions .c-time { font-size: 10.5px; color: var(--gray); }
+        .comment-replies { margin: 4px 18px 6px 0; padding: 8px 12px 2px 8px; border-right: 3px solid #e9dccb; background: #fdfbf8; border-radius: 12px; }
+        .comment-reply { margin-bottom: 10px; }
+        .comment-reply .comment-img { width: 30px; height: 30px; }
+        .reply-to { color: var(--primary-dark); font-weight: 700; }
+        .reply-chip { display: none; align-items: center; gap: 8px; background: #fff; border: 1px solid #eee7de; border-radius: 14px; padding: 6px 10px; margin-bottom: 8px; font-size: 11.5px; color: var(--primary-dark); }
+        .reply-chip.show { display: flex; }
+        .reply-chip button { background: none; border: 0; color: var(--gray); cursor: pointer; font-size: 11px; font-family: 'Cairo', sans-serif; }
+        .mention-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+        .mention-pick:empty { display: none; }
+        .mention-pick button { background: #fff; border: 1px solid #eee7de; border-radius: 999px; padding: 4px 10px; font-family: 'Cairo', sans-serif; font-size: 11.5px; color: var(--primary-dark); cursor: pointer; }
         .comment-meta { display: flex; gap: 14px; margin-top: 4px; padding-right: 46px; align-items: center; }
         .comment-time { font-size: 11px; color: var(--gray); }
         .comment-reply-btn { background: none; border: none; color: var(--primary); font-size: 11px; cursor: pointer; font-family: 'Cairo', sans-serif; font-weight: 700; }
@@ -1172,8 +1185,10 @@ const app = {
                 </div>
                 <div class="comments-section" id="comments-${p.id}">
                     <div id="commentsList-${p.id}"></div>
+                    <div class="reply-chip" id="replyChip-${p.id}"></div>
+                    <div class="mention-pick" id="mentionPick-${p.id}"></div>
                     <div class="comment-input-wrap">
-                        <input type="text" id="commentInput-${p.id}" placeholder="اكتب ردك أو تعليقك هنا...">
+                        <input type="text" id="commentInput-${p.id}" placeholder="اكتب ردك... واكتب @ لإشارة صاحب">
                         <button onclick="app.addComment('${p.id}')"><i class="fas fa-paper-plane"></i></button>
                     </div>
                 </div>
@@ -1365,45 +1380,153 @@ const app = {
         sect.classList.toggle('open');
         if(sect.classList.contains('open')) app.loadComments(postId);
     },
+    escapeHtml(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    },
+    commentTextHtml(text, names) {
+        let raw = String(text == null ? '' : text);
+        const tokens = [];
+        (names || []).filter(Boolean).sort((a, b) => b.length - a.length).forEach(n => {
+            const needle = '@' + n;
+            if (raw.indexOf(needle) !== -1) {
+                const key = '\u0001' + tokens.length + '\u0001';
+                tokens.push(n);
+                raw = raw.split(needle).join(key);
+            }
+        });
+        let html = app.escapeHtml(raw);
+        tokens.forEach((n, i) => { html = html.split('\u0001' + i + '\u0001').join('<span class="mention">@' + app.escapeHtml(n) + '</span>'); });
+        html = html.replace(/(^|[\s])@([^\s<]{1,30})/g, (m, pre, name) => pre + '<span class="mention">@' + name + '</span>');
+        return html.replace(/\n/g, '<br>');
+    },
+    commentHtml(postId, c) {
+        const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIHZpZXdCb3g9IjAgMCAzMCAzMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxNSIgY3k9IjE1IiByPSIxNSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
+        const isReply = !!c.parentId;
+        const replyTo = (isReply && c.replyTo && c.replyTo.name) ? '<span class="reply-to">' + app.escapeHtml(c.replyTo.name) + ':</span> ' : '';
+        return '<div class="comment-wrapper' + (isReply ? ' comment-reply' : '') + '" id="comment-' + c.id + '">' +
+            '<div class="comment-main">' +
+                '<img src="' + app.escapeHtml(c.userImage || dImg) + '" class="comment-img" loading="lazy" decoding="async" onerror="this.src=\'' + dImg + '\'">' +
+                '<div class="comment-bubble">' +
+                    '<div class="comment-username">' + app.escapeHtml(c.username) + '</div>' +
+                    '<div class="comment-text">' + replyTo + app.commentTextHtml(c.text, c.mentionNames) + '</div>' +
+                    '<div class="comment-actions">' +
+                        '<button onclick="app.startReply(\'' + postId + '\',\'' + c.id + '\')"><i class="fas fa-comment"></i> رد</button>' +
+                        '<span class="c-time">' + app.notifTime(c.createdAt) + '</span>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+    },
     loadComments(postId) {
         db.ref(`posts/${postId}/comments`).on('value', (snap) => {
             const wrap = document.getElementById('commentsList-' + postId);
-            if(!snap.exists()) { wrap.innerHTML = ''; return; }
-            const list = []; snap.forEach(c => { list.push({ id: c.key, ...c.val() }); });
-            const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIHZpZXdCb3g9IjAgMCAzMCAzMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxNSIgY3k9IjE1IiByPSIxNSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
-            wrap.innerHTML = list.map(c => `
-                <div class="comment-wrapper">
-                    <div class="comment-main">
-                        <img src="${c.userImage || dImg}" class="comment-img" loading="lazy" decoding="async" onerror="this.src='${dImg}'">
-                        <div class="comment-bubble">
-                            <div class="comment-username">${c.username}</div>
-                            <div class="comment-text">${c.text}</div>
-                        </div>
-                    </div>
-                </div>
-            `).join('');
+            if (!wrap) return;
+            if(!snap.exists()) { wrap.innerHTML = ''; app.renderMentionPick(postId, []); return; }
+            const list = []; snap.forEach(c => { list.push({ id: c.key, ...(c.val() || {}) }); });
+            list.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+            app._commentIndex = app._commentIndex || {};
+            const idx = app._commentIndex[postId] = {};
+            list.forEach(c => { idx[c.id] = c; });
+            const tops = list.filter(c => !c.parentId);
+            const kids = {};
+            list.filter(c => c.parentId).forEach(c => { (kids[c.parentId] = kids[c.parentId] || []).push(c); });
+            wrap.innerHTML = tops.map(c => app.commentHtml(postId, c) + ((kids[c.id] || []).length ? '<div class="comment-replies">' + kids[c.id].map(r => app.commentHtml(postId, r)).join('') + '</div>' : '')).join('');
+            const seen = {}; const people = [];
+            list.forEach(c => { if (c.userId && app.currentUser && c.userId !== app.currentUser.uid && !seen[c.userId]) { seen[c.userId] = 1; people.push({ uid: c.userId, name: c.username || '' }); } });
+            app.renderMentionPick(postId, people.slice(0, 6));
         });
+    },
+    renderMentionPick(postId, people) {
+        const box = document.getElementById('mentionPick-' + postId);
+        if (!box) return;
+        app._mentionPeople = app._mentionPeople || {};
+        app._mentionPeople[postId] = people;
+        if (!people.length) { box.innerHTML = ''; return; }
+        box.innerHTML = '<span style="font-size:11px; color:var(--gray); align-self:center;">إشارة سريعة:</span>' +
+            people.map(p => '<button onclick="app.insertMention(\'' + postId + '\',\'' + p.uid + '\')">@' + app.escapeHtml(p.name) + '</button>').join('');
+    },
+    insertMention(postId, uid) {
+        const people = (app._mentionPeople && app._mentionPeople[postId]) || [];
+        const person = people.find(x => x.uid === uid);
+        if (!person) return;
+        const input = document.getElementById('commentInput-' + postId);
+        if (!input) return;
+        const add = '@' + person.name + ' ';
+        if (input.value.indexOf(add) === -1) input.value = input.value + add;
+        input.focus();
+    },
+    startReply(postId, commentId) {
+        const rec = app._commentIndex && app._commentIndex[postId] ? app._commentIndex[postId][commentId] : null;
+        if (!rec) return;
+        app._replyTargets = app._replyTargets || {};
+        app._replyTargets[postId] = { parentId: rec.parentId || commentId, targetUid: rec.userId || '', targetName: rec.username || '' };
+        const chip = document.getElementById('replyChip-' + postId);
+        if (chip) {
+            chip.innerHTML = '<i class="fas fa-comment"></i><span>بترد على <b>' + app.escapeHtml(rec.username || '') + '</b></span><button onclick="app.cancelReply(\'' + postId + '\')">إلغاء</button>';
+            chip.classList.add('show');
+        }
+        const input = document.getElementById('commentInput-' + postId);
+        if (input) {
+            const mention = '@' + (rec.username || '') + ' ';
+            if (input.value.indexOf(mention) === -1) input.value = mention + input.value;
+            input.focus();
+        }
+    },
+    cancelReply(postId, clearMention) {
+        const target = (app._replyTargets || {})[postId];
+        delete (app._replyTargets || {})[postId];
+        const chip = document.getElementById('replyChip-' + postId);
+        if (chip) { chip.classList.remove('show'); chip.innerHTML = ''; }
+        const input = document.getElementById('commentInput-' + postId);
+        if (input && clearMention && target && target.targetName) {
+            input.value = input.value.replace('@' + target.targetName + ' ', '').trim();
+        }
+    },
+    async resolveMentions(text) {
+        const ids = []; const names = [];
+        try {
+            const snap = await db.ref('users').once('value');
+            const users = snap.val() || {};
+            const list = [];
+            Object.keys(users).forEach(uid => { const n = ((users[uid] || {}).username || '').trim(); if (n) list.push({ uid, name: n }); });
+            list.sort((a, b) => b.name.length - a.name.length);
+            list.forEach(u => {
+                if (u.uid === app.currentUser.uid || ids.indexOf(u.uid) !== -1) return;
+                if (text.indexOf('@' + u.name) !== -1) { ids.push(u.uid); names.push(u.name); }
+            });
+        } catch(e) {}
+        return { ids, names };
     },
     async addComment(postId) {
         const input = document.getElementById('commentInput-' + postId);
         const text = input.value.trim();
         if(!text) return;
+        const target = (app._replyTargets || {})[postId] || null;
         try {
             const commentsRef = db.ref(`posts/${postId}/comments`);
-            await commentsRef.push({
+            const mentions = await app.resolveMentions(text);
+            const rec = {
                 userId: app.currentUser.uid,
                 username: app.currentUser.username,
                 userImage: app.currentUser.profileImage || '',
                 text: text,
                 createdAt: new Date().toISOString()
-            });
+            };
+            if (target) { rec.parentId = target.parentId; rec.replyTo = { uid: target.targetUid, name: target.targetName }; }
+            if (mentions.ids.length) { rec.mentions = mentions.ids; rec.mentionNames = mentions.names; }
+            const pushed = await commentsRef.push(rec);
             input.value = '';
+            app.cancelReply(postId, true);
             const snap = await commentsRef.once('value');
-            const count = snap.numChildren();
-            await db.ref(`posts/${postId}`).update({ commentsCount: count });
-            
+            await db.ref(`posts/${postId}`).update({ commentsCount: snap.numChildren() });
             const postSnap = await db.ref(`posts/${postId}`).once('value');
-            await app.notifyComment(postId, postSnap.exists() ? postSnap.val() : {}, text);
+            await app.notifyComment(postId, postSnap.exists() ? postSnap.val() : {}, text, {
+                commentId: pushed.key,
+                parentId: rec.parentId || null,
+                replyToUid: rec.replyTo ? rec.replyTo.uid : null,
+                replyToName: rec.replyTo ? rec.replyTo.name : null,
+                mentions: mentions.ids
+            });
         } catch(e){}
     },
 
@@ -1885,7 +2008,7 @@ const app = {
         if(!el || !n) return;
         const inbox = document.getElementById('page-notifications');
         if(inbox && inbox.classList.contains('active')) return;
-        const lines = { comment: 'رد جديد على قصيدتك', mention: 'أشار إليك في تعليق', approved: 'تم توثيق حسابك', rejected: 'تم رفض طلب التوثيق' };
+        const lines = { comment: 'رد جديد على قصيدتك', reply: 'رد على تعليقك', mention: 'أشار إليك في تعليق', approved: 'تم توثيق حسابك', rejected: 'تم رفض طلب التوثيق' };
         el.innerHTML = '<i class="fas fa-bell"></i><div><strong>' + (n.fromUser || 'الإدارة') + '</strong><span>' + (lines[n.type] || 'تفاعل جديد على قصيدتك') + (n.postTitle ? ' — «' + n.postTitle + '»' : '') + '</span></div>';
         el.classList.add('show');
         clearTimeout(app._notifToastTimer);
@@ -1910,28 +2033,23 @@ const app = {
             if(Object.keys(updates).length) await db.ref().update(updates);
         } catch(e) {}
     },
-    async notifyComment(postId, post, text) {
+    async notifyComment(postId, post, text, opts) {
         const me = app.currentUser;
         if(!me) return;
-        const targets = new Set();
-        if(post.userId && post.userId !== me.uid) targets.add(post.userId);
-        try {
-            const snap = await db.ref('users').once('value');
-            const users = snap.val() || {};
-            Object.keys(users).forEach(uid => {
-                const name = (users[uid] || {}).username || '';
-                if(!name || uid === me.uid) return;
-                if(text.indexOf('@' + name) !== -1) targets.add(uid);
-            });
-        } catch(e) {}
+        opts = opts || {};
+        const targets = new Map();
+        if (post.userId && post.userId !== me.uid) targets.set(post.userId, opts.parentId ? 'reply' : 'comment');
+        if (opts.replyToUid && opts.replyToUid !== me.uid && !targets.has(opts.replyToUid)) targets.set(opts.replyToUid, 'reply');
+        (opts.mentions || []).forEach(uid => { if (uid && uid !== me.uid && !targets.has(uid)) targets.set(uid, 'mention'); });
         if(!targets.size) return;
         const when = new Date().toISOString();
         const stamp = Date.now();
         const updates = {};
-        targets.forEach(uid => {
-            const isOwner = uid === post.userId;
-            updates['notifications/' + uid + '/' + stamp + '-' + uid.slice(-4)] = {
-                type: isOwner ? 'comment' : 'mention',
+        let i = 0;
+        targets.forEach((type, uid) => {
+            const nid = stamp + '-' + i + '-' + uid.slice(-4); i++;
+            const rec = {
+                type: type,
                 fromUser: me.username,
                 postId: postId,
                 postTitle: post.title || '',
@@ -1939,15 +2057,20 @@ const app = {
                 read: false,
                 createdAt: when
             };
+            if (opts.commentId) rec.commentId = opts.commentId;
+            if (opts.parentId) rec.parentId = opts.parentId;
+            updates['notifications/' + uid + '/' + nid] = rec;
         });
         try { await db.ref().update(updates); } catch(e) {}
         Object.keys(updates).forEach(path => {
             const parts = path.split('/');
-            const uid = parts[1], nid = parts[2], rec = updates[path];
-            const body = rec.type === 'mention'
-                ? rec.fromUser + ' أشار إليك في تعليق' + (rec.postTitle ? ' — «' + rec.postTitle + '»' : '')
-                : rec.fromUser + ' علّق على قصيدتك' + (rec.postTitle ? ' — «' + rec.postTitle + '»' : '');
-            app.pushNotify(uid, { notificationId: nid, body: body });
+            const uid = parts[1], rec = updates[path];
+            const body = rec.type === 'reply'
+                ? rec.fromUser + ' رد على تعليقك' + (rec.postTitle ? ' — «' + rec.postTitle + '»' : '')
+                : (rec.type === 'mention'
+                    ? rec.fromUser + ' أشار إليك في تعليق' + (rec.postTitle ? ' — «' + rec.postTitle + '»' : '')
+                    : rec.fromUser + ' علّق على قصيدتك' + (rec.postTitle ? ' — «' + rec.postTitle + '»' : ''));
+            app.pushNotify(uid, { notificationId: parts[2], body: body });
         });
     },
     loadNotifications() {
@@ -1957,10 +2080,10 @@ const app = {
             snap.forEach(c => { const v = c.val() || {}; if(!v.type) return; app.allNotifs.push({ id: c.key, ...v }); });
             app.allNotifs.reverse();
             
-            const txts = { mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
+            const txts = { reply: 'رد على تعليقك.', mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
             wrap.innerHTML = app.allNotifs.map(n => `
-                <div class="notif-card${n.read ? '':' unread'}" onclick="app.readNotif('${n.id}', '${n.postId || ''}')">
-                    <div class="notif-icon ${n.type}"><i class="${(n.type==='comment'||n.type==='mention')?'far fa-comment': (n.type==='approved'||n.type==='rejected'?'fas fa-certificate':'fas fa-heart')}"></i></div>
+                <div class="notif-card${n.read ? '':' unread'}" onclick="app.readNotif('${n.id}', '${n.postId || ''}', '${n.commentId || ''}')">
+                    <div class="notif-icon ${n.type}"><i class="${(n.type==='comment'||n.type==='mention'||n.type==='reply')?'far fa-comment': (n.type==='approved'||n.type==='rejected'?'fas fa-certificate':'fas fa-heart')}"></i></div>
                     <div class="notif-body">
                         <div class="text"><strong>${n.fromUser || 'الإدارة'}</strong> ${txts[n.type] || 'أرسل تنبيهاً جديداً.'}${n.postTitle ? ' <span class="notif-post">«' + n.postTitle + '»</span>' : ''}</div>
                         <div class="time">${app.notifTime(n.createdAt)}</div>
@@ -1969,9 +2092,23 @@ const app = {
             `).join('');
         });
     },
-    async readNotif(id, postId) {
+    async readNotif(id, postId, commentId) {
         await db.ref(`notifications/${app.currentUser.uid}/${id}`).update({ read: true });
-        if(postId) { app.navigate('home'); setTimeout(() => { const el=document.getElementById('post-card-'+postId); if(el)el.scrollIntoView({behavior:'smooth'}); }, 350); }
+        if(postId) {
+            app.navigate('home');
+            setTimeout(() => {
+                const el = document.getElementById('post-card-' + postId);
+                if(el) el.scrollIntoView({ behavior: 'smooth' });
+                const sect = document.getElementById('comments-' + postId);
+                if (sect && !sect.classList.contains('open')) { sect.classList.add('open'); app.loadComments(postId); }
+                if (commentId) {
+                    setTimeout(() => {
+                        const c = document.getElementById('comment-' + commentId);
+                        if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.classList.add('post-highlight'); setTimeout(() => c.classList.remove('post-highlight'), 2400); }
+                    }, 600);
+                }
+            }, 350);
+        }
         else { app.loadNotifications(); }
     },
     async markAllRead() {
