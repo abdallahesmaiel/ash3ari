@@ -376,6 +376,14 @@
         .notif-toast span { display: block; font-size: 12px; color: rgba(255,255,255,.75); }
         .notif-post { color: var(--primary); font-weight: 700; }
         .sidebar-menu a.has-alert::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-inline-start: 6px; box-shadow: 0 0 0 2px rgba(220,38,38,.25); }
+
+        /* ===== استعادة كلمة المرور ===== */
+        .forgot-row { display: flex; justify-content: flex-start; margin: -2px 0 12px; }
+        .forgot-link { background: none; border: 0; color: var(--primary); font-family: 'Cairo', sans-serif; font-size: 12.5px; font-weight: 700; cursor: pointer; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+        .forgot-link:active { color: var(--primary-dark); }
+        .reset-msg { font-size: 12.5px; line-height: 1.7; border-radius: 10px; padding: 10px 12px; margin: 2px 0 12px; }
+        .reset-msg.ok { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
+        .reset-msg.warn { background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; }
     </style>
 </head>
 <body>
@@ -439,6 +447,7 @@
                 <div class="input-group"><label>البريد الإلكتروني</label><div class="input-wrapper"><i class="fas fa-envelope input-icon"></i><input type="email" id="loginEmail" placeholder="example@email.com" required></div></div>
                 <div class="input-group"><label>كلمة المرور</label><div class="input-wrapper"><i class="fas fa-lock input-icon"></i><input type="password" id="loginPassword" placeholder="••••••••" required><button type="button" class="password-toggle" onclick="app.togglePass('loginPassword',this)"><i class="fas fa-eye"></i></button></div></div>
                 <div class="remember-me"><input type="checkbox" id="rememberMe"><label for="rememberMe">تذكرني في هذا الجهاز</label></div>
+                <div class="forgot-row"><button type="button" class="forgot-link" onclick="app.openResetModal()">نسيت كلمة المرور؟</button></div>
                 <button type="button" class="submit-btn" id="loginBtn" onclick="app.login()"><i class="fas fa-right-to-bracket"></i> <span>تسجيل الدخول</span></button>
             </form>
 
@@ -573,6 +582,19 @@
 </div>
 
 <!-- ============ ADD POST MODAL ============ -->
+<div class="modal-overlay" id="resetModal">
+    <div class="modal" style="max-width:400px;">
+        <h3 style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><i class="fas fa-lock" style="color:var(--primary)"></i> استعادة كلمة المرور</h3>
+        <p style="font-size:13px;color:var(--gray);margin-bottom:14px;">اكتب بريدك الإلكتروني وهنبعتلك رابط تغيّر بيه كلمة المرور.</p>
+        <div class="form-group"><label>البريد الإلكتروني</label><input type="email" id="resetEmail" placeholder="example@email.com" autocomplete="email"></div>
+        <div class="reset-msg" id="resetMsg" style="display:none;"></div>
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="app.closeResetModal()">إغلاق</button>
+            <button class="btn btn-primary" id="resetSendBtn" onclick="app.sendResetLink()"><i class="fas fa-paper-plane"></i> إرسال الرابط</button>
+        </div>
+    </div>
+</div>
+
 <div class="modal-overlay" id="cropModal">
     <div class="modal crop-modal">
         <h3 style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><i class="fas fa-crop-simple" style="color:var(--primary)"></i> تعديل الصورة الشخصية</h3>
@@ -1530,6 +1552,36 @@ const app = {
             app.showCustomPopup('success', 'تم التحديث', 'تم تحديث صورتك الشخصية بنجاح.');
         } catch (e) {
             app.showCustomPopup('error', 'خطأ', 'تعذر حفظ الصورة، جرّب مرة أخرى.');
+        }
+        if (btn) btn.disabled = false;
+    },
+
+    // ===== استعادة كلمة المرور =====
+    openResetModal() {
+        const typed = (document.getElementById('loginEmail').value || '').trim();
+        const input = document.getElementById('resetEmail');
+        if (input) input.value = typed;
+        const msg = document.getElementById('resetMsg');
+        if (msg) { msg.style.display = 'none'; msg.textContent = ''; }
+        document.getElementById('resetModal').classList.add('active');
+        setTimeout(() => { const i = document.getElementById('resetEmail'); if (i && !i.value) i.focus(); }, 200);
+    },
+    closeResetModal() { const m = document.getElementById('resetModal'); if (m) m.classList.remove('active'); },
+    async sendResetLink() {
+        const email = (document.getElementById('resetEmail').value || '').trim();
+        const msg = document.getElementById('resetMsg');
+        const btn = document.getElementById('resetSendBtn');
+        const show = (text, ok) => { msg.textContent = text; msg.className = 'reset-msg ' + (ok ? 'ok' : 'warn'); msg.style.display = 'block'; };
+        const neutral = 'لو البريد ده مسجل عندنا، هيوصلك رابط لتغيير كلمة المرور. اتفقد صندوق الوارد والسبام كمان.';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { show('اكتب بريد إلكتروني صحيح أول.', false); return; }
+        if (btn) btn.disabled = true;
+        try {
+            await auth.sendPasswordResetEmail(email);
+            show(neutral, true);
+        } catch (e) {
+            if (e && e.code === 'auth/too-many-requests') show('محاولات كتيرة في وقت قصير، جرّب بعد شوية.', false);
+            else if (e && e.code === 'auth/invalid-email') show('اكتب بريد إلكتروني صحيح أول.', false);
+            else show(neutral, true);
         }
         if (btn) btn.disabled = false;
     },
