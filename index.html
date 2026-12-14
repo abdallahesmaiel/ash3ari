@@ -3086,21 +3086,28 @@ const app = {
     },
     listenChatMessages(cid) {
         app.stopChatMessages();
+        app._chatRows = {};
         const box = document.getElementById('chatInner');
         if (box) box.innerHTML = '<div class="chat-empty"><i class="fas fa-circle-notch fa-spin"></i></div>';
-        app._chatMsgRef = db.ref('messages/' + cid).limitToLast(60);
-        app._chatMsgRef.on('value', (snap) => {
-            const rows = [];
-            snap.forEach(c => rows.push(Object.assign({ id: c.key }, c.val() || {})));
+        // قراءة الأحداث الفرعية مش snapshot كامل: استعلام limitToLast بيرجّع نسخة قديمة مع حدث value،
+        // لكنه بيبعت child_added صح لكل رسالة جديدة.
+        const q = db.ref('messages/' + cid).limitToLast(60);
+        app._chatMsgRef = q;
+        let pending = false, lastMark = 0;
+        const paint = () => {
+            const rows = Object.keys(app._chatRows).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {}));
             app.renderChatMessages(rows);
             const page = document.getElementById('page-chat');
-            if (page && page.classList.contains('active')) {
-                db.ref('userConversations/' + app.currentUser.uid + '/' + cid + '/lastReadAt').set(Date.now()).catch(() => {});
+            if (page && page.classList.contains('active') && Date.now() - lastMark > 3000) {
+                lastMark = Date.now();
+                db.ref('userConversations/' + app.currentUser.uid + '/' + cid + '/lastReadAt').set(lastMark).catch(() => {});
             }
-        }, () => {
-            const b = document.getElementById('chatInner');
-            if (b) b.innerHTML = '<div class="chat-empty">تعذر تحميل الرسائل. اقفل الصفحة وارجع تفتحها.</div>';
-        });
+        };
+        const schedule = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; paint(); }, 30); };
+        q.on('child_added', (snap) => { app._chatRows[snap.key] = snap.val() || {}; schedule(); });
+        q.on('child_changed', (snap) => { app._chatRows[snap.key] = snap.val() || {}; schedule(); });
+        q.on('child_removed', (snap) => { delete app._chatRows[snap.key]; schedule(); });
+        setTimeout(() => { if (!Object.keys(app._chatRows).length) app.renderChatMessages([]); }, 4000);
     },
     stopChatMessages() {
         if (app._chatMsgRef) { try { app._chatMsgRef.off(); } catch(e) {} app._chatMsgRef = null; }
