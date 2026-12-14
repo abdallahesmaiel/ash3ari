@@ -1218,7 +1218,8 @@ const app = {
         const btn = document.getElementById('registerBtn'); btn.disabled = true;
         try {
             const result = await auth.createUserWithEmailAndPassword(email, password);
-            await db.ref('users/' + result.user.uid).set({ uid: result.user.uid, username, email, profileImage: '', verified: false, createdAt: new Date().toISOString() });
+            // الإيميل مش بيتخزن في قاعدة البيانات: بيتقري من جلسة الدخول نفسها، عشان مايبقاش مقروء لأي حد
+            await db.ref('users/' + result.user.uid).set({ uid: result.user.uid, username, profileImage: '', verified: false, createdAt: new Date().toISOString() });
             app.showSuccess('تم إنشاء حسابك الأدبي بنجاح! جاري التحويل...');
             setTimeout(() => { app.switchAuthTab('login'); document.getElementById('loginEmail').value = email; }, 1200);
         } catch (e) {
