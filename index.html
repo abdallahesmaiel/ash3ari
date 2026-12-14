@@ -6,6 +6,13 @@
     <title>أشعاري - منصة الشعر العربي</title>
     <meta name="description" content="أشعاري — منصة الشعر العربي: انشر قصائدك، تفاعل مع الشعراء، وشارك الأبيات.">
     <meta name="theme-color" content="#8B4513">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="apple-touch-icon-180.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="أشعاري">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -1536,7 +1543,13 @@ const app = {
 };
 
 // تشغيل التطبيق بالكامل عند تحميل الصفحة
-window.onload = () => { app.init(); };
+window.onload = () => {
+    app.init();
+    // يجعل الموقع قابلًا للتثبيت كتطبيق، ولا يخزّن أي شيء حتى لا تظهر نسخة قديمة
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+    }
+};
 </script>
 </body>
 </html>
