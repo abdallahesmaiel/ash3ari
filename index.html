@@ -800,6 +800,8 @@ const app = {
     },
 
     navigate(page, fromHistory = false) {
+        // مكان الفيد بيتسجل قبل إخفاء الصفحة، لأن إخفاءها بيرجّع التمرير لأولها
+        if (app._currentPage === 'home' && page !== 'home') app._homeScroll = window.scrollY;
         if (page === 'admin' && app.currentUser && app.currentUser.email !== ADMIN_EMAIL) {
             app.showCustomPopup('error', 'غير مصرح', 'غير مصرح لك بالدخول إلى لوحة التحكم الإدارية');
             return;
@@ -818,6 +820,16 @@ const app = {
         if (sideItem) sideItem.classList.add('active');
         
         app.closeMenu();
+
+        // كل انتقال يبدأ من أول الصفحة. الرجوع بالزر للرئيسية بس هو اللي بيرجّعه لمكانه القديم.
+        app._currentPage = page;
+        if (page === 'home' && fromHistory) {
+            // بنأجل الرجوع لمكانه لحد ما القصايد تترسم تاني، وإلا الصفحة لسه قصيرة والمكان بيضيع
+            app._pendingRestore = app._homeScroll || 0;
+        } else {
+            app._pendingRestore = undefined;
+            window.scrollTo(0, 0);
+        }
 
         // عنوان الصفحة في شريط العنوان + زر الرجوع في الموبايل
         if (!fromHistory) {
@@ -1029,6 +1041,13 @@ const app = {
                 </div>
             </div>`;
         }).join('');
+
+        // لو رجعنا بالزر للرئيسية، نرجّع المكان بعد ما القصايد تترسم
+        if (app._pendingRestore !== undefined) {
+            const restoreTo = app._pendingRestore;
+            app._pendingRestore = undefined;
+            requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, restoreTo)));
+        }
     },
 
     async toggleLike(postId, reactionType = 'like') {
