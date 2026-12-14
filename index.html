@@ -1434,6 +1434,15 @@ const app = {
             const seen = {}; const people = [];
             list.forEach(c => { if (c.userId && app.currentUser && c.userId !== app.currentUser.uid && !seen[c.userId]) { seen[c.userId] = 1; people.push({ uid: c.userId, name: c.username || '' }); } });
             app.renderMentionPick(postId, people.slice(0, 6));
+            // الرقم اللي جانب زر التعليقات بيتصلّح لوحده لو كان قديم
+            const known = (app.allPosts || []).find(x => x.id === postId);
+            if (known && (known.commentsCount || 0) !== list.length) {
+                known.commentsCount = list.length;
+                try { db.ref('posts/' + postId).update({ commentsCount: list.length }); } catch(e) {}
+                const cardEl = document.getElementById('post-card-' + postId);
+                const btn = cardEl ? cardEl.querySelector('.action-btn[onclick*="toggleComments"]') : null;
+                if (btn) btn.innerHTML = '<i class="far fa-comment"></i> التعليقات (' + list.length + ')';
+            }
         });
     },
     renderMentionPick(postId, people) {
