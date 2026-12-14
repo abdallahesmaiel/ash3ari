@@ -3358,15 +3358,33 @@ const app = {
         const box = document.getElementById('chatMsgs');
         if (box) box.scrollTop = box.scrollHeight;
     },
+    positionAttachSheet(sheet, anchor) {
+        if (!sheet) return;
+        sheet.style.maxHeight = '';
+        sheet.classList.add('show');
+        const r = anchor.getBoundingClientRect();
+        const w = sheet.offsetWidth || 190;
+        const h = sheet.offsetHeight || 220;
+        const vvH = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+        const maxLeft = Math.max(8, window.innerWidth - w - 8);
+        let left = Math.min(Math.max(8, r.left), maxLeft);
+        let bottom = vvH - r.top + 8;
+        const roomAbove = vvH - r.top - 12;
+        if (h > roomAbove && roomAbove > 120) {
+            sheet.style.maxHeight = Math.round(roomAbove) + 'px';
+            sheet.style.overflowY = 'auto';
+        }
+        if (bottom + Math.min(h, roomAbove) > vvH - 8) bottom = 8;
+        sheet.style.left = left + 'px';
+        sheet.style.right = 'auto';
+        sheet.style.bottom = bottom + 'px';
+    },
     toggleAttach() {
         const sheet = document.getElementById('attachSheet');
         const btn = document.getElementById('chatAttach');
         if (!sheet) return;
         if (sheet.classList.contains('show')) { sheet.classList.remove('show'); return; }
-        const r = btn.getBoundingClientRect();
-        sheet.style.left = Math.max(8, r.left) + 'px';
-        sheet.style.bottom = (window.innerHeight - r.top + 6) + 'px';
-        sheet.classList.add('show');
+        app.positionAttachSheet(sheet, btn);
         const close = (e) => { if (!sheet.contains(e.target) && e.target !== btn) { sheet.classList.remove('show'); document.removeEventListener('click', close, true); } };
         setTimeout(() => document.addEventListener('click', close, true), 10);
     },
@@ -3441,11 +3459,7 @@ const app = {
         if (!list.length) { app.showCustomPopup('info', 'مفيش أصدقاء', 'المتصفح ده مبيسمحش بقراءة دفتر التليفون، ومفيش أصدقاء في أشعاري كمان. ضيف صديق من صفحة الأصدقاء.'); return; }
         sheet.innerHTML = list.slice(0, 30).map(f =>
             '<button onclick="app.sendContactCard(\'' + f.uid + '\')"><img src="' + app.escapeHtml(f.image || app._chatDImg) + '" style="width:18px;height:18px;border-radius:50%;object-fit:cover"> ' + app.escapeHtml(f.name || '') + '</button>').join('');
-        const btn = document.getElementById('chatAttach');
-        const r = btn.getBoundingClientRect();
-        sheet.style.left = Math.max(8, r.left) + 'px';
-        sheet.style.bottom = (window.innerHeight - r.top + 6) + 'px';
-        sheet.classList.add('show');
+        app.positionAttachSheet(sheet, document.getElementById('chatAttach'));
     },
     sendContactCard(uid) {
         const sheet = document.getElementById('attachSheet');
