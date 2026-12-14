@@ -1240,13 +1240,12 @@ const app = {
         if(app.searchMode === 'type') {
             const val = document.getElementById('poetryType').value;
             let source = app.allPosts || [];
-            try {
-                const q = val ? db.ref('posts').orderByChild('type').equalTo(val) : db.ref('posts');
-                const snap = await q.once('value');
-                source = [];
-                if (snap.exists()) snap.forEach(c => { source.push({ id: c.key, ...c.val() }); });
-            } catch (e) {
-                source = app.allPostsStatic || [];
+            if (!source.length) {
+                try {
+                    const snap = await db.ref('posts').once('value');
+                    source = [];
+                    if (snap.exists()) snap.forEach(c => { source.push({ id: c.key, ...c.val() }); });
+                } catch (e) { source = []; }
             }
             const filtered = val ? source.filter(p => p.type === val) : source;
             info.style.display = 'block'; info.textContent = `تم العثور على (${filtered.length}) قصيدة مصنفة.`;
