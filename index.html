@@ -324,6 +324,49 @@
             .post-content { font-size: 17px; padding: 12px; }
             .action-btn { padding: 8px 6px; font-size: 12px; gap: 4px; }
         }
+
+        /* ===== محرر النشر وتعديل الصورة ===== */
+        .type-select { position: relative; }
+        .type-btn { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 2px solid #e5e7eb; border-radius: var(--radius-md); background: #fafafa; font-family: 'Cairo', sans-serif; font-size: 14px; color: var(--dark); cursor: pointer; transition: var(--transition); }
+        .type-select.open .type-btn { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(139,69,19,.08); }
+        .type-btn .type-ico { color: var(--primary); width: 18px; }
+        .type-btn #typeLabel { flex: 1; text-align: right; font-weight: 700; }
+        .type-btn .type-caret { color: var(--gray); font-size: 12px; transition: transform .25s; }
+        .type-select.open .type-caret { transform: rotate(180deg); }
+        .type-menu { position: absolute; top: calc(100% + 8px); right: 0; left: 0; background: #fff; border: 1px solid rgba(212,165,116,.4); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); padding: 6px; display: none; z-index: 30; grid-template-columns: 1fr 1fr; gap: 4px; }
+        .type-select.open .type-menu { display: grid; animation: typeIn .18s ease; }
+        @keyframes typeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+        .type-opt { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 0; background: transparent; border-radius: 10px; font-family: 'Cairo', sans-serif; font-size: 14px; color: var(--dark); cursor: pointer; text-align: right; }
+        .type-opt i { color: var(--primary); width: 18px; }
+        .type-opt span { flex: 1; }
+        .type-opt:hover, .type-opt:active { background: var(--light); }
+        .type-opt.selected { background: rgba(212,165,116,.2); font-weight: 700; }
+        .type-opt.selected::after { content: '✓'; color: var(--primary); font-weight: 900; font-size: 13px; }
+        .img-pick { position: relative; border: 2px dashed #e5e7eb; border-radius: var(--radius-md); background: #fafafa; min-height: 128px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; transition: var(--transition); }
+        .img-pick:active { border-color: var(--primary); }
+        .img-pick-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--gray); font-size: 13px; font-weight: 700; }
+        .img-pick-empty i { font-size: 26px; color: var(--secondary); }
+        .img-pick img { display: none; width: 100%; max-height: 230px; object-fit: cover; }
+        .img-pick.has-img { border-style: solid; border-color: rgba(212,165,116,.55); background: #fff; padding: 0; }
+        .img-pick.has-img .img-pick-empty { display: none; }
+        .img-pick.has-img img { display: block; }
+        .img-pick-clear { display: none; position: absolute; top: 8px; left: 8px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; cursor: pointer; align-items: center; justify-content: center; }
+        .img-pick.has-img .img-pick-clear { display: flex; }
+        .img-pick.loading::after { content: ''; position: absolute; inset: 0; background: rgba(255,255,255,.65); }
+        #cropModal { z-index: 400; }
+        .crop-modal { max-width: 430px; }
+        .crop-stage { position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 58vh; margin: 4px auto 10px; border-radius: var(--radius-md); overflow: hidden; background: #111; touch-action: none; cursor: grab; }
+        .crop-stage img { position: absolute; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+        .crop-mask { position: absolute; inset: 0; pointer-events: none; border-radius: 50%; box-shadow: 0 0 0 9999px rgba(0,0,0,.5); border: 2px dashed rgba(255,255,255,.5); }
+        .crop-zoom { width: 100%; accent-color: var(--primary); margin: 2px 0 8px; }
+        .crop-hint { font-size: 12px; color: var(--gray); text-align: center; margin-bottom: 6px; }
+        .crop-frames { display: flex; gap: 10px; justify-content: center; margin-bottom: 12px; }
+        .frame-opt { width: 48px; height: 48px; border-radius: 50%; border: 2px solid #e5e7eb; cursor: pointer; padding: 0; }
+        .frame-opt.selected { border-color: var(--primary); border-width: 3px; box-shadow: 0 0 0 3px rgba(139,69,19,.18); transform: scale(1.06); }
+        .frame-opt.f-none { background: #fff; }
+        .frame-opt.f-gold { background: radial-gradient(circle, #fff 54%, #C5A572 55%, #C5A572 70%, #fff 71%); }
+        .frame-opt.f-double { background: radial-gradient(circle, #fff 48%, #C5A572 49%, #C5A572 57%, #fff 58%, #C5A572 59%, #C5A572 67%, #fff 68%); }
+        .frame-opt.f-ivory { background: radial-gradient(circle, #FBF1DE 60%, #EAD9BC 61%, #EAD9BC 78%, #fff 79%); }
     </style>
 </head>
 <body>
@@ -520,6 +563,29 @@
 </div>
 
 <!-- ============ ADD POST MODAL ============ -->
+<div class="modal-overlay" id="cropModal">
+    <div class="modal crop-modal">
+        <h3 style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><i class="fas fa-crop-simple" style="color:var(--primary)"></i> تعديل الصورة الشخصية</h3>
+        <div class="crop-stage" id="cropStage">
+            <img id="cropImg" alt="">
+            <div class="crop-mask"></div>
+        </div>
+        <div class="crop-hint">اسحب الصورة بإصبعك، وكبّرها بأصابعك أو بالشريط</div>
+        <input type="range" class="crop-zoom" id="cropZoom" min="1" max="3" step="0.01" value="1" oninput="app.setCropZoom(parseFloat(this.value))">
+        <div class="crop-hint">إطار الصورة</div>
+        <div class="crop-frames" id="cropFrames">
+            <button type="button" class="frame-opt f-none selected" data-frame="none" onclick="app.pickFrame(this)" title="بدون إطار"></button>
+            <button type="button" class="frame-opt f-gold" data-frame="gold" onclick="app.pickFrame(this)" title="إطار ذهبي"></button>
+            <button type="button" class="frame-opt f-double" data-frame="double" onclick="app.pickFrame(this)" title="إطار مزدوج"></button>
+            <button type="button" class="frame-opt f-ivory" data-frame="ivory" onclick="app.pickFrame(this)" title="إطار عاجي"></button>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="app.closeCrop()">إلغاء</button>
+            <button class="btn btn-primary" id="cropSave" onclick="app.saveCrop()"><i class="fas fa-check"></i> حفظ الصورة</button>
+        </div>
+    </div>
+</div>
+
 <div class="modal-overlay" id="addPostModal">
     <div class="modal">
         <button class="btn btn-secondary" style="position:absolute; top:12px; left:12px; padding:6px 12px; border-radius:50%;" onclick="app.closeAddPostModal()"><i class="fas fa-xmark"></i></button>
@@ -527,18 +593,34 @@
         <div class="form-group"><label>عنوان القصيدة أو المطلع</label><input type="text" id="postTitle" placeholder="مثال: صوت صفير البلبل"></div>
         <div class="form-group">
             <label>الغرض والنوع الشعري</label>
-            <select id="postType">
-                <option value="عامي">عامي / نبطي</option>
-                <option value="رومانسي">غزل / رومانسي</option>
-                <option value="حزين">رثاء / حزين</option>
-                <option value="غنائي">غنائي</option>
-                <option value="تاريخي">تاريخي</option>
-                <option value="وطني">وطني</option>
-                <option value="ديني">مدائح / ديني</option>
-                <option value="فلسفي">حكمة / فلسفي</option>
-            </select>
+            <input type="hidden" id="postType" value="عامي">
+            <div class="type-select" id="typeSelect">
+                <button type="button" class="type-btn" onclick="app.toggleTypeMenu(event)">
+                    <i class="fas fa-feather-pointed type-ico"></i>
+                    <span id="typeLabel">عامي / نبطي</span>
+                    <i class="fas fa-chevron-down type-caret"></i>
+                </button>
+                <div class="type-menu" id="typeMenu">
+                    <button type="button" class="type-opt selected" data-value="عامي" data-ico="fa-feather-pointed" onclick="app.pickType(this)"><i class="fas fa-feather-pointed"></i><span>عامي / نبطي</span></button>
+                    <button type="button" class="type-opt" data-value="رومانسي" data-ico="fa-heart" onclick="app.pickType(this)"><i class="fas fa-heart"></i><span>غزل / رومانسي</span></button>
+                    <button type="button" class="type-opt" data-value="حزين" data-ico="fa-droplet" onclick="app.pickType(this)"><i class="fas fa-droplet"></i><span>رثاء / حزين</span></button>
+                    <button type="button" class="type-opt" data-value="غنائي" data-ico="fa-music" onclick="app.pickType(this)"><i class="fas fa-music"></i><span>غنائي</span></button>
+                    <button type="button" class="type-opt" data-value="تاريخي" data-ico="fa-landmark" onclick="app.pickType(this)"><i class="fas fa-landmark"></i><span>تاريخي</span></button>
+                    <button type="button" class="type-opt" data-value="وطني" data-ico="fa-flag" onclick="app.pickType(this)"><i class="fas fa-flag"></i><span>وطني</span></button>
+                    <button type="button" class="type-opt" data-value="ديني" data-ico="fa-mosque" onclick="app.pickType(this)"><i class="fas fa-mosque"></i><span>مدائح / ديني</span></button>
+                    <button type="button" class="type-opt" data-value="فلسفي" data-ico="fa-lightbulb" onclick="app.pickType(this)"><i class="fas fa-lightbulb"></i><span>حكمة / فلسفي</span></button>
+                </div>
+            </div>
         </div>
-        <div class="form-group"><label>إرفاق صورة جمالية مع القصيدة (اختياري)</label><input type="file" id="postImage" accept="image/*" onchange="app.previewPostImage(this)"><img class="img-preview" id="postImgPreview"></div>
+        <div class="form-group">
+            <label>صورة مع القصيدة (اختياري)</label>
+            <input type="file" id="postImage" accept="image/*" style="display:none" onchange="app.previewPostImage(this)">
+            <div class="img-pick" id="imgPick" onclick="document.getElementById('postImage').click()">
+                <div class="img-pick-empty"><i class="fas fa-image"></i><span>أضف صورة للقصيدة</span></div>
+                <img id="postImgPreview" alt="">
+                <button type="button" class="img-pick-clear" onclick="event.stopPropagation(); app.clearPostImage()"><i class="fas fa-xmark"></i></button>
+            </div>
+        </div>
         <div class="form-group"><label>أبيات القصيدة</label><textarea id="postContent" placeholder="اكتب الأبيات واحرص على تنسيق الأشطر..."></textarea></div>
         <div class="modal-actions"><button class="btn btn-secondary" onclick="app.closeAddPostModal()">إلغاء وتراجع</button><button class="btn btn-primary" onclick="app.publishPost()"><i class="fas fa-feather"></i> نشر الآن في الرئيسية</button></div>
     </div>
@@ -1118,19 +1200,24 @@ const app = {
         document.getElementById('addPostModal').classList.remove('active');
         document.getElementById('postTitle').value = '';
         document.getElementById('postContent').value = '';
-        document.getElementById('postImage').value = '';
-        document.getElementById('postImgPreview').style.display = 'none';
-        app.uploadedPostImageBase64 = '';
+        app.clearPostImage();
     },
     async previewPostImage(input) {
         if (!input.files || !input.files[0]) return;
+        const box = document.getElementById('imgPick');
         const img = document.getElementById('postImgPreview');
-        img.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=';
         app.imageProcessing = true;
-        app.uploadedPostImageBase64 = await app.compressImage(input.files[0], 1400, 0.82);
+        if (box) box.classList.add('loading');
+        try {
+            app.uploadedPostImageBase64 = await app.compressImage(input.files[0], 1400, 0.82);
+            if (img) img.src = app.uploadedPostImageBase64;
+            if (box) box.classList.add('has-img');
+        } catch (e) {
+            app.uploadedPostImageBase64 = '';
+            app.showCustomPopup('error', 'صورة غير مقروءة', 'تعذر قراءة الصورة، جرّب صورة أخرى.');
+        }
+        if (box) box.classList.remove('loading');
         app.imageProcessing = false;
-        img.src = app.uploadedPostImageBase64;
-        img.style.display = 'block';
     },
     async publishPost() {
         const title = document.getElementById('postTitle').value.trim();
@@ -1283,7 +1370,164 @@ const app = {
             app.showCustomPopup('error', 'خطأ', 'تعذر حذف القصيدة، يرجى المحاولة لاحقاً');
         }
     },
-    changePhoto() { document.getElementById('editImage').click(); document.getElementById('editImage').onchange = (e) => { if(e.target.files[0]) app.uploadProfileImg(e.target.files[0]); } },
+    // ===== نوع القصيدة: قائمة منسدلة =====
+    toggleTypeMenu(ev) {
+        if (ev) ev.stopPropagation();
+        const box = document.getElementById('typeSelect');
+        if (box) box.classList.toggle('open');
+        if (!app._typeOutsideBound) {
+            app._typeOutsideBound = true;
+            document.addEventListener('click', () => { const b = document.getElementById('typeSelect'); if (b) b.classList.remove('open'); });
+        }
+    },
+    pickType(btn) {
+        const value = btn.getAttribute('data-value');
+        const label = btn.querySelector('span').textContent.trim();
+        const ico = btn.getAttribute('data-ico') || 'fa-feather';
+        const hidden = document.getElementById('postType'); if (hidden) hidden.value = value;
+        const labelEl = document.getElementById('typeLabel'); if (labelEl) labelEl.textContent = label;
+        const icoEl = document.querySelector('#typeSelect .type-ico'); if (icoEl) icoEl.className = 'fas ' + ico + ' type-ico';
+        document.querySelectorAll('#typeMenu .type-opt').forEach(b => b.classList.toggle('selected', b === btn));
+        const box = document.getElementById('typeSelect'); if (box) box.classList.remove('open');
+    },
+    clearPostImage() {
+        app.uploadedPostImageBase64 = '';
+        const input = document.getElementById('postImage'); if (input) input.value = '';
+        const img = document.getElementById('postImgPreview'); if (img) img.removeAttribute('src');
+        const box = document.getElementById('imgPick'); if (box) box.classList.remove('has-img');
+    },
+
+    // ===== محرر الصورة الشخصية: تكبير وقص وإطار =====
+    openCrop(file) {
+        if (!file) return;
+        const modal = document.getElementById('cropModal');
+        const img = document.getElementById('cropImg');
+        if (!modal || !img) return;
+        modal.classList.add('active');
+        app.bindCropGestures();
+        const url = URL.createObjectURL(file);
+        img.onload = () => { app.cropState = { img: img, url: url, zoom: 1, x: 0, y: 0, frame: 'none' }; app.resetCropView(); };
+        img.onerror = () => { app.closeCrop(); app.showCustomPopup('error', 'صورة غير مقروءة', 'تعذر قراءة الصورة، جرّب صورة أخرى.'); };
+        img.src = url;
+        const z = document.getElementById('cropZoom'); if (z) z.value = 1;
+        document.querySelectorAll('#cropFrames .frame-opt').forEach(b => b.classList.toggle('selected', b.getAttribute('data-frame') === 'none'));
+    },
+    closeCrop() {
+        const modal = document.getElementById('cropModal'); if (modal) modal.classList.remove('active');
+        const s = app.cropState;
+        if (s && s.url) { try { URL.revokeObjectURL(s.url); } catch (e) {} }
+        app.cropState = null;
+    },
+    bindCropGestures() {
+        const stage = document.getElementById('cropStage');
+        if (!stage || stage._bound) return;
+        stage._bound = true;
+        let drag = false, lastX = 0, lastY = 0, pinch0 = 0, zoom0 = 1;
+        const start = (x, y) => { drag = true; lastX = x; lastY = y; };
+        const move = (x, y) => { const s = app.cropState; if (!s || !drag) return; s.x += x - lastX; s.y += y - lastY; lastX = x; lastY = y; app.applyCrop(); };
+        const stop = () => { drag = false; };
+        stage.addEventListener('mousedown', e => { e.preventDefault(); start(e.clientX, e.clientY); });
+        window.addEventListener('mousemove', e => { if (drag) move(e.clientX, e.clientY); });
+        window.addEventListener('mouseup', stop);
+        stage.addEventListener('touchstart', e => {
+            const s = app.cropState; if (!s) return;
+            if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY);
+            else if (e.touches.length === 2) { drag = false; pinch0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); zoom0 = s.zoom; }
+        }, { passive: true });
+        stage.addEventListener('touchmove', e => {
+            const s = app.cropState; if (!s) return;
+            if (e.touches.length === 2 && pinch0) {
+                e.preventDefault();
+                const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                app.setCropZoom(zoom0 * (d / pinch0));
+            } else if (e.touches.length === 1) {
+                e.preventDefault();
+                move(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: false });
+        stage.addEventListener('touchend', e => {
+            if (e.touches.length === 0) { stop(); pinch0 = 0; }
+            else if (e.touches.length === 1) { start(e.touches[0].clientX, e.touches[0].clientY); pinch0 = 0; }
+        });
+        stage.addEventListener('wheel', e => { const s = app.cropState; if (!s) return; e.preventDefault(); app.setCropZoom(s.zoom - e.deltaY * 0.0015); }, { passive: false });
+    },
+    resetCropView() {
+        const s = app.cropState; if (!s) return;
+        const stage = document.getElementById('cropStage');
+        const W = stage.clientWidth || 320, H = stage.clientHeight || 320;
+        s.base = Math.max(W / s.img.naturalWidth, H / s.img.naturalHeight);
+        s.zoom = 1; s.x = 0; s.y = 0;
+        app.applyCrop();
+    },
+    applyCrop() {
+        const s = app.cropState; if (!s) return;
+        const stage = document.getElementById('cropStage');
+        const W = stage.clientWidth || 320, H = stage.clientHeight || 320;
+        const scale = s.base * s.zoom;
+        const dw = s.img.naturalWidth * scale, dh = s.img.naturalHeight * scale;
+        const maxX = Math.max(0, (dw - W) / 2), maxY = Math.max(0, (dh - H) / 2);
+        s.x = Math.min(maxX, Math.max(-maxX, s.x));
+        s.y = Math.min(maxY, Math.max(-maxY, s.y));
+        s.img.style.width = dw + 'px';
+        s.img.style.height = dh + 'px';
+        s.img.style.left = ((W - dw) / 2 + s.x) + 'px';
+        s.img.style.top = ((H - dh) / 2 + s.y) + 'px';
+        const z = document.getElementById('cropZoom'); if (z && document.activeElement !== z) z.value = s.zoom;
+    },
+    setCropZoom(v) {
+        const s = app.cropState; if (!s) return;
+        s.zoom = Math.min(3, Math.max(1, Number(v) || 1));
+        app.applyCrop();
+    },
+    pickFrame(btn) {
+        const s = app.cropState; if (!s) return;
+        s.frame = btn.getAttribute('data-frame');
+        document.querySelectorAll('#cropFrames .frame-opt').forEach(b => b.classList.toggle('selected', b === btn));
+    },
+    cropToCanvas(size) {
+        const s = app.cropState; if (!s) return null;
+        size = size || 420;
+        const stage = document.getElementById('cropStage');
+        const W = stage.clientWidth || 320, H = stage.clientHeight || 320;
+        const scale = s.base * s.zoom;
+        const dw = s.img.naturalWidth * scale, dh = s.img.naturalHeight * scale;
+        const left = (W - dw) / 2 + s.x, top = (H - dh) / 2 + s.y;
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FDF5E6'; ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(s.img, (-left) / scale, (-top) / scale, W / scale, H / scale, 0, 0, size, size);
+        const frame = s.frame || 'none';
+        const ring = (radius, width, color) => { ctx.beginPath(); ctx.lineWidth = width; ctx.strokeStyle = color; ctx.arc(size / 2, size / 2, radius, 0, Math.PI * 2); ctx.stroke(); };
+        if (frame === 'gold') ring(size / 2 - size * 0.03, size * 0.06, '#C5A572');
+        if (frame === 'double') { ring(size / 2 - size * 0.028, size * 0.022, '#C5A572'); ring(size / 2 - size * 0.072, size * 0.016, '#C5A572'); }
+        if (frame === 'ivory') ring(size / 2 - size * 0.05, size * 0.1, '#EAD9BC');
+        return canvas;
+    },
+    async saveCrop() {
+        const s = app.cropState; if (!s) return;
+        const btn = document.getElementById('cropSave'); if (btn) btn.disabled = true;
+        try {
+            const canvas = app.cropToCanvas(420);
+            const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.86));
+            let stored = '';
+            const uploaded = blob ? await app.uploadPhoto(blob) : null;
+            if (uploaded) stored = app.cdnUrl(uploaded.url, 160);
+            else stored = app.cropToCanvas(160).toDataURL('image/jpeg', 0.8);
+            await db.ref(`users/${app.currentUser.uid}`).update({ profileImage: stored });
+            app.currentUser.profileImage = stored;
+            await app.loadCurrentUser(auth.currentUser);
+            await app.syncAuthorCopies(app.currentUser.uid, { image: stored });
+            app.closeCrop();
+            app.loadProfile();
+            app.showCustomPopup('success', 'تم التحديث', 'تم تحديث صورتك الشخصية بنجاح.');
+        } catch (e) {
+            app.showCustomPopup('error', 'خطأ', 'تعذر حفظ الصورة، جرّب مرة أخرى.');
+        }
+        if (btn) btn.disabled = false;
+    },
+
+    changePhoto() { document.getElementById('editImage').click(); document.getElementById('editImage').onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) app.openCrop(f); }; },
     async uploadProfileImg(file) {
         try {
             const dataUrl = await app.compressImage(file, 400, 0.85);
