@@ -761,6 +761,35 @@ const app = {
         return secureUrl.replace('/upload/', '/upload/f_auto,q_auto,w_' + width + '/');
     },
 
+    // الاسم والصورة والشارة محفوظين كنسخة على كل قصيدة وكل تعليق.
+    // لما الشاعر يغيّر اسمه أو صورته (أو يتوثّق) لازم النسخ القديمة تتحدّث، وإلا القصايد تفضل بالاسم القديم.
+    async syncAuthorCopies(uid, fields) {
+        if (!uid) return;
+        const updates = {};
+        try {
+            if (fields.name !== undefined || fields.image !== undefined || fields.verified !== undefined) {
+                const mine = await db.ref('posts').orderByChild('userId').equalTo(uid).once('value');
+                mine.forEach(c => {
+                    if (fields.name !== undefined) updates['posts/' + c.key + '/username'] = fields.name;
+                    if (fields.image !== undefined) updates['posts/' + c.key + '/userImage'] = fields.image;
+                    if (fields.verified !== undefined) updates['posts/' + c.key + '/verified'] = !!fields.verified;
+                });
+            }
+            if (fields.name !== undefined || fields.image !== undefined) {
+                const all = await db.ref('posts').once('value');
+                all.forEach(p => {
+                    const comments = p.val().comments || {};
+                    Object.keys(comments).forEach(cid => {
+                        if (comments[cid].userId !== uid) return;
+                        if (fields.name !== undefined) updates['posts/' + p.key + '/comments/' + cid + '/username'] = fields.name;
+                        if (fields.image !== undefined) updates['posts/' + p.key + '/comments/' + cid + '/userImage'] = fields.image;
+                    });
+                });
+            }
+            if (Object.keys(updates).length) await db.ref().update(updates);
+        } catch (e) {}
+    },
+
     async dataUrlToBlob(dataUrl) {
         try {
             const res = await fetch(dataUrl);
@@ -1245,7 +1274,8 @@ const app = {
             if (uploaded) stored = app.cdnUrl(uploaded.url, 160);
             await db.ref(`users/${app.currentUser.uid}`).update({ profileImage: stored });
             app.currentUser.profileImage = stored;
-            app.loadCurrentUser(auth.currentUser);
+            await app.loadCurrentUser(auth.currentUser);
+            await app.syncAuthorCopies(app.currentUser.uid, { image: stored });
             app.loadProfile();
             app.showCustomPopup('success', 'تم التحديث', 'تم تحديث صورتك الشخصية بنجاح.');
         } catch(err){}
@@ -1264,6 +1294,7 @@ const app = {
             if(pass && pass.length >= 6) { await auth.currentUser.updatePassword(pass); }
             document.getElementById('editModal').classList.remove('active');
             await app.loadCurrentUser(auth.currentUser);
+            await app.syncAuthorCopies(app.currentUser.uid, { name: name });
             app.loadProfile();
             app.showCustomPopup('success', 'تم الحفظ', 'تم حفظ التعديلات وتحديث بياناتك بنجاح.');
         } catch(e) { app.showCustomPopup('error', 'خطأ', 'حدث خطأ أثناء حفظ البيانات الجديدة.'); }
@@ -1469,6 +1500,7 @@ const app = {
             await db.ref(`verifications/${targetUid}`).update({ status: nextStatus });
             if(nextStatus === 'approved') { await db.ref(`users/${targetUid}`).update({ verified: true }); }
             else { await db.ref(`users/${targetUid}`).update({ verified: false }); }
+            await app.syncAuthorCopies(targetUid, { verified: nextStatus === 'approved' });
             
             await db.ref(`notifications/${targetUid}/${Date.now()}`).set({
                 type: nextStatus, fromUser: 'الإدارة والرقابة', postId: '', read: false, createdAt: new Date().toISOString()
