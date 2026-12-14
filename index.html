@@ -165,6 +165,16 @@
         .mention-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
         .mention-pick:empty { display: none; }
         .mention-pick button { background: #fff; border: 1px solid #eee7de; border-radius: 999px; padding: 4px 10px; font-family: 'Cairo', sans-serif; font-size: 11.5px; color: var(--primary-dark); cursor: pointer; }
+        .friends-title { font-size: 14px; color: var(--primary-dark); margin: 16px 0 8px; font-weight: 700; }
+        .friends-hint { font-size: 12.5px; color: var(--gray); padding: 10px 4px; }
+        .friend-card { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #eee7de; border-radius: var(--radius-md); padding: 10px 12px; margin-bottom: 8px; box-shadow: var(--shadow-sm); }
+        .friend-card img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex: none; border: 1.5px solid var(--gold); }
+        .friend-card .friend-info { flex: 1; min-width: 0; }
+        .friend-card .friend-info strong { display: block; font-size: 13.5px; color: var(--primary-dark); }
+        .friend-card .friend-info span { display: block; font-size: 11px; color: var(--gray); margin-top: 2px; }
+        .friend-btn { border: 0; background: var(--gradient-1); color: #fff; font-family: 'Cairo', sans-serif; font-size: 12px; font-weight: 700; padding: 7px 14px; border-radius: 999px; cursor: pointer; flex: none; }
+        .friend-btn.ghost { background: #f3f4f6; color: var(--gray); }
+        .friend-btn[disabled] { opacity: .7; cursor: default; }
         .comment-meta { display: flex; gap: 14px; margin-top: 4px; padding-right: 46px; align-items: center; }
         .comment-time { font-size: 11px; color: var(--gray); }
         .comment-reply-btn { background: none; border: none; color: var(--primary); font-size: 11px; cursor: pointer; font-family: 'Cairo', sans-serif; font-weight: 700; }
@@ -440,6 +450,7 @@
         <a onclick="app.navigate('home')" id="lnk-home"><i class="fas fa-house"></i> الرئيسية</a>
         <a onclick="app.navigate('search')" id="lnk-search"><i class="fas fa-magnifying-glass"></i> البحث</a>
         <a onclick="app.navigate('notifications')" id="lnk-notifications"><i class="fas fa-bell"></i> الإشعارات</a>
+        <a onclick="app.navigate('friends')" id="lnk-friends"><i class="fas fa-user-plus"></i> الأصدقاء</a>
         <a onclick="app.navigate('verification')" id="lnk-verification"><i class="fas fa-circle-check"></i> توثيق الحساب</a>
         <a onclick="app.navigate('profile')" id="lnk-profile"><i class="fas fa-user-gear"></i> الملف الشخصي</a>
         <a onclick="app.navigate('admin')" id="adminMenuLink" style="display:none;"><i class="fas fa-shield-halved"></i> لوحة التحكم</a>
@@ -541,6 +552,22 @@
         </div>
         <div id="pushCard"></div>
         <div id="notifList"></div>
+    </div>
+</div>
+
+<!-- ============ FRIENDS PAGE ============ -->
+<div class="page" id="page-friends">
+    <div class="container">
+        <div class="page-header">
+            <h2 class="page-title"><i class="fas fa-user-plus" style="color:var(--primary);"></i>الأصدقاء</h2>
+        </div>
+        <div class="search-box">
+            <input class="search-input" id="friendSearchInput" placeholder="اكتب اسم الشاعر اللي تعرفه...">
+            <button class="search-btn" onclick="app.searchFriends()"><i class="fas fa-magnifying-glass"></i> دوّر</button>
+        </div>
+        <div id="friendSearchResults"></div>
+        <div id="friendRequests"></div>
+        <div id="friendsList"></div>
     </div>
 </div>
 
@@ -720,6 +747,7 @@
     <div class="nav-item active" data-page="home" onclick="app.navigate('home')"><i class="fas fa-house"></i><span>الرئيسية</span></div>
     <div class="nav-item" data-page="search" onclick="app.navigate('search')"><i class="fas fa-magnifying-glass"></i><span>البحث</span></div>
     <div class="nav-item" data-page="notifications" onclick="app.navigate('notifications')"><i class="fas fa-bell"></i><span>الإشعارات</span><span class="badge" id="notifBadge">0</span></div>
+    <div class="nav-item" data-page="friends" onclick="app.navigate('friends')"><i class="fas fa-user-plus"></i><span>الأصدقاء</span><span class="badge" id="friendNavBadge" style="display:none">0</span></div>
     <div class="nav-item" data-page="profile" onclick="app.navigate('profile')"><i class="fas fa-user-gear"></i><span>حسابي</span></div>
 </nav>
 
@@ -771,6 +799,7 @@ const app = {
                 app.showMainUI();
                 app.listenToUnreadNotificationsCount();
                 app.listenToAdminAlerts();
+                app.loadFriends();
                 app._firstNav = true;
                 const wanted = (location.hash || '').replace('#', '');
                 app.navigate(app._deepLinkPost ? 'home' : (document.getElementById('page-' + wanted) ? wanted : 'home'));
@@ -997,6 +1026,7 @@ const app = {
         if (page === 'home') app.loadPosts();
         if (page === 'profile') app.loadProfile();
         if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); }
+        if (page === 'friends') app.loadFriends();
         if (page === 'verification') app.checkVerifStatus();
         if (page === 'admin') { app.loadAdminRequests(); app.markAdminAlertsRead(); }
         if (page === 'search') app.loadAllPostsForSearch();
@@ -1539,6 +1569,131 @@ const app = {
         } catch(e){}
     },
 
+    // ============ الأصدقاء ============
+    loadFriends() {
+        if (!app.currentUser) return;
+        db.ref('friends/' + app.currentUser.uid).on('value', (snap) => {
+            app._friends = snap.val() || {};
+            app.renderFriendsList();
+        });
+        db.ref('friendRequests/' + app.currentUser.uid).on('value', (snap) => {
+            app._friendReqs = snap.val() || {};
+            app.renderFriendRequests();
+            app.updateFriendBadge();
+        });
+        db.ref('friendRequestsSent/' + app.currentUser.uid).on('value', (snap) => {
+            app._friendSent = snap.val() || {};
+        });
+    },
+    updateFriendBadge() {
+        const n = Object.keys(app._friendReqs || {}).length;
+        ['friendBadge', 'friendNavBadge'].forEach(id => {
+            const b = document.getElementById(id);
+            if (b) { b.textContent = n; b.style.display = n ? 'inline-flex' : 'none'; }
+        });
+    },
+    friendRow(u, actionHtml) {
+        const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
+        return '<div class="friend-card">' +
+            '<img src="' + app.escapeHtml(u.image || dImg) + '" alt="" loading="lazy" decoding="async" onerror="this.src=\'' + dImg + '\'">' +
+            '<div class="friend-info"><strong>' + app.escapeHtml(u.name || '') + (u.verified ? ' <i class="fas fa-circle-check" style="color:#1877F2; font-size:11px;"></i>' : '') + '</strong>' +
+            '<span>' + app.escapeHtml(u.sub || '') + '</span></div>' + (actionHtml || '') + '</div>';
+    },
+    renderFriendsList() {
+        const wrap = document.getElementById('friendsList');
+        if (!wrap) return;
+        const list = Object.keys(app._friends || {}).map(uid => Object.assign({ uid: uid }, app._friends[uid] || {}));
+        if (!list.length) { wrap.innerHTML = '<p class="friends-hint">لسه مفيش أصدقاء. دوّر على اسم شاعر فوق وابعتله طلب صداقة.</p>'; return; }
+        wrap.innerHTML = '<h3 class="friends-title">أصدقائي (' + list.length + ')</h3>' + list.map(f => app.friendRow(
+            { name: f.name, image: f.image, sub: f.since ? 'صديق من ' + app.notifTime(f.since) : 'صديق' },
+            '<button class="friend-btn ghost" onclick="app.removeFriend(\'' + f.uid + '\')">إزالة</button>')).join('');
+    },
+    renderFriendRequests() {
+        const wrap = document.getElementById('friendRequests');
+        if (!wrap) return;
+        const list = Object.keys(app._friendReqs || {}).map(uid => Object.assign({ uid: uid }, app._friendReqs[uid] || {}));
+        if (!list.length) { wrap.innerHTML = ''; return; }
+        wrap.innerHTML = '<h3 class="friends-title">طلبات صداقة (' + list.length + ')</h3>' + list.map(r => app.friendRow(
+            { name: r.fromName, image: r.fromImage, sub: 'عايز يضيفك كصديق' },
+            '<button class="friend-btn" onclick="app.acceptFriend(\'' + r.uid + '\')">قبول</button>' +
+            '<button class="friend-btn ghost" onclick="app.declineFriend(\'' + r.uid + '\')">رفض</button>')).join('');
+    },
+    async searchFriends() {
+        const input = document.getElementById('friendSearchInput');
+        const box = document.getElementById('friendSearchResults');
+        if (!input || !box) return;
+        const q = (input.value || '').trim();
+        if (q.length < 2) { box.innerHTML = '<p class="friends-hint">اكتب حرفين على الأقل من اسمه.</p>'; return; }
+        box.innerHTML = '<p class="friends-hint">بيدوّر...</p>';
+        let users = {};
+        try { const snap = await db.ref('users').once('value'); users = snap.val() || {}; } catch(e) {}
+        const mine = app._friends || {}, reqs = app._friendReqs || {}, sent = app._friendSent || {};
+        const results = [];
+        Object.keys(users).forEach(uid => {
+            if (uid === app.currentUser.uid) return;
+            const u = users[uid] || {};
+            const name = String(u.username || '');
+            if (!name || name.toLowerCase().indexOf(q.toLowerCase()) === -1) return;
+            results.push({ uid: uid, name: name, image: u.profileImage || '', verified: !!u.verified });
+        });
+        if (!results.length) { box.innerHTML = '<p class="friends-hint">مفيش حد بالاسم ده. جرّب جزء من الاسم.</p>'; return; }
+        box.innerHTML = '<h3 class="friends-title">نتيجة البحث</h3>' + results.slice(0, 20).map(u => {
+            let action;
+            if (mine[u.uid]) action = '<button class="friend-btn ghost" disabled>صديق</button>';
+            else if (reqs[u.uid]) action = '<button class="friend-btn" onclick="app.acceptFriend(\'' + u.uid + '\')">قبول طلبه</button>';
+            else if (sent[u.uid]) action = '<button class="friend-btn ghost" disabled>طلب مرسل</button>';
+            else action = '<button class="friend-btn" onclick="app.sendFriendRequest(\'' + u.uid + '\')">إضافة</button>';
+            return app.friendRow(u, action);
+        }).join('');
+    },
+    async sendFriendRequest(uid) {
+        const me = app.currentUser;
+        if (!uid || !me || uid === me.uid) return;
+        const now = new Date().toISOString();
+        const nid = Date.now() + '-fr-' + me.uid.slice(-4);
+        const updates = {};
+        updates['friendRequests/' + uid + '/' + me.uid] = { from: me.uid, fromName: me.username || '', fromImage: me.profileImage || '', at: now };
+        updates['friendRequestsSent/' + me.uid + '/' + uid] = { at: now };
+        updates['notifications/' + uid + '/' + nid] = { type: 'friend_request', fromUser: me.username || '', read: false, createdAt: now };
+        try { await db.ref().update(updates); } catch(e) { return; }
+        app.pushNotify(uid, { notificationId: nid, body: (me.username || '') + ' بعتلك طلب صداقة' });
+        app.showCustomPopup('success', 'تم إرسال الطلب', 'هيوصله إشعار بطلبك، ولما يقبل هتلاقيه في قائمة أصدقائك.');
+        app.searchFriends();
+    },
+    async acceptFriend(fromUid) {
+        const me = app.currentUser;
+        const req = (app._friendReqs || {})[fromUid];
+        if (!req || !me) return;
+        const now = new Date().toISOString();
+        const nid = Date.now() + '-fa-' + me.uid.slice(-4);
+        const updates = {};
+        updates['friends/' + me.uid + '/' + fromUid] = { since: now, name: req.fromName || '', image: req.fromImage || '' };
+        updates['friends/' + fromUid + '/' + me.uid] = { since: now, name: me.username || '', image: me.profileImage || '' };
+        updates['friendRequests/' + me.uid + '/' + fromUid] = null;
+        updates['friendRequestsSent/' + fromUid + '/' + me.uid] = null;
+        updates['notifications/' + fromUid + '/' + nid] = { type: 'friend_accept', fromUser: me.username || '', read: false, createdAt: now };
+        try { await db.ref().update(updates); } catch(e) { return; }
+        app.pushNotify(fromUid, { notificationId: nid, body: (me.username || '') + ' قبل طلب صداقتك' });
+        app.showCustomPopup('success', 'بقتوا أصدقاء', 'اتضاف في قائمة أصدقائك.');
+        if (document.getElementById('friendSearchResults')) app.searchFriends();
+    },
+    async declineFriend(fromUid) {
+        const me = app.currentUser;
+        if (!me) return;
+        const updates = {};
+        updates['friendRequests/' + me.uid + '/' + fromUid] = null;
+        updates['friendRequestsSent/' + fromUid + '/' + me.uid] = null;
+        try { await db.ref().update(updates); } catch(e) {}
+    },
+    async removeFriend(uid) {
+        const me = app.currentUser;
+        if (!me) return;
+        const updates = {};
+        updates['friends/' + me.uid + '/' + uid] = null;
+        updates['friends/' + uid + '/' + me.uid] = null;
+        try { await db.ref().update(updates); } catch(e) {}
+    },
+
     // ============ الملف الشخصي وإدارة قصائد الشاعر ============
     loadProfile() {
         if(!app.currentUser) return;
@@ -2017,7 +2172,7 @@ const app = {
         if(!el || !n) return;
         const inbox = document.getElementById('page-notifications');
         if(inbox && inbox.classList.contains('active')) return;
-        const lines = { comment: 'رد جديد على قصيدتك', reply: 'رد على تعليقك', mention: 'أشار إليك في تعليق', approved: 'تم توثيق حسابك', rejected: 'تم رفض طلب التوثيق' };
+        const lines = { friend_request: 'طلب صداقة جديد', friend_accept: 'قبل طلب صداقتك', comment: 'رد جديد على قصيدتك', reply: 'رد على تعليقك', mention: 'أشار إليك في تعليق', approved: 'تم توثيق حسابك', rejected: 'تم رفض طلب التوثيق' };
         el.innerHTML = '<i class="fas fa-bell"></i><div><strong>' + (n.fromUser || 'الإدارة') + '</strong><span>' + (lines[n.type] || 'تفاعل جديد على قصيدتك') + (n.postTitle ? ' — «' + n.postTitle + '»' : '') + '</span></div>';
         el.classList.add('show');
         clearTimeout(app._notifToastTimer);
@@ -2089,10 +2244,10 @@ const app = {
             snap.forEach(c => { const v = c.val() || {}; if(!v.type) return; app.allNotifs.push({ id: c.key, ...v }); });
             app.allNotifs.reverse();
             
-            const txts = { reply: 'رد على تعليقك.', mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
+            const txts = { friend_request: 'بعتلك طلب صداقة.', friend_accept: 'قبل طلب صداقتك.', reply: 'رد على تعليقك.', mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
             wrap.innerHTML = app.allNotifs.map(n => `
-                <div class="notif-card${n.read ? '':' unread'}" onclick="app.readNotif('${n.id}', '${n.postId || ''}', '${n.commentId || ''}')">
-                    <div class="notif-icon ${n.type}"><i class="${(n.type==='comment'||n.type==='mention'||n.type==='reply')?'far fa-comment': (n.type==='approved'||n.type==='rejected'?'fas fa-certificate':'fas fa-heart')}"></i></div>
+                <div class="notif-card${n.read ? '':' unread'}" onclick="app.readNotif('${n.id}', '${n.postId || ''}', '${n.commentId || ''}', '${n.type || ''}')">
+                    <div class="notif-icon ${n.type}"><i class="${(n.type==='comment'||n.type==='mention'||n.type==='reply')?'far fa-comment': ((n.type==='friend_request'||n.type==='friend_accept')?'fas fa-user-plus': (n.type==='approved'||n.type==='rejected'?'fas fa-certificate':'fas fa-heart'))}"></i></div>
                     <div class="notif-body">
                         <div class="text"><strong>${n.fromUser || 'الإدارة'}</strong> ${txts[n.type] || 'أرسل تنبيهاً جديداً.'}${n.postTitle ? ' <span class="notif-post">«' + n.postTitle + '»</span>' : ''}</div>
                         <div class="time">${app.notifTime(n.createdAt)}</div>
@@ -2101,8 +2256,9 @@ const app = {
             `).join('');
         });
     },
-    async readNotif(id, postId, commentId) {
+    async readNotif(id, postId, commentId, type) {
         await db.ref(`notifications/${app.currentUser.uid}/${id}`).update({ read: true });
+        if (type === 'friend_request' || type === 'friend_accept') { app.navigate('friends'); return; }
         if(postId) {
             app.navigate('home');
             setTimeout(() => {
