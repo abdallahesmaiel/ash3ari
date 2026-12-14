@@ -194,6 +194,10 @@
         .search-btn:hover { box-shadow: 0 4px 15px rgba(139,69,19,0.25); }
         .result-card { background: white; border-radius: var(--radius-md); padding: 16px; margin-bottom: 10px; box-shadow: var(--shadow-sm); cursor: pointer; transition: var(--transition); border-right: 4px solid var(--gold); display: flex; justify-content: space-between; align-items: center; }
         .result-card:hover { transform: translateX(-4px); box-shadow: var(--shadow-md); }
+        .result-card.poem-card { flex-direction: column; align-items: stretch; gap: 12px; cursor: default; }
+        .result-card.poem-card:hover { transform: none; box-shadow: var(--shadow-sm); }
+        .poem-card-img { width: 100%; max-height: 300px; object-fit: cover; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); display: block; }
+        .poem-card-body { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
         
         .search-wrapper-fields { display: flex; flex-direction: column; gap: 4px; }
         .search-user-item { display: flex; align-items: center; gap: 12px; background: white; padding: 12px 16px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); margin-bottom: 8px; border: 1px solid #eee7de; transition: var(--transition); }
@@ -1391,12 +1395,15 @@ const app = {
         if(!posts.length) { wrap.innerHTML = '<div class="empty-state"><i class="fas fa-feather"></i><p>لم تقم بنشر أي قصائد في ديوانك الخاص بعد.</p></div>'; return; }
         posts.reverse();
         wrap.innerHTML = posts.map(p => `
-            <div class="result-card">
-                <div class="search-wrapper-fields">
-                    <strong style="color:var(--primary-dark); font-size:16px; font-family:Amiri;">${p.title}</strong>
-                    <span style="font-size:11px; color:var(--gray); margin-top:4px;"><i class="fas fa-heart" style="color:var(--red);"></i> ${p.likesCount || 0} تفاعل • <i class="fas fa-comment"></i> ${p.commentsCount || 0} رد</span>
+            <div class="result-card poem-card">
+                ${(p.image || p.imageUrl) ? `<img src="${p.image || p.imageUrl}" class="poem-card-img" alt="${p.title || 'قصيدة'}" loading="lazy" decoding="async">` : ''}
+                <div class="poem-card-body">
+                    <div class="search-wrapper-fields">
+                        <strong style="color:var(--primary-dark); font-size:16px; font-family:Amiri;">${p.title}</strong>
+                        <span style="font-size:11px; color:var(--gray); margin-top:4px;"><i class="fas fa-heart" style="color:var(--red);"></i> ${p.likesCount || 0} تفاعل • <i class="fas fa-comment"></i> ${p.commentsCount || 0} رد</span>
+                    </div>
+                    <button class="btn btn-danger" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.confirmDeletePost('${p.id}')"><i class="fas fa-trash-can"></i> حذف القصيدة</button>
                 </div>
-                <button class="btn btn-danger" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.confirmDeletePost('${p.id}')"><i class="fas fa-trash-can"></i> حذف القصيدة</button>
             </div>
         `).join('');
     },
