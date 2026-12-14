@@ -4,9 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>أشعاري - منصة الشعر العربي</title>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Amiri:wght@400;700&family=Scheherazade+New:wght@400;700&family=Reem+Kufi:wght@400;600;700&family=El+Messiri:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <meta name="description" content="أشعاري — منصة الشعر العربي: انشر قصائدك، تفاعل مع الشعراء، وشارك الأبيات.">
+    <meta name="theme-color" content="#8B4513">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://pump-station-system.firebaseapp.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Amiri:wght@400;700&family=Scheherazade+New:wght@400;700&family=Reem+Kufi:wght@700&family=El+Messiri:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="icons.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         :root {
@@ -598,12 +603,21 @@ const app = {
     hasShownWelcome: false,
 
     init() {
+        // زر الرجوع في الموبايل يرجع للصفحة السابقة داخل التطبيق
+        window.addEventListener('popstate', (e) => {
+            if (!app.currentUser) return;
+            const page = (e.state && e.state.page) || (location.hash || '').replace('#', '') || 'home';
+            if (document.getElementById('page-' + page)) app.navigate(page, true);
+        });
+
         auth.onAuthStateChanged(async (user) => {
             if (user) {
                 await app.loadCurrentUser(user);
                 app.showMainUI();
                 app.listenToUnreadNotificationsCount();
-                app.navigate('home');
+                app._firstNav = true;
+                const wanted = (location.hash || '').replace('#', '');
+                app.navigate(document.getElementById('page-' + wanted) ? wanted : 'home');
                 
                 // رسالة الترحيب المنبثقة عند تسجيل الدخول بنجاح (تظهر مرة واحدة فقط في الجلسة)
                 if(!app.hasShownWelcome) {
@@ -663,7 +677,53 @@ const app = {
         document.getElementById('customPopupOverlay').classList.remove('active');
     },
 
-    navigate(page) {
+    // تحميل html2canvas عند الحاجة فقط (بدل تحميله في كل زيارة)
+    loadHtml2Canvas() {
+        if (window.html2canvas) return Promise.resolve();
+        if (app._h2cPromise) return app._h2cPromise;
+        app._h2cPromise = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'html2canvas.min.js';
+            s.async = true;
+            s.onload = resolve;
+            s.onerror = () => { app._h2cPromise = null; reject(new Error('html2canvas')); };
+            document.head.appendChild(s);
+        });
+        return app._h2cPromise;
+    },
+
+    // ضغط الصور قبل رفعها حتى لا تتحول القصيدة أو الصورة الشخصية إلى ميغابايتات في قاعدة البيانات
+    compressImage(file, maxDim = 1400, quality = 0.82) {
+        return new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onerror = () => resolve('');
+            reader.onload = (e) => {
+                const dataUrl = e.target.result;
+                const img = new Image();
+                img.onerror = () => resolve(dataUrl);
+                img.onload = () => {
+                    let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+                    if (!w || !h) return resolve(dataUrl);
+                    const scale = Math.min(1, maxDim / Math.max(w, h));
+                    if (scale === 1 && dataUrl.length < 400000) return resolve(dataUrl);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.round(w * scale);
+                    canvas.height = Math.round(h * scale);
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    let out = dataUrl;
+                    try { out = canvas.toDataURL('image/jpeg', quality); } catch (err) { out = dataUrl; }
+                    resolve(out.length < dataUrl.length ? out : dataUrl);
+                };
+                img.src = dataUrl;
+            };
+            reader.readAsDataURL(file);
+        });
+    },
+
+    navigate(page, fromHistory = false) {
         if (page === 'admin' && app.currentUser && app.currentUser.email !== ADMIN_EMAIL) {
             app.showCustomPopup('error', 'غير مصرح', 'غير مصرح لك بالدخول إلى لوحة التحكم الإدارية');
             return;
@@ -682,6 +742,18 @@ const app = {
         if (sideItem) sideItem.classList.add('active');
         
         app.closeMenu();
+
+        // عنوان الصفحة في شريط العنوان + زر الرجوع في الموبايل
+        if (!fromHistory) {
+            try {
+                const url = '#' + page;
+                if (location.hash !== url) {
+                    if (app._firstNav) history.replaceState({ page }, '', url);
+                    else history.pushState({ page }, '', url);
+                }
+            } catch (e) {}
+        }
+        app._firstNav = false;
 
         if (page === 'home') app.loadPosts();
         if (page === 'profile') app.loadProfile();
@@ -719,7 +791,8 @@ const app = {
         try {
             await auth.setPersistence(rememberMe ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION);
             const result = await auth.signInWithEmailAndPassword(email, password);
-            if (rememberMe) localStorage.setItem('savedCredentials', JSON.stringify({ email, password }));
+            // لا نخزّن كلمة المرور في الجهاز — Firebase يحفظ الجلسة بنفسه عند اختيار "تذكرني"
+            if (!rememberMe) localStorage.removeItem('savedCredentials');
             else localStorage.removeItem('savedCredentials');
             await app.loadCurrentUser(result.user);
             app.showMainUI();
@@ -779,26 +852,19 @@ const app = {
 
     // ============ المنشورات والصفحة الرئيسية ============
     loadPosts() {
-        db.ref('posts').orderByChild('timestamp').on('value', async (snap) => {
+        // لا نحمّل جدول المستخدمين بالكامل (صورهم الشخصية كبيرة) — بيانات الشاعر موجودة مع القصيدة
+        db.ref('posts').orderByChild('timestamp').limitToLast(60).on('value', (snap) => {
             app.allPosts = [];
             if (snap.exists()) {
                 const postsList = [];
                 snap.forEach(c => { postsList.push({ id: c.key, ...c.val() }); });
-                
-                const usersSnap = await db.ref('users').once('value');
-                const usersData = usersSnap.exists() ? usersSnap.val() : {};
-
-                app.allPosts = postsList.map(post => {
-                    if(usersData[post.userId]) {
-                        post.username = usersData[post.userId].username || post.username;
-                        post.userImage = usersData[post.userId].profileImage || post.userImage;
-                        post.verified = usersData[post.userId].verified || false;
-                    }
-                    return post;
-                });
+                app.allPosts = postsList;
                 app.allPosts.reverse();
             }
             app.renderPosts();
+        }, (err) => {
+            const container = document.getElementById('postsContainer');
+            if (container) container.innerHTML = '<div class="empty-state"><i class="fas fa-triangle-exclamation"></i><p>تعذر تحميل القصائد. تأكد من اتصالك بالإنترنت.</p><button class="btn btn-primary" style="margin-top:12px;" onclick="app.loadPosts()">إعادة المحاولة</button></div>';
         });
     },
 
@@ -849,7 +915,7 @@ const app = {
 
             return `<div class="post-card" id="post-card-${p.id}">
                 <div class="post-header">
-                    <img src="${p.userImage || dImg}" onerror="this.src='${dImg}'">
+                    <img src="${p.userImage || dImg}" loading="lazy" decoding="async" onerror="this.src='${dImg}'">
                     <div class="info">
                         <div class="name">${p.username}${p.verified ? ' <span class="verified-badge" title="شاعر موثق"><i class="fas fa-check"></i></span>' : ''}</div>
                         <span class="type"><i class="fas fa-tag" style="font-size:10px; margin-left:4px;"></i>${p.type}</span>
@@ -857,7 +923,7 @@ const app = {
                 </div>
                 <h3 class="post-title">${p.title}</h3>
                 <div class="post-content">${p.content}</div>
-                ${p.image ? `<img src="${p.image}" class="post-image">` : ''}
+                ${(p.image || p.imageUrl) ? `<img src="${p.image || p.imageUrl}" class="post-image" alt="${p.title || 'قصيدة'}" loading="lazy" decoding="async">` : ''}
                 
                 ${reactionsRowHtml}
 
@@ -961,17 +1027,13 @@ const app = {
         document.getElementById('postImgPreview').style.display = 'none';
         app.uploadedPostImageBase64 = '';
     },
-    previewPostImage(input) {
-        if (input.files && input.files[0]) {
-            const r = new FileReader();
-            r.onload = function(e) {
-                const img = document.getElementById('postImgPreview');
-                img.src = e.target.result;
-                img.style.display = 'block';
-                app.uploadedPostImageBase64 = e.target.result;
-            };
-            r.readAsDataURL(input.files[0]);
-        }
+    async previewPostImage(input) {
+        if (!input.files || !input.files[0]) return;
+        const img = document.getElementById('postImgPreview');
+        img.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMSIgaGVpZ2h0PSIxIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=';
+        app.uploadedPostImageBase64 = await app.compressImage(input.files[0], 1400, 0.82);
+        img.src = app.uploadedPostImageBase64;
+        img.style.display = 'block';
     },
     async publishPost() {
         const title = document.getElementById('postTitle').value.trim();
@@ -1017,7 +1079,7 @@ const app = {
             wrap.innerHTML = list.map(c => `
                 <div class="comment-wrapper">
                     <div class="comment-main">
-                        <img src="${c.userImage || dImg}" class="comment-img" onerror="this.src='${dImg}'">
+                        <img src="${c.userImage || dImg}" class="comment-img" loading="lazy" decoding="async" onerror="this.src='${dImg}'">
                         <div class="comment-bubble">
                             <div class="comment-username">${c.username}</div>
                             <div class="comment-text">${c.text}</div>
@@ -1063,7 +1125,7 @@ const app = {
         document.getElementById('profileEmail').textContent = app.currentUser.email;
         document.getElementById('profileBadge').style.display = app.currentUser.verified ? 'inline-flex' : 'none';
         
-        db.ref('posts').once('value', (snap) => {
+        db.ref('posts').orderByChild('userId').equalTo(app.currentUser.uid).once('value', (snap) => {
             let uCount = 0, uLikes = 0;
             const list = [];
             if(snap.exists()) {
@@ -1111,16 +1173,14 @@ const app = {
     },
     changePhoto() { document.getElementById('editImage').click(); document.getElementById('editImage').onchange = (e) => { if(e.target.files[0]) app.uploadProfileImg(e.target.files[0]); } },
     async uploadProfileImg(file) {
-        const r = new FileReader();
-        r.onload = async (e) => {
-            try {
-                await db.ref(`users/${app.currentUser.uid}`).update({ profileImage: e.target.result });
-                app.currentUser.profileImage = e.target.result;
-                app.loadCurrentUser(auth.currentUser);
-                app.loadProfile();
-                app.showCustomPopup('success', 'تم التحديث', 'تم تحديث صورتك الشخصية بنجاح.');
-            } catch(err){}
-        }; r.readAsDataURL(file);
+        try {
+            const dataUrl = await app.compressImage(file, 400, 0.85);
+            await db.ref(`users/${app.currentUser.uid}`).update({ profileImage: dataUrl });
+            app.currentUser.profileImage = dataUrl;
+            app.loadCurrentUser(auth.currentUser);
+            app.loadProfile();
+            app.showCustomPopup('success', 'تم التحديث', 'تم تحديث صورتك الشخصية بنجاح.');
+        } catch(err){}
     },
     openEditModal() {
         document.getElementById('editUsername').value = app.currentUser.username;
@@ -1145,9 +1205,9 @@ const app = {
             try {
                 const uid = app.currentUser.uid;
                 // حذف قصائد المستخدم
-                const postsSnap = await db.ref('posts').once('value');
+                const postsSnap = await db.ref('posts').orderByChild('userId').equalTo(uid).once('value');
                 if(postsSnap.exists()){
-                    postsSnap.forEach(c => { if(c.val().userId === uid) db.ref(`posts/${c.key}`).remove(); });
+                    postsSnap.forEach(c => { db.ref(`posts/${c.key}`).remove(); });
                 }
                 await db.ref(`users/${uid}`).remove();
                 await db.ref(`notifications/${uid}`).remove();
@@ -1162,10 +1222,8 @@ const app = {
 
     // ============ البحث المتقدم ============
     loadAllPostsForSearch() {
-        db.ref('posts').once('value', (snap) => {
-            app.allPostsStatic = [];
-            if(snap.exists()) { snap.forEach(c => { app.allPostsStatic.push({ id: c.key, ...c.val() }); }); }
-        });
+        // البحث يجري باستعلام مباشر على Firebase وقت البحث (انظر performSearch)
+        app.allPostsStatic = app.allPosts || [];
     },
     switchSearchTab(mode) {
         app.searchMode = mode;
@@ -1181,7 +1239,16 @@ const app = {
         
         if(app.searchMode === 'type') {
             const val = document.getElementById('poetryType').value;
-            const filtered = app.allPostsStatic ? app.allPostsStatic.filter(p => !val || p.type === val) : [];
+            let source = app.allPosts || [];
+            try {
+                const q = val ? db.ref('posts').orderByChild('type').equalTo(val) : db.ref('posts');
+                const snap = await q.once('value');
+                source = [];
+                if (snap.exists()) snap.forEach(c => { source.push({ id: c.key, ...c.val() }); });
+            } catch (e) {
+                source = app.allPostsStatic || [];
+            }
+            const filtered = val ? source.filter(p => p.type === val) : source;
             info.style.display = 'block'; info.textContent = `تم العثور على (${filtered.length}) قصيدة مصنفة.`;
             if(!filtered.length) { resWrap.innerHTML = '<div class="empty-state"><i class="fas fa-magnifying-glass"></i><p>لم نجد نتائج تطابق هذا التصنيف الشعري.</p></div>'; return; }
             resWrap.innerHTML = filtered.map(p => `
@@ -1255,27 +1322,28 @@ const app = {
 
     // ============ نظام طلبات التوثيق الزرقاء للشاعر ============
     previewIdImage(input) {
-        if (input.files && input.files[0]) {
-            const r = new FileReader();
-            r.onload = function(e) { const img = document.getElementById('idPreview'); img.src = e.target.result; img.style.display = 'block'; };
-            r.readAsDataURL(input.files[0]);
-        }
+        if (!input.files || !input.files[0]) return;
+        const file = input.files[0];
+        app.compressImage(file, 1600, 0.8).then((dataUrl) => {
+            app.verifIdImageBase64 = dataUrl;
+            const img = document.getElementById('idPreview');
+            img.src = dataUrl;
+            img.style.display = 'block';
+        });
     },
     async submitVerification() {
         const fileInput = document.getElementById('idImage');
         const notes = document.getElementById('verifNotes').value.trim();
         if(!fileInput.files || !fileInput.files[0]) { app.showCustomPopup('error', 'ملف مفقود', 'يرجى اختيار صورة الهوية أو الوثيقة الأدبية لرفعها أولاً.'); return; }
-        
-        const r = new FileReader(); r.onload = async (e) => {
-            try {
-                await db.ref(`verifications/${app.currentUser.uid}`).set({
-                    userId: app.currentUser.uid, username: app.currentUser.username, email: app.currentUser.email,
-                    idCardImage: e.target.result, notes: notes, status: 'pending', createdAt: new Date().toISOString()
-                });
-                app.checkVerifStatus();
-                app.showCustomPopup('success', 'تم الإرسال', 'تم إرسال مستنداتك للإدارة بنجاح، جاري فحص طلب التوثيق.');
-            } catch(err){}
-        }; r.readAsDataURL(fileInput.files[0]);
+        const image = app.verifIdImageBase64 || await app.compressImage(fileInput.files[0], 1600, 0.8);
+        try {
+            await db.ref(`verifications/${app.currentUser.uid}`).set({
+                userId: app.currentUser.uid, username: app.currentUser.username, email: app.currentUser.email,
+                idCardImage: image, notes: notes, status: 'pending', createdAt: new Date().toISOString()
+            });
+            app.checkVerifStatus();
+            app.showCustomPopup('success', 'تم الإرسال', 'تم إرسال مستنداتك للإدارة بنجاح، جاري فحص طلب التوثيق.');
+        } catch(err){}
     },
     checkVerifStatus() {
         db.ref(`verifications/${app.currentUser.uid}`).on('value', (snap) => {
@@ -1357,6 +1425,8 @@ const app = {
         pText.style.display = 'block';
         pText.textContent = 'جاري تهيئة الأبيات...';
 
+        app.loadHtml2Canvas().catch(() => {});
+
         setTimeout(() => {
             pFill.style.width = '50%';
             pText.textContent = 'جاري التقاط التنسيق الجمالي...';
@@ -1368,11 +1438,11 @@ const app = {
             if(actions) actions.style.display = 'none';
             if(cmts) cmts.style.display = 'none';
 
-            html2canvas(postCard, {
+            app.loadHtml2Canvas().then(() => html2canvas(postCard, {
                 useCORS: true,
                 backgroundColor: '#f7f4f0',
                 scale: 2
-            }).then(canvas => {
+            })).then(canvas => {
                 // إرجاع العناصر المخفية
                 if(actions) actions.style.display = 'flex';
                 if(cmts) cmts.style.display = 'block';
