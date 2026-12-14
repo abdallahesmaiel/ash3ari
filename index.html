@@ -366,6 +366,18 @@
         .vdur { font-size: 11px; opacity: 0.85; flex: 0 0 auto; }
 
 
+        /* ===== شريط البحث العلوي وقائمة القصيدة ===== */
+        .top-bar .brand .icon { width: 34px; height: 34px; }
+        .top-search { flex: 1; display: flex; align-items: center; gap: 7px; background: #f3ece4; border-radius: 20px; padding: 8px 12px; margin: 0 10px; min-width: 0; }
+        .top-search i { color: var(--gray); font-size: 13px; flex: none; }
+        .top-search input { border: 0; background: none; outline: none; font-family: inherit; font-size: 13px; width: 100%; min-width: 0; color: var(--dark); }
+        .top-bar .user-mini { flex: none; }
+        @media (max-width: 420px) { .top-bar .user-mini span { display: none; } }
+        .poem-menu-btn { border: 0; background: #f6efe6; color: var(--primary-dark); width: 30px; height: 30px; border-radius: 50%; font-size: 16px; line-height: 1; font-weight: 900; }
+        .poem-menu { position: fixed; z-index: 401; display: none; background: #fff; border: 1px solid #eee7de; border-radius: 14px; box-shadow: 0 10px 26px rgba(0,0,0,.18); padding: 5px; min-width: 140px; }
+        .poem-menu.show { display: block; }
+        .poem-menu button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; font-family: 'Cairo', sans-serif; font-size: 13px; color: var(--dark); padding: 9px 12px; border-radius: 9px; text-align: right; }
+        .poem-menu button.danger { color: var(--red); }
         /* ===== مرفقات الدردشة وقائمة الرسالة ===== */
         .attach-sheet { position: fixed; z-index: 400; display: none; flex-direction: column; gap: 2px; background: #fff; border: 1px solid #eee7de; border-radius: 16px; box-shadow: 0 12px 30px rgba(0,0,0,.18); padding: 6px; min-width: 170px; }
         .attach-sheet.show { display: flex; }
@@ -633,7 +645,8 @@
 <!-- ============ TOP BAR ============ -->
 <header class="top-bar" id="mainTopBar" style="display:none;">
     <div><button class="menu-btn" onclick="app.toggleMenu()"><span></span><span></span><span></span></button></div>
-    <div class="brand"><img class="icon" src="logo-mark.png" alt="" width="40" height="40"><span class="name">أشعاري</span></div>
+    <div class="brand"><img class="icon" src="logo-mark.png" alt="" width="34" height="34"></div>
+    <div class="top-search"><i class="fas fa-magnifying-glass"></i><input id="topSearchInput" placeholder="ابحث في أشعاري..." onkeydown="if(event.key==='Enter'){event.preventDefault();app.topSearch();}"></div>
     <div class="user-mini" id="userMini"></div>
 </header>
 
@@ -653,7 +666,7 @@
         <a onclick="app.navigate('verification')" id="lnk-verification"><i class="fas fa-circle-check"></i> توثيق الحساب</a>
         <a onclick="app.navigate('profile')" id="lnk-profile"><i class="fas fa-user-gear"></i> الملف الشخصي</a>
         <a onclick="app.navigate('admin')" id="adminMenuLink" style="display:none;"><i class="fas fa-shield-halved"></i> لوحة التحكم</a>
-        <a class="logout" onclick="app.logout()"><i class="fas fa-right-from-bracket"></i> تسجيل الخروج</a>
+        <a class="logout" onclick="app.closeMenu(); app.logout();"><i class="fas fa-right-from-bracket"></i> تسجيل الخروج</a>
     </div>
 </nav>
 
@@ -856,6 +869,7 @@
                 <div class="row"><button class="cancel" onclick="app.closeMsgEdit()">إلغاء</button><button class="save" onclick="app.saveMsgEdit()">حفظ</button></div>
             </div>
         </div>
+        <div class="poem-menu" id="poemMenu"></div>
         <div class="emoji-pop" id="emojiPop"></div>
         <div class="chat-send">
             <div class="chat-field">
@@ -903,12 +917,7 @@
         <h3 class="section-title"><i class="fas fa-feather-alt" style="color:var(--primary);"></i>ديواني وقصائدي</h3>
         <div id="userPosts"></div>
         
-        <div class="danger-zone">
-            <h4><i class="fas fa-triangle-exclamation"></i> منطقة الخطر والإدارة</h4>
-            <p style="font-size:12px;color:var(--gray);margin-bottom:12px;">تنبيه: عند حذف الحساب سيتم مسح كافة قصائدك وتفاعلاتك نهائياً.</p>
-            <button class="danger-btn" onclick="app.deleteAccount()"><i class="fas fa-trash-can"></i> حذف هذا الحساب نهائياً</button>
-        </div>
-        <button class="logout-btn" onclick="app.logout()"><i class="fas fa-right-from-bracket"></i> تسجيل الخروج من التطبيق</button>
+        <div style="height:10px;"></div>
     </div>
 </div>
 
@@ -1025,7 +1034,7 @@
             </div>
         </div>
         <div class="form-group"><label>أبيات القصيدة</label><textarea id="postContent" placeholder="اكتب الأبيات واحرص على تنسيق الأشطر..."></textarea></div>
-        <div class="modal-actions"><button class="btn btn-secondary" onclick="app.closeAddPostModal()">إلغاء وتراجع</button><button class="btn btn-primary" onclick="app.publishPost()"><i class="fas fa-feather"></i> نشر الآن في الرئيسية</button></div>
+        <div class="modal-actions"><button class="btn btn-secondary" onclick="app.closeAddPostModal()">إلغاء وتراجع</button><button class="btn btn-primary" id="publishBtn" onclick="app.publishPost()"><i class="fas fa-feather"></i> نشر الآن في الرئيسية</button></div>
     </div>
 </div>
 
@@ -1058,7 +1067,7 @@
 <!-- ============ BOTTOM NAVIGATION BAR ============ -->
 <nav class="bottom-nav" id="bottomNav" style="display:none;">
     <div class="nav-item active" data-page="home" onclick="app.navigate('home')"><i class="fas fa-house"></i><span>الرئيسية</span></div>
-    <div class="nav-item" data-page="search" onclick="app.navigate('search')"><i class="fas fa-magnifying-glass"></i><span>البحث</span></div>
+
     <div class="nav-item" data-page="notifications" onclick="app.navigate('notifications')"><i class="fas fa-bell"></i><span>الإشعارات</span><span class="badge" id="notifBadge">0</span></div>
     <div class="nav-item" data-page="friends" onclick="app.navigate('friends')"><i class="fas fa-user-plus"></i><span>الأصدقاء</span><span class="badge" id="friendNavBadge" style="display:none">0</span></div>
     <div class="nav-item" data-page="chats" onclick="app.navigate('chats')"><i class="fas fa-comment"></i><span>الرسائل</span><span class="badge" id="chatNavBadge">0</span></div>
@@ -1500,6 +1509,7 @@ const app = {
     },
 
     async logout() {
+        app.closeMenu();
         app.stopChatAll();
         if (app._chatIndexRef) { try { app._chatIndexRef.off(); } catch(e) {} app._chatIndexRef = null; }
         app._chatIndex = {}; app._chatCid = null; app._chatMeta = {};
@@ -1582,7 +1592,9 @@ const app = {
                 </div>
             ` : '';
 
+            const mine = app.currentUser && p.userId === app.currentUser.uid;
             return `<div class="post-card" id="post-card-${p.id}">
+                ${mine ? `<button class="poem-menu-btn" style="position:absolute;top:12px;left:12px;z-index:3" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>` : ''}
                 <div class="post-header" onclick="app.openPoet('${p.userId}')">
                     <img src="${p.userImage || dImg}" loading="lazy" decoding="async" onerror="this.src='${dImg}'">
                     <div class="info">
@@ -1801,7 +1813,58 @@ const app = {
 
     // ============ نشر قصيدة جديدة ============
     openAddPostModal() {
+        app._editingPostId = null;
+        const btn = document.getElementById('publishBtn');
+        if (btn) btn.innerHTML = '<i class="fas fa-feather"></i> نشر الآن في الرئيسية';
         document.getElementById('addPostModal').classList.add('active');
+    },
+    poemMenu(ev, postId) {
+        const menu = document.getElementById('poemMenu');
+        if (!menu) return;
+        menu.innerHTML = '<button onclick="app.editPost(\'' + postId + '\')"><i class="fas fa-pen"></i> تعديل القصيدة</button>' +
+            '<button class="danger" onclick="app.confirmDeletePost(\'' + postId + '\')"><i class="fas fa-trash-can"></i> حذف القصيدة</button>';
+        const r = (ev.currentTarget || ev.target).getBoundingClientRect();
+        menu.style.left = Math.max(8, Math.min(window.innerWidth - 150, r.right - 140)) + 'px';
+        menu.style.top = Math.min(window.innerHeight - 110, r.bottom + 6) + 'px';
+        menu.classList.add('show');
+        const close = (e) => { if (!menu.contains(e.target)) { menu.classList.remove('show'); document.removeEventListener('click', close, true); } };
+        setTimeout(() => document.addEventListener('click', close, true), 10);
+    },
+    async editPost(postId) {
+        document.getElementById('poemMenu').classList.remove('show');
+        let post = (app.allPosts || []).find(p => p.id === postId);
+        if (!post) {
+            try { const snap = await db.ref('posts/' + postId).once('value'); post = snap.val() ? Object.assign({ id: postId }, snap.val()) : null; } catch (e) { post = null; }
+        }
+        if (!post) { app.showCustomPopup('error', 'القصيدة مش موجودة', 'ممكن تكون اتحذفت. حدّث الصفحة وجرب تاني.'); return; }
+        app._editingPostId = postId;
+        app.openAddPostModal();
+        app._editingPostId = postId;
+        document.getElementById('postTitle').value = post.title || '';
+        document.getElementById('postContent').value = post.content || '';
+        const typeSel = document.getElementById('postType');
+        if (typeSel && post.type) {
+            typeSel.value = post.type;
+            const opt = document.querySelector('#typeMenu .type-opt[data-value="' + post.type + '"]');
+            if (opt) app.pickType(opt);
+        }
+        const imgSrc = post.imageUrl || post.image || '';
+        app.uploadedPostImageBase64 = '';
+        const box = document.getElementById('imgPick');
+        const img = document.getElementById('postImgPreview');
+        if (imgSrc && img) { img.src = imgSrc; if (box) box.classList.add('has-img'); }
+        else if (box) box.classList.remove('has-img');
+        const btn = document.getElementById('publishBtn');
+        if (btn) btn.innerHTML = '<i class="fas fa-floppy-disk"></i> حفظ التعديل';
+    },
+    topSearch() {
+        const input = document.getElementById('topSearchInput');
+        const q = (input && input.value || '').trim();
+        app.navigate('search');
+        app.switchSearchTab('verse');
+        const verse = document.getElementById('verseSearch');
+        if (verse) verse.value = q;
+        if (q) app.performSearch();
     },
     closeAddPostModal() {
         document.getElementById('addPostModal').classList.remove('active');
@@ -1849,6 +1912,17 @@ const app = {
                     // لو رفع الصورة فشل لأي سبب: نحفظها في قاعدة البيانات زي الأول، والنشر مايتوقفش
                     imageFields = { image: app.uploadedPostImageBase64, imageUrl: '', imagePublicId: '' };
                 }
+            }
+            if (app._editingPostId) {
+                const upd = { title: title, type: type, content: content, editedAt: Date.now() };
+                if (imageFields.imageUrl) { upd.imageUrl = imageFields.imageUrl; upd.image = ''; upd.imagePublicId = imageFields.imagePublicId || ''; }
+                await db.ref('posts/' + app._editingPostId).update(upd);
+                app._editingPostId = null;
+                app.closeAddPostModal();
+                app.showCustomPopup('success', 'تم التعديل', 'تم حفظ تعديلات القصيدة.');
+                if (app._currentPage === 'profile') app.loadProfile();
+                if (app._currentPage === 'home') app.loadPosts();
+                return;
             }
             const newPostRef = db.ref('posts').push();
             await newPostRef.set({
@@ -2714,7 +2788,7 @@ const app = {
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                         <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.toggleComments('${p.id}','profile')"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
                         <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.openShareModal('${p.id}')"><i class="fas fa-share-nodes"></i> مشاركة</button>
-                        <button class="btn btn-danger" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.confirmDeletePost('${p.id}')"><i class="fas fa-trash-can"></i> حذف القصيدة</button>
+                        <button class="poem-menu-btn" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>
                     </div>
                 </div>
                 ${app.commentsSectionHtml(p.id, 'profile')}
