@@ -1680,7 +1680,7 @@ const app = {
             if (!app.currentUser || toUid === app.currentUser.uid) return;
             if (!auth.currentUser) return;
             const token = await auth.currentUser.getIdToken();
-            await fetch('/api/push', {
+            await fetch('https://ash3ari.vercel.app/api/push', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
                 body: JSON.stringify({ toUid: toUid, notificationId: payload.notificationId, title: payload.title || 'أشعاري', body: payload.body || '', url: payload.url || './index.html#notifications' })
