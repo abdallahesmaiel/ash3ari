@@ -99,7 +99,16 @@ module.exports = async (req, res) => {
   // The user record is only a bonus: once the database rules are closed this page runs with no
   // signed-in user, so everything it needs also lives on the poems themselves.
   const name = String((user && user.username) || (list[0] && list[0].username) || '').trim();
-  if (!name) return res.status(404).send(notFound);
+  // شاعر لسه منشرش حاجة: بنطلع كارت عام بدل 404، عشان المعاينة تبان برضه
+  if (!name) {
+    const generic = shell({
+      title: 'شاعر على أشعاري',
+      description: 'صفحة شاعر على أشعاري، منصة الشعر العربي.',
+      image: LOGO,
+      body: '<div class="head"><h1>شاعر على أشعاري</h1></div><a class="cta" href="' + SITE + '">افتح أشعاري</a>'
+    });
+    return res.status(200).send(generic);
+  }
 
   const image = previewImage((user && user.profileImage) || (list[0] && list[0].userImage) || '');
   const verified = !!((user && user.verified) || (list[0] && list[0].verified));

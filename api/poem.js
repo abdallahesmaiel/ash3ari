@@ -90,7 +90,8 @@ module.exports = async (req, res) => {
   } catch (e) {}
 
   if (!post || !post.title) {
-    return res.status(404).send(page({ title: 'أشعاري', description: 'منصة نشر القصائد', image: LOGO, id, missing: true }));
+    // قصيدة اتشالت أو لينك قديم: كارت عام بحالة 200 بدل 404، عشان المعاينة تبان
+    return res.status(200).send(page({ title: 'أشعاري', description: 'منصة نشر القصائد', image: LOGO, id, missing: true }));
   }
 
   const title = String(post.title || 'قصيدة');
