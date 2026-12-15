@@ -621,6 +621,13 @@ const app = {
                 '</div>' +
             '</div>';
     },
+    togglePostText(postId) {
+        const el = document.getElementById('pcontent-' + postId);
+        if (!el) return;
+        const clamped = el.classList.toggle('clamped');
+        const btn = document.querySelector('[data-more="' + postId + '"]');
+        if (btn) btn.textContent = clamped ? 'شاهد المزيد' : 'عرض أقل';
+    },
     quickCommentHtml(p) {
         const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDIiIGhlaWdodD0iNDIiIHZpZXdCb3g9IjAgMCA0MiA0MiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMSIgY3k9IjIxIiByPSIyMSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
         const me = app.currentUser || {};
@@ -664,7 +671,8 @@ const app = {
                     ${mine ? `<button class="poem-menu-btn" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>` : ''}
                 </div>
                 <h3 class="post-title">${p.title}</h3>
-                <div class="post-content">${app.postContentHtml(p)}</div>
+                <div class="post-content${String(p.content || '').length > 420 ? ' clamped' : ''}" id="pcontent-${p.id}">${app.postContentHtml(p)}</div>
+                ${String(p.content || '').length > 420 ? `<button class="post-more" data-more="${p.id}" onclick="app.togglePostText('${p.id}')">شاهد المزيد</button>` : ''}
                 ${(p.image || p.imageUrl) ? `<img src="${p.image || p.imageUrl}" class="post-image" alt="${p.title || 'قصيدة'}" loading="lazy" decoding="async">` : ''}
 
                 <div class="post-stats">
@@ -1066,12 +1074,16 @@ const app = {
         app._postTags[uid] = name;
         const ta = document.getElementById('postContent');
         if (ta) {
-            const tag = '@' + name;
-            if (ta.value.indexOf(tag) === -1) {
-                ta.value = ta.value.replace(/\s+$/, '');
-                ta.value = (ta.value ? ta.value + ' ' : '') + tag + ' ';
+            const tag = '@' + name + ' ';
+            if (ta.value.indexOf('@' + name) === -1) {
+                const at = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+                const before = ta.value.slice(0, at);
+                const after = ta.value.slice(at);
+                const pad = (before && !/\s$/.test(before)) ? ' ' : '';
+                ta.value = before + pad + tag + after;
+                const caret = (before + pad + tag).length;
                 ta.focus();
-                ta.selectionStart = ta.selectionEnd = ta.value.length;
+                ta.selectionStart = ta.selectionEnd = caret;
             }
         }
         const picker = document.getElementById('tagPicker');
@@ -2677,6 +2689,7 @@ const app = {
         app.listenChatMeta(cid);
         app.listenChatMessages(cid);
         app.bindChatLongPress();
+        app.bindChatSwipe();
     },
     listenChatMeta(cid) {
         app.stopChatMeta();
@@ -2941,6 +2954,55 @@ const app = {
         const at = Number((m || {}).createdAt || 0);
         if (!at) return false;
         return (Date.now() - at) < 10 * 60 * 1000;
+    },
+    bindChatSwipe() {
+        if (app._chatSwipeBound) return;
+        app._chatSwipeBound = true;
+        const box = document.getElementById('chatInner');
+        if (!box) return;
+        let el = null, mid = null, startX = 0, startY = 0, dx = 0, active = false;
+        const reset = () => {
+            if (el) { el.classList.remove('swiping', 'swipe-ready'); el.style.transform = ''; }
+            el = null; mid = null; dx = 0; active = false;
+        };
+        box.addEventListener('touchstart', (e) => {
+            const bubble = e.target && e.target.closest ? e.target.closest('.msg') : null;
+            if (!bubble || e.touches.length !== 1) { reset(); return; }
+            el = bubble; mid = bubble.getAttribute('data-mid');
+            const t = e.touches[0];
+            startX = t.clientX; startY = t.clientY; dx = 0; active = false;
+        }, { passive: true });
+        box.addEventListener('touchmove', (e) => {
+            if (!el) return;
+            const t = e.touches[0];
+            const mx = t.clientX - startX;
+            const my = t.clientY - startY;
+            if (!active) {
+                if (Math.abs(mx) < 12) return;
+                // لو الحركة رأسية أكتر، دي مش سحبة رد
+                if (Math.abs(mx) < Math.abs(my) * 1.15) { reset(); return; }
+                active = true;
+                el.classList.add('swiping');
+            }
+            dx = Math.max(0, Math.min(mx, 92));
+            el.style.transform = 'translateX(' + dx + 'px)';
+            el.classList.toggle('swipe-ready', dx > 58);
+        }, { passive: true });
+        const end = () => {
+            if (!el) { reset(); return; }
+            const id = mid;
+            const moved = dx;
+            const target = el;
+            target.classList.remove('swiping', 'swipe-ready');
+            target.style.transform = '';
+            el = null; mid = null; dx = 0; active = false;
+            if (moved > 58 && id) {
+                app.setChatReply(id);
+                if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) {} }
+            }
+        };
+        box.addEventListener('touchend', end);
+        box.addEventListener('touchcancel', end);
     },
     bindChatLongPress() {
         if (app._chatLpBound) return;

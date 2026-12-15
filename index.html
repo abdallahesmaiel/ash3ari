@@ -110,8 +110,11 @@
         .verified-badge.lg { width: .8em; height: .8em; vertical-align: middle; }
         .post-header .info .type { font-size: 11px; color: var(--primary); background: #fdf5e6; padding: 2px 10px; border-radius: 12px; display: inline-block; margin-top: 4px; font-weight: 600; border: 1px solid rgba(139,69,19,0.1); }
         .post-title { font-family: 'Amiri', serif; font-size: 22px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px; line-height: 1.4; }
-        .post-content { font-family: 'Scheherazade New', serif; font-size: 19px; line-height: 2; color: #2d2d2d; white-space: pre-wrap; margin-bottom: 16px; background: #fbf9f6; padding: 15px; border-radius: var(--radius-md); border-right: 4px solid var(--gold); text-align: center; }
-        .post-image { width: 100%; max-height: 380px; object-fit: cover; border-radius: var(--radius-md); margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+        .post-content { font-family: 'Scheherazade New', serif; font-size: 19px; line-height: 2; color: #2d2d2d; white-space: pre-wrap; margin-bottom: 12px; background: #fbf9f6; padding: 15px; border-radius: var(--radius-md); border-right: 4px solid var(--gold); text-align: center; overflow-wrap: anywhere; }
+        .post-content.clamped { max-height: 12.4em; overflow: hidden; position: relative; }
+        .post-content.clamped::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3em; background: linear-gradient(to bottom, rgba(251,249,246,0), #fbf9f6); pointer-events: none; }
+        .post-more { display: block; margin: -6px 0 12px; background: none; border: none; padding: 0 4px; font-family: 'Cairo', sans-serif; font-size: 12.5px; font-weight: 700; color: var(--primary); cursor: pointer; }
+        .post-image { width: 100%; max-height: 380px; object-fit: cover; border-radius: var(--radius-md); margin: 2px 0 14px; box-shadow: var(--shadow-sm); display: block; }
         
         /* FACEBOOK LIKE REACTIONS SYSTEM */
         .post-reactions-display { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gray); padding-bottom: 8px; border-bottom: 1px dashed #eee7de; margin-bottom: 8px; }
@@ -750,7 +753,8 @@
         .tag-item img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
         .tag-item span { font-size: 13px; color: var(--dark); }
         .tag-empty { font-size: 12px; color: var(--gray); padding: 8px 6px; }
-        .post-content .mention { color: var(--primary); font-weight: 700; cursor: pointer; }
+        .post-content .mention { color: var(--primary); font-weight: 700; cursor: pointer; border-bottom: 2px solid rgba(139,69,19,.32); padding-bottom: 1px; }
+        .post-content .mention:active { background: #fdf5e6; }
 
         /* ===== زر إنشاء منشور: في الشريط على الموبايل، عايم على الشاشة الكبيرة بس ===== */
         .top-create { display: none; flex: none; width: 38px; height: 38px; border-radius: 50%; border: none; background: var(--gradient-1); color: #fff; font-size: 15px; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(139,69,19,.28); }
@@ -759,6 +763,13 @@
             .top-create { display: flex; }
             .fab { display: none !important; }
         }
+
+        /* ===== سحب الرسالة لليمين = رد، زي واتساب ===== */
+        .msg { transition: transform .16s ease; }
+        .msg.swiping { transition: none; }
+        .msg.swiping::before { content: ''; position: absolute; right: -30px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); opacity: .45; background-color: var(--primary); -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 14L4 9l5-5v3h6a5 5 0 0 1 5 5v6h-2v-6a3 3 0 0 0-3-3H9z'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 14L4 9l5-5v3h6a5 5 0 0 1 5 5v6h-2v-6a3 3 0 0 0-3-3H9z'/%3E%3C/svg%3E"); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; }
+        .msg.swipe-ready::before { opacity: 1; right: -34px; }
+        .msg.me.swiping::before { right: auto; left: -30px; }
     </style>
 </head>
 <body>
@@ -773,7 +784,7 @@
     <div><button class="menu-btn" onclick="app.toggleMenu()"><span></span><span></span><span></span></button></div>
     <div class="brand" role="button" tabindex="0" aria-label="الرئيسية" onclick="app.navigate('home')" onkeydown="if(event.key==='Enter'){app.navigate('home');}"><img class="icon" src="logo-mark.png" alt="" width="34" height="34"></div>
     <div class="top-search"><i class="fas fa-magnifying-glass"></i><input id="topSearchInput" placeholder="ابحث في أشعاري..." onkeydown="if(event.key==='Enter'){event.preventDefault();app.topSearch();}"></div>
-    <button class="top-create" onclick="app.openAddPostModal()" aria-label="انشر قصيدة"><i class="fas fa-pen-nib"></i></button>
+    <button class="top-create" onclick="app.openAddPostModal()" aria-label="انشر قصيدة"><i class="fas fa-plus"></i></button>
     <div class="user-mini" id="userMini" role="button" tabindex="0" aria-label="الملف الشخصي" onclick="app.navigate('profile')" onkeydown="if(event.key==='Enter'){app.navigate('profile');}"></div>
 </header>
 
