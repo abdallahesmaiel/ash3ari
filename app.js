@@ -961,9 +961,67 @@ const app = {
     // ============ نشر قصيدة جديدة ============
     openAddPostModal() {
         app._editingPostId = null;
+        app._tagToken = '';
+        app._tagQuery = '';
+        app._tagPickerManual = false;
         const btn = document.getElementById('publishBtn');
-        if (btn) btn.innerHTML = '<i class="fas fa-feather"></i> نشر الآن في الرئيسية';
+        if (btn) { btn.textContent = 'نشر'; btn.disabled = true; }
+        const head = document.getElementById('cmpHeadTitle');
+        if (head) head.textContent = 'إنشاء منشور';
+        const picker = document.getElementById('tagPicker');
+        if (picker) picker.classList.remove('show');
+        app.cmpFillMe();
         document.getElementById('addPostModal').classList.add('active');
+        app.cmpAutoGrow();
+        app.cmpSyncPublish();
+        setTimeout(() => { const t = document.getElementById('postTitle'); if (t) t.focus(); }, 150);
+    },
+    // صورة الحساب واسمه في أول المحرر
+    cmpFillMe() {
+        const me = app.currentUser || {};
+        const img = document.getElementById('cmpAvatar');
+        const name = document.getElementById('cmpName');
+        if (img) img.src = me.profileImage || 'logo-mark.png';
+        if (name) name.textContent = me.username || 'أنت';
+    },
+    // مربع الكتابة بيكبر مع الكلام، لحد نص الشاشة تقريباً
+    cmpAutoGrow() {
+        const ta = document.getElementById('postContent');
+        if (!ta) return;
+        ta.style.height = 'auto';
+        const cap = Math.round(window.innerHeight * 0.45);
+        ta.style.height = Math.max(150, Math.min(ta.scrollHeight, cap)) + 'px';
+    },
+    // زر النشر مايشتغلش غير لما العنوان والأبيات يتكتبوا
+    cmpSyncPublish() {
+        const btn = document.getElementById('publishBtn');
+        if (!btn) return;
+        const t = String((document.getElementById('postTitle') || {}).value || '').trim();
+        const c = String((document.getElementById('postContent') || {}).value || '').trim();
+        btn.disabled = !(t && c);
+    },
+    // كتابة الإشارة جوّه النص: أول حروف من اسم صاحبك بتفتح لستة الأصدقاء
+    cmpInput() {
+        app.cmpAutoGrow();
+        app.cmpSyncPublish();
+        const ta = document.getElementById('postContent');
+        const picker = document.getElementById('tagPicker');
+        if (!ta || !picker) return;
+        const caret = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+        const before = ta.value.slice(0, caret);
+        const m = before.match(/([^\s\n@]{2,})$/);
+        const token = m ? m[1] : '';
+        app._tagToken = token;
+        if (token && Object.keys(app._friends || {}).length) {
+            app._tagQuery = token;
+            app.renderTagPicker();
+            const list = document.getElementById('tagList');
+            const has = !!(list && list.querySelector('.tag-item'));
+            if (has) picker.classList.add('show');
+            else if (!app._tagPickerManual) picker.classList.remove('show');
+        } else if (!app._tagPickerManual) {
+            picker.classList.remove('show');
+        }
     },
     poemMenu(ev, postId) {
         const menu = document.getElementById('poemMenu');
@@ -1004,7 +1062,12 @@ const app = {
         if (imgSrc && img) { img.src = imgSrc; if (box) box.classList.add('has-img'); }
         else if (box) box.classList.remove('has-img');
         const btn = document.getElementById('publishBtn');
-        if (btn) btn.innerHTML = '<i class="fas fa-floppy-disk"></i> حفظ التعديل';
+        if (btn) { btn.textContent = 'حفظ'; btn.disabled = false; }
+        const head = document.getElementById('cmpHeadTitle');
+        if (head) head.textContent = 'تعديل القصيدة';
+        app.cmpFillMe();
+        app.cmpAutoGrow();
+        app.cmpSyncPublish();
     },
     topSearch() {
         const input = document.getElementById('topSearchInput');
@@ -1020,8 +1083,16 @@ const app = {
         document.getElementById('postTitle').value = '';
         document.getElementById('postContent').value = '';
         app._postTags = {};
+        app._tagToken = '';
+        app._tagQuery = '';
+        app._tagPickerManual = false;
         app.renderTagChips();
         const tp = document.getElementById('tagPicker'); if (tp) tp.classList.remove('show');
+        const list = document.getElementById('tagList'); if (list) list.innerHTML = '';
+        const ta = document.getElementById('postContent'); if (ta) ta.style.height = '';
+        const btn = document.getElementById('publishBtn');
+        if (btn) { btn.textContent = 'نشر'; btn.disabled = true; }
+        const head = document.getElementById('cmpHeadTitle'); if (head) head.textContent = 'إنشاء منشور';
         app.clearPostImage();
     },
     async previewPostImage(input) {
@@ -1042,8 +1113,14 @@ const app = {
         app.imageProcessing = false;
     },
     // ============ الإشارة لأصدقاء في المنشور ============
-    openTagPicker() {
+    async openTagPicker() {
         app._postTags = app._postTags || {};
+        if (!app._friends && app.currentUser) {
+            try { const fs = await db.ref('friends/' + app.currentUser.uid).once('value'); app._friends = fs.val() || {}; } catch (e) { app._friends = {}; }
+        }
+        app._tagPickerManual = true;
+        app._tagQuery = '';
+        app._tagToken = '';
         const picker = document.getElementById('tagPicker');
         if (picker) picker.classList.toggle('show');
         app.renderTagPicker();
@@ -1051,7 +1128,7 @@ const app = {
     renderTagPicker() {
         const list = document.getElementById('tagList');
         if (!list) return;
-        const q = String((document.getElementById('tagSearch') || {}).value || '').trim().toLowerCase();
+        const q = String(app._tagQuery || '').trim().toLowerCase();
         const friends = app._friends || {};
         const rows = Object.keys(friends).map(uid => ({ uid: uid, name: String((friends[uid] || {}).name || ''), image: (friends[uid] || {}).image || '' }))
             .filter(f => f.name && (!q || f.name.toLowerCase().indexOf(q) !== -1));
@@ -1075,10 +1152,20 @@ const app = {
         const ta = document.getElementById('postContent');
         if (ta) {
             const tag = '@' + name + ' ';
-            if (ta.value.indexOf('@' + name) === -1) {
-                const at = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
-                const before = ta.value.slice(0, at);
-                const after = ta.value.slice(at);
+            const at = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+            const before = ta.value.slice(0, at);
+            const after = ta.value.slice(at);
+            const token = app._tagToken || '';
+            if (token && before.slice(-token.length) === token) {
+                // الاسم اللي كان بيتكتب بيتحوّل للاسم الكامل في مكانه
+                const cut = before.length - token.length;
+                const pad = (cut > 0 && !/\s$/.test(before.slice(0, cut))) ? ' ' : '';
+                const insert = pad + tag;
+                ta.value = before.slice(0, cut) + insert + after;
+                const caret = cut + insert.length;
+                ta.focus();
+                ta.selectionStart = ta.selectionEnd = caret;
+            } else if (ta.value.indexOf('@' + name) === -1) {
                 const pad = (before && !/\s$/.test(before)) ? ' ' : '';
                 ta.value = before + pad + tag + after;
                 const caret = (before + pad + tag).length;
@@ -1086,11 +1173,14 @@ const app = {
                 ta.selectionStart = ta.selectionEnd = caret;
             }
         }
+        app._tagToken = '';
+        app._tagQuery = '';
+        app._tagPickerManual = false;
         const picker = document.getElementById('tagPicker');
         if (picker) picker.classList.remove('show');
-        const search = document.getElementById('tagSearch');
-        if (search) search.value = '';
         app.renderTagChips();
+        app.cmpAutoGrow();
+        app.cmpSyncPublish();
     },
     removeTag(uid) {
         if (app._postTags) delete app._postTags[uid];

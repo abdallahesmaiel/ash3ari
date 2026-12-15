@@ -770,6 +770,43 @@
         .msg.swiping::before { content: ''; position: absolute; right: -30px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); opacity: .45; background-color: var(--primary); -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 14L4 9l5-5v3h6a5 5 0 0 1 5 5v6h-2v-6a3 3 0 0 0-3-3H9z'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 14L4 9l5-5v3h6a5 5 0 0 1 5 5v6h-2v-6a3 3 0 0 0-3-3H9z'/%3E%3C/svg%3E"); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain; }
         .msg.swipe-ready::before { opacity: 1; right: -34px; }
         .msg.me.swiping::before { right: auto; left: -30px; }
+
+        /* ===== محرر الكتابة: تنسيق زي فيسبوك ===== */
+        #addPostModal .modal.composer { padding: 0; max-width: 560px; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; }
+        .cmp-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #efe6da; background: #fff; flex: none; }
+        .cmp-x { width: 36px; height: 36px; border-radius: 50%; border: none; background: #f3ece2; color: var(--primary-dark); font-size: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+        .cmp-x:active { background: #e9dfd2; }
+        .cmp-head-title { flex: 1; text-align: center; font-family: 'Cairo', sans-serif; font-weight: 800; font-size: 15px; color: var(--primary-dark); }
+        .cmp-publish { flex: none; border: none; border-radius: 10px; padding: 9px 20px; background: var(--gradient-1); color: #fff; font-family: 'Cairo', sans-serif; font-weight: 800; font-size: 13.5px; cursor: pointer; }
+        .cmp-publish[disabled] { opacity: .42; pointer-events: none; }
+        .cmp-body { padding: 12px 14px 6px; overflow-y: auto; flex: 1 1 auto; }
+        .cmp-id { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .cmp-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #e9dfd2; flex: none; }
+        .cmp-name { font-family: 'Cairo', sans-serif; font-weight: 800; font-size: 14px; color: var(--dark); }
+        .cmp-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; border: 1px solid #e8dccd; background: #fff; border-radius: 999px; padding: 3px 10px; font-family: 'Cairo', sans-serif; font-size: 11.5px; font-weight: 700; color: var(--primary-dark); cursor: pointer; }
+        .cmp-chip i { font-size: 10px; color: var(--primary); }
+        .cmp-title-input { width: 100%; border: none; outline: none; background: transparent; font-family: 'Cairo', sans-serif; font-size: 17px; font-weight: 800; color: var(--primary-dark); padding: 6px 0; box-sizing: border-box; }
+        .cmp-title-input::placeholder { color: #b9ab99; font-weight: 700; }
+        .cmp-text { width: 100%; border: none; outline: none; resize: none; background: transparent; font-family: 'Scheherazade New', serif; font-size: 19px; line-height: 1.9; color: var(--dark); min-height: 150px; padding: 4px 0 8px; box-sizing: border-box; display: block; }
+        .cmp-text::placeholder { color: #b9ab99; font-family: 'Cairo', sans-serif; font-size: 14px; line-height: 1.6; }
+        .cmp-tools { display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-top: 1px solid #efe6da; background: #fff; flex: none; }
+        .cmp-tool { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: none; background: #faf6f0; border-radius: 10px; padding: 10px 6px; font-family: 'Cairo', sans-serif; font-size: 12px; font-weight: 700; color: var(--primary-dark); cursor: pointer; }
+        .cmp-tool:active { background: #f3ece2; }
+        .cmp-tool i { color: var(--primary); font-size: 14px; }
+        #addPostModal .img-pick { display: none; margin: 4px 0 10px; min-height: 0; }
+        #addPostModal .img-pick.has-img { display: flex; }
+        #addPostModal .tag-picker { margin: 0 0 10px; padding: 6px; }
+        #addPostModal .tag-list { max-height: 200px; overflow-y: auto; margin-top: 0; }
+        #addPostModal .tag-chips:not(:empty) { margin: 2px 0 8px; }
+        #addPostModal .type-select { position: static; }
+        #addPostModal .type-menu { position: fixed; top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); width: min(420px, 92vw); z-index: 400; max-height: 76vh; overflow-y: auto; }
+        #addPostModal .type-select.open .type-menu { display: grid; }
+        @media (max-width: 640px) {
+            #addPostModal { padding: 0; }
+            #addPostModal .modal.composer { position: fixed; inset: 0; width: 100%; max-width: 100%; height: 100%; max-height: 100%; border-radius: 0; border: none; animation: none; }
+            .cmp-text { min-height: 42vh; }
+        }
+
     </style>
 </head>
 <body>
@@ -1170,19 +1207,26 @@
 </div>
 
 <div class="modal-overlay" id="addPostModal">
-    <div class="modal">
-        <button class="btn btn-secondary" style="position:absolute; top:12px; left:12px; padding:6px 12px; border-radius:50%;" onclick="app.closeAddPostModal()"><i class="fas fa-xmark"></i></button>
-        <h3>انشر قصيدة جديدة</h3>
-        <div class="form-group"><label>عنوان القصيدة أو المطلع</label><input type="text" id="postTitle" placeholder="مثال: صوت صفير البلبل"></div>
-        <div class="form-group">
-            <label>الغرض والنوع الشعري</label>
+    <div class="modal composer">
+        <div class="cmp-head">
+            <button type="button" class="cmp-x" onclick="app.closeAddPostModal()" aria-label="إغلاق"><i class="fas fa-xmark"></i></button>
+            <div class="cmp-head-title" id="cmpHeadTitle">إنشاء منشور</div>
+            <button type="button" class="cmp-publish" id="publishBtn" onclick="app.publishPost()">نشر</button>
+        </div>
+        <div class="cmp-body">
+            <div class="cmp-id">
+                <img class="cmp-avatar" id="cmpAvatar" src="logo-mark.png" alt="">
+                <div class="cmp-id-text">
+                    <div class="cmp-name" id="cmpName">أنت</div>
+                    <button type="button" class="cmp-chip" onclick="app.toggleTypeMenu(event)">
+                        <i class="fas fa-feather-pointed type-ico"></i>
+                        <span id="typeLabel">عامي / نبطي</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                </div>
+            </div>
             <input type="hidden" id="postType" value="عامي">
             <div class="type-select" id="typeSelect">
-                <button type="button" class="type-btn" onclick="app.toggleTypeMenu(event)">
-                    <i class="fas fa-feather-pointed type-ico"></i>
-                    <span id="typeLabel">عامي / نبطي</span>
-                    <i class="fas fa-chevron-down type-caret"></i>
-                </button>
                 <div class="type-menu" id="typeMenu">
                     <button type="button" class="type-opt selected" data-value="عامي" data-ico="fa-feather-pointed" onclick="app.pickType(this)"><i class="fas fa-feather-pointed"></i><span>عامي / نبطي</span></button>
                     <button type="button" class="type-opt" data-value="رومانسي" data-ico="fa-heart" onclick="app.pickType(this)"><i class="fas fa-heart"></i><span>غزل / رومانسي</span></button>
@@ -1194,9 +1238,12 @@
                     <button type="button" class="type-opt" data-value="فلسفي" data-ico="fa-lightbulb" onclick="app.pickType(this)"><i class="fas fa-lightbulb"></i><span>حكمة / فلسفي</span></button>
                 </div>
             </div>
-        </div>
-        <div class="form-group">
-            <label>صورة مع القصيدة (اختياري)</label>
+            <input type="text" id="postTitle" class="cmp-title-input" placeholder="عنوان القصيدة أو المطلع" oninput="app.cmpSyncPublish()">
+            <textarea id="postContent" class="cmp-text" placeholder="اكتب أبيات القصيدة... ولو عايز تشير لصاحبك اكتب أول حروف اسمه" oninput="app.cmpInput()"></textarea>
+            <div class="tag-chips" id="tagChips"></div>
+            <div class="tag-picker" id="tagPicker">
+                <div class="tag-list" id="tagList"></div>
+            </div>
             <input type="file" id="postImage" accept="image/*" style="display:none" onchange="app.previewPostImage(this)">
             <div class="img-pick" id="imgPick" onclick="document.getElementById('postImage').click()">
                 <div class="img-pick-empty"><i class="fas fa-image"></i><span>أضف صورة للقصيدة</span></div>
@@ -1204,16 +1251,11 @@
                 <button type="button" class="img-pick-clear" onclick="event.stopPropagation(); app.clearPostImage()"><i class="fas fa-xmark"></i></button>
             </div>
         </div>
-        <div class="form-group"><label>أبيات القصيدة</label><textarea id="postContent" placeholder="اكتب الأبيات واحرص على تنسيق الأشطر..."></textarea></div>
-        <div class="form-group tag-group">
-            <button type="button" class="tag-btn" onclick="app.openTagPicker()"><i class="fas fa-user-plus"></i> أشير لصديق</button>
-            <div class="tag-chips" id="tagChips"></div>
-            <div class="tag-picker" id="tagPicker">
-                <input type="text" id="tagSearch" placeholder="دوّر على اسم صاحبك..." oninput="app.renderTagPicker()">
-                <div class="tag-list" id="tagList"></div>
-            </div>
+        <div class="cmp-tools">
+            <button type="button" class="cmp-tool" onclick="document.getElementById('postImage').click()"><i class="fas fa-image"></i> صورة</button>
+            <button type="button" class="cmp-tool" onclick="app.openTagPicker()"><i class="fas fa-user-plus"></i> إشارة لصديق</button>
+            <button type="button" class="cmp-tool" onclick="app.toggleTypeMenu(event)"><i class="fas fa-feather-pointed"></i> النوع</button>
         </div>
-        <div class="modal-actions"><button class="btn btn-secondary" onclick="app.closeAddPostModal()">إلغاء وتراجع</button><button class="btn btn-primary" id="publishBtn" onclick="app.publishPost()"><i class="fas fa-feather"></i> نشر الآن في الرئيسية</button></div>
     </div>
 </div>
 
