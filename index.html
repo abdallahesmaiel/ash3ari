@@ -4634,9 +4634,17 @@ const app = {
 
     // ============ لوحة التحكم والتحجيم الإداري ============
     loadAdminRequests() {
-        db.ref('verifications').on('value', (snap) => {
+        if (app._adminRef) { try { app._adminRef.off(); } catch (e) {} }
+        app._adminRef = db.ref('verifications');
+        app._adminRef.on('value', (snap) => {
             app.adminRequests = []; if(snap.exists()) { snap.forEach(c => { app.adminRequests.push(c.val()); }); }
             app.renderAdminRequests();
+        }, () => {
+            // القراءة مرفوضة: منعرضش «مفيش طلبات» كذب، بنقول الحقيقة
+            app.adminRequests = [];
+            app.renderAdminRequests();
+            const wrap = document.getElementById('adminRequests');
+            if (wrap) wrap.innerHTML = '<div class="empty-state"><i class="fas fa-triangle-exclamation"></i><p>مش قادر أقرا طلبات التوثيق من قاعدة البيانات. صلاحية القراءة محتاجة تتظبط في القواعد.</p></div>';
         });
     },
     filterAdmin(f) { app.adminFilter = f; app.renderAdminRequests(); },
