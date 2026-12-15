@@ -4752,7 +4752,7 @@ const app = {
             const form = document.getElementById('verifForm');
             const statusWrap = document.getElementById('verifStatus');
             if (!form || !statusWrap) return;
-            const badge = '<svg class="verified-badge lg" style="margin:0" aria-hidden="true"><use href="#vbadge"/></svg>';
+            const badge = '<svg class="verified-badge" style="margin:0" aria-hidden="true"><use href="#vbadge"/></svg>';
             const name = app.escapeHtml(app.currentUser.username || 'اسمك');
             if (!snap.exists()) {
                 if (app.currentUser.verified) {
