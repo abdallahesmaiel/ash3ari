@@ -1545,7 +1545,7 @@ const app = {
         const cb = (snap) => {
             const wrap = document.getElementById('commentsList-' + scope + '-' + postId);
             if (!wrap) return;
-            if(!snap.exists()) { wrap.innerHTML = ''; app.renderMentionPick(postId, [], scope); return; }
+            if(!snap.exists()) { wrap.innerHTML = ''; app.renderMentionPick(postId, app.mentionPeopleFor(postId, scope).slice(0, 6), scope); return; }
             const list = []; snap.forEach(c => { list.push({ id: c.key, ...(c.val() || {}) }); });
             list.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
             app._commentIndex = app._commentIndex || {};
@@ -1572,9 +1572,8 @@ const app = {
                 const oc = document.getElementById('ovCount');
                 if (oc) oc.textContent = String(list.length);
             }
-            const seen = {}; const people = [];
-            list.forEach(c => { if (c.userId && app.currentUser && c.userId !== app.currentUser.uid && !seen[c.userId]) { seen[c.userId] = 1; people.push({ uid: c.userId, name: c.username || '' }); } });
-            // صف الإشارات الثابت اتشال وحلّ محله القائمة اللي بتفتح لما يكتب @
+            // صف الإشارة السريعة تحت صندوق التعليق: أصدقائي كلهم، مش اللي علّقوا بس
+            app.renderMentionPick(postId, app.mentionPeopleFor(postId, scope).slice(0, 6), scope);
 
             // الرقم اللي جانب زر التعليقات بيتصلّح لوحده لو كان قديم
             const known = (app.allPosts || []).find(x => x.id === postId);
@@ -1587,18 +1586,33 @@ const app = {
         app._commentRefs[k] = { ref: ref, cb: cb };
         ref.on('value', cb);
     },
+    // قائمة الإشارة: أصدقائي كلهم في أي قصيدة، وبعدهم الحسابات الموثقة، وبعدهم اللي علّقوا هنا
     mentionPeopleFor(postId, scope) {
         const k = scope + ':' + postId;
         const idx = (app._commentIndex || {})[k] || {};
         const seen = {};
         const people = [];
+        const me = (app.currentUser || {}).uid;
+        const verified = app._verifiedByUid || {};
+        const add = (uid, name, image, isVerified) => {
+            const clean = String(name || '').trim();
+            if (!uid || !clean || seen[uid] || uid === me) return;
+            seen[uid] = 1;
+            people.push({ uid: uid, name: clean, image: image || '', verified: !!isVerified });
+        };
+        Object.keys(app._friends || {}).forEach(uid => {
+            const f = app._friends[uid] || {};
+            add(uid, f.name, f.image, verified[uid]);
+        });
+        Object.keys(app._people || {}).forEach(key => {
+            const p = app._people[key] || {};
+            if (verified[p.uid]) add(p.uid, p.name, p.image, true);
+        });
         Object.keys(idx).forEach(id => {
             const c = idx[id] || {};
-            if (!c.userId || seen[c.userId]) return;
-            seen[c.userId] = 1;
-            people.push({ uid: c.userId, name: c.username || '', image: c.userImage || '' });
+            add(c.userId, c.username, c.userImage, verified[c.userId]);
         });
-        return people.filter(p => p.name);
+        return people;
     },
     onCommentInput(e) {
         const input = e && e.target;
