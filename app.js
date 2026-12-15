@@ -3010,6 +3010,36 @@ const app = {
         app.stopChatMeta();
         app.stopChatPresence();
     },
+    async jumpToMessage(mid) {
+        const cid = app._chatCid;
+        if (!cid || !mid) return;
+        const findEl = () => document.querySelector('#chatInner .msg[data-mid="' + mid + '"]');
+        const flash = (el) => {
+            el.classList.remove('flash');
+            void el.offsetWidth;
+            el.classList.add('flash');
+            setTimeout(() => el.classList.remove('flash'), 1800);
+        };
+        let row = (app._chatRows || {})[mid];
+        // رسالة متمسحة للكل: مفيش حاجة نروحلها
+        if (row && row.deletedForAll) return;
+        let el = findEl();
+        if (!row || !el) {
+            // الأصلية أقدم من اللي متحمّل: نجيبها هي واللي قبلها من الداتابيز
+            try {
+                const snap = await db.ref('messages/' + cid).orderByKey().endAt(mid).limitToLast(40).once('value');
+                const older = {};
+                snap.forEach(c => { older[c.key] = c.val() || {}; });
+                if (!older[mid] || older[mid].deletedForAll) return;
+                app._chatRows = Object.assign({}, older, app._chatRows || {});
+                app.renderChatMessages(Object.keys(app._chatRows).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
+                el = findEl();
+            } catch (e) { return; }
+        }
+        if (!el) return;
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        flash(el);
+    },
     renderChatMessages(rows) {
         const box = document.getElementById('chatInner');
         const scroller = document.getElementById('chatMsgs');
@@ -3050,7 +3080,9 @@ const app = {
             }
             if (m.deletedForAll) { who = ''; body = '<span class="mdeleted">تم حذف هذه الرسالة</span>'; }
             if (m.replyTo && !m.deletedForAll) {
-                body = '<span class="mreply"><b>' + app.escapeHtml(m.replyTo.name || '') + '</b>' + app.escapeHtml(String(m.replyTo.text || '').slice(0, 90)) + '</span>' + body;
+                // الدوسة على الرد بتوديك للرسالة الأصلية، زي واتساب
+                const rid = String(m.replyTo.id || '').replace(/[^A-Za-z0-9_\-]/g, '');
+                body = '<span class="mreply"' + (rid ? ' data-reply-to="' + rid + '" onclick="event.stopPropagation();app.jumpToMessage(\'' + rid + '\')"' : '') + '><b>' + app.escapeHtml(m.replyTo.name || '') + '</b>' + app.escapeHtml(String(m.replyTo.text || '').slice(0, 90)) + '</span>' + body;
             }
             return '<div class="msg ' + (mine ? 'me' : 'them') + (m.deletedForAll ? ' deleted' : '') + '" data-mid="' + m.id + '">' + who + body +
                 '<span class="mt">' + (m.editedAt ? '<span class="medited">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span></div>';
