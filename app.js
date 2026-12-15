@@ -1050,7 +1050,8 @@ const app = {
             const name = String(tagged[uid] || '').trim();
             if (!name) return;
             const needle = app.escapeHtml('@' + name);
-            const chip = '<span class="mention" onclick="event.stopPropagation();app.openPoet(\'' + uid + '\')">@' + app.escapeHtml(name) + '</span>';
+            // زي فيسبوك: الاسم نفسه هو اللي بيتلوّن، من غير علامة @ ولا إطار
+            const chip = '<span class="mention" onclick="event.stopPropagation();app.openPoet(\'' + uid + '\')">' + app.escapeHtml(name) + '</span>';
             html = html.split(needle).join(chip);
         });
         return html;
@@ -1781,21 +1782,8 @@ const app = {
         document.getElementById('poetPostsCount').textContent = list.length;
         document.getElementById('poetLikes').textContent = list.reduce((sum, p) => sum + (Number(p.likesCount) || 0), 0);
         if (postsEl) {
-            postsEl.innerHTML = list.length ? list.map(p => `
-                <div class="result-card poem-card poet-poem">
-                    ${(p.image || p.imageUrl) ? `<img src="${p.image || p.imageUrl}" class="poem-card-img" alt="${app.escapeHtml(p.title || 'قصيدة')}" loading="lazy" decoding="async">` : ''}
-                    <div class="poem-card-body">
-                        <div class="search-wrapper-fields">
-                            <strong style="color:var(--primary-dark); font-size:16px; font-family:Amiri;">${app.escapeHtml(p.title || '')}</strong>
-                            <span style="font-size:11px; color:var(--gray); margin-top:4px;"><i class="fas fa-heart" style="color:var(--red);"></i> ${p.likesCount || 0} تفاعل</span>
-                        </div>
-                        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                            <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.openCommentsOverlay('${p.id}')"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
-                            <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.toggleFav('${p.id}')"><i class="fas fa-floppy-disk"></i> <span data-fav-label="${p.id}">حفظ</span></button>
-                            <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.openShareModal('${p.id}')"><i class="fas fa-share-nodes"></i> مشاركة</button>
-                        </div>
-                    </div>
-                </div>`).join('') : '<div class="empty-state"><i class="fas fa-feather"></i><p>لسه منشرش قصايد.</p></div>';
+            postsEl.innerHTML = list.length ? list.map(p => app.postCardHtml(p, 'poet')).join('') : '<div class="empty-state"><i class="fas fa-feather"></i><p>لسه منشرش قصايد.</p></div>';
+            app.loadViews();
         }
         app.renderPoetExtras(uid, list, 'poetPhotos', 'poetFriends');
         app.updatePoetFriendBtn();
