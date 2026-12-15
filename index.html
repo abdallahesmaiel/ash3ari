@@ -3745,7 +3745,7 @@ const app = {
         const fresh = app.msgWithinEditWindow(m);
         const hasText = !!String(m.text || '').trim() && !m.imageUrl && !m.fileUrl && !m.audioUrl && m.lat === undefined;
         const items = [];
-        if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen', text: 'تعديل' });
+        if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
         if (mine && fresh && !m.deletedForAll) items.push({ k: 'all', icon: 'fa-trash-can', text: 'حذف عند الجميع', danger: true });
         items.push({ k: 'me', icon: 'fa-circle-xmark', text: 'حذف عندي', danger: !mine });
         menu.innerHTML = items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
