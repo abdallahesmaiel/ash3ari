@@ -3020,7 +3020,8 @@ const app = {
         if (file.size > 25 * 1024 * 1024) { app.showCustomPopup('error', 'الفيديو كبير', 'أقصى حجم 25 ميجا.'); input.value = ''; return; }
         app.showChatBusy('بترفع الفيديو...');
         try {
-            const up = await app.uploadRaw(file);
+            // الفيديو بيترفع على كلاوديناري تحت نوع video عشان يتشغل في المتصفح، مش raw
+            const up = await app.uploadAudio(file);
             app.hideChatBusy();
             if (!up || !up.url) { app.showCustomPopup('error', 'الفيديو مارفعش', 'جرّب تاني بعد لحظة.'); input.value = ''; return; }
             await app.sendChatMessage({ videoUrl: up.url, fileName: file.name || 'فيديو', fileSize: file.size || 0 });
@@ -3879,6 +3880,7 @@ const app = {
         let preview = clean.slice(0, 60);
         if (extra && extra.audioUrl) preview = '🎤 رسالة صوتية';
         else if (extra && extra.imageUrl) preview = '📷 صورة';
+        else if (extra && extra.videoUrl) preview = '🎬 فيديو';
         else if (extra && extra.fileUrl) preview = '📎 ' + (extra.fileName || 'ملف');
         else if (extra && extra.lat !== undefined) preview = '📍 الموقع';
         else if (extra && extra.contactTel) preview = '👤 ' + (extra.contactName || extra.contactTel);
@@ -3969,7 +3971,7 @@ const app = {
         if (!cid) { app.showCustomPopup('error', 'المحوّلة ماوصلتش', 'حاول تاني بعد لحظة.'); return; }
         const now = Date.now();
         const msg = { senderId: me.uid, senderName: me.username || '', text: String(m.text || ''), createdAt: now, forwarded: true };
-        ['imageUrl','fileUrl','fileName','fileSize','audioUrl','audioDur','lat','lng','contactTel','contactUid','contactName','contactImage'].forEach(k => {
+        ['imageUrl','videoUrl','fileUrl','fileName','fileSize','audioUrl','audioDur','lat','lng','contactTel','contactUid','contactName','contactImage'].forEach(k => {
             if (m[k] !== undefined && m[k] !== null && m[k] !== '') msg[k] = m[k];
         });
         let preview = msg.text.slice(0, 60);
