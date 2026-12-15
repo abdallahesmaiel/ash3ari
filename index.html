@@ -1631,6 +1631,7 @@ const app = {
         if (skel && !skel.querySelector('.post-card') && !skel.querySelector('.empty-state')) {
             skel.innerHTML = [1, 2, 3].map(() => '<div class="post-skeleton"><div class="sk-head"><span class="sk-av"></span><span class="sk-lines"><span class="sk-l1"></span><span class="sk-l2"></span></span></div><div class="sk-body"></div><div class="sk-body short"></div></div>').join('');
         }
+        app.ensureVerifiedMap();
         db.ref('posts').orderByChild('timestamp').limitToLast(60).on('value', (snap) => {
             const prevIds = (app.allPosts || []).map(p => p.id);
             const prevTop = app._renderedTop || 0;
@@ -2546,12 +2547,20 @@ const app = {
     },
     ensureVerifiedMap() {
         if (app._verifiedByUid) return;
+        if (app._verifiedMapLoading) return;
+        app._verifiedMapLoading = true;
         db.ref('users').once('value').then(snap => {
             const users = snap.val() || {};
             const verified = {};
             Object.keys(users).forEach(uid => { if ((users[uid] || {}).verified === true) verified[uid] = true; });
             app._verifiedByUid = verified;
-        }).catch(() => {});
+            app._verifiedMapLoading = false;
+            // الشارة بتيجي بعد رسم الديوان: نعيد الرسم مرة واحدة بس عشان تظهر من غير ما نعمل ريفريش
+            if (!app._verifiedRerendered) {
+                app._verifiedRerendered = true;
+                if (app._currentPage === 'home' && document.getElementById('postsContainer') && (app.allPosts || []).length) app.renderPosts();
+            }
+        }).catch(() => { app._verifiedMapLoading = false; });
     },
     async resolveMentions(text) {
         const ids = []; const names = [];
