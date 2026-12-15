@@ -97,7 +97,7 @@
 
         /* POST CARDS (HOME & WALLS) */
         .posts-container { max-width: 680px; margin: 20px auto; padding: 0 16px; }
-        .post-card { position: relative; background: white; border-radius: var(--radius-lg); padding: 22px; margin-bottom: 20px; box-shadow: var(--shadow-md); transition: var(--transition); border: 1px solid rgba(139,69,19,0.05); }
+        .post-card { --pc-pad: 22px; position: relative; background: white; border-radius: var(--radius-lg); padding: var(--pc-pad); margin-bottom: 20px; box-shadow: var(--shadow-md); transition: var(--transition); border: 1px solid rgba(139,69,19,0.05); }
         .post-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
         .post-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
         .post-header .ph-id { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
@@ -113,6 +113,11 @@
         .post-content { font-family: 'Scheherazade New', serif; font-size: 19px; line-height: 2; color: #2d2d2d; white-space: pre-wrap; margin-bottom: 12px; background: #fbf9f6; padding: 15px; border-radius: var(--radius-md); border-right: 4px solid var(--gold); text-align: center; overflow-wrap: anywhere; }
         .post-content.clamped { max-height: 12.4em; overflow: hidden; position: relative; }
         .post-content.clamped::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3em; background: linear-gradient(to bottom, rgba(251,249,246,0), #fbf9f6); pointer-events: none; }
+        /* منشور فيه صورة: الكلام يقعد على الكارت نفسه والصورة تاخد العرض كله، زي فيسبوك */
+        .post-card.has-image .post-content { background: transparent; border-right: 0; padding: 0; }
+        .post-card.has-image .post-content.clamped::after { background: linear-gradient(to bottom, rgba(255,255,255,0), #fff); }
+        .post-card.has-image .post-title { margin-bottom: 8px; }
+        .post-card.has-image .post-image { width: calc(100% + (var(--pc-pad) * 2)); margin: 14px calc(var(--pc-pad) * -1) 12px; border-radius: 0; max-height: 460px; }
         .post-more { display: block; margin: -6px 0 12px; background: none; border: none; padding: 0 4px; font-family: 'Cairo', sans-serif; font-size: 12.5px; font-weight: 700; color: var(--primary); cursor: pointer; }
         .post-image { width: 100%; max-height: 380px; object-fit: cover; border-radius: var(--radius-md); margin: 2px 0 14px; box-shadow: var(--shadow-sm); display: block; }
         
@@ -545,6 +550,7 @@
         /* MODALS */
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 300; display: none; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(4px); transition: var(--transition); }
         .modal-overlay.active { display: flex; }
+        body.composer-open { overflow: hidden; }
         .modal { background: white; border-radius: var(--radius-lg); padding: 26px; width: 100%; max-width: 550px; max-height: 85vh; overflow-y: auto; position: relative; box-shadow: var(--shadow-xl); border: 1px solid rgba(212,165,116,0.2); animation: modalBounce 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
         @keyframes modalBounce { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
         .modal h3 { font-family: 'Amiri', serif; font-size: 24px; color: var(--primary-dark); margin-bottom: 18px; font-weight: 700; border-bottom: 2px solid #fdf5e6; padding-bottom: 8px; }
@@ -620,6 +626,8 @@
             .admin-stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
             .profile-img { width: 85px; height: 85px; }
             .post-content { font-size: 17px; padding: 12px; }
+            .post-card { --pc-pad: 16px; }
+            .post-card.has-image .post-content { padding: 0; }
             .action-btn { padding: 8px 6px; font-size: 12px; gap: 4px; }
         }
 

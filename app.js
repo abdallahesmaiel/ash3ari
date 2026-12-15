@@ -659,7 +659,7 @@ const app = {
         const mine = app.currentUser && p.userId === app.currentUser.uid;
         const cardId = scope === 'feed' ? ('post-card-' + p.id) : ('post-card-' + scope + '-' + p.id);
         const commentBtn = opts.overlay ? 'app.focusOvComposer()' : "app.openCommentsOverlay('" + p.id + "')";
-        return `<div class="post-card" id="${cardId}">
+        return `<div class="post-card${(p.image || p.imageUrl) ? ' has-image' : ''}" id="${cardId}">
                 <div class="post-header">
                     <div class="ph-id">
                         <img src="${p.userImage || dImg}" loading="lazy" decoding="async" onerror="this.src='${dImg}'" role="button" tabindex="0" aria-label="ملف الشاعر" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">
@@ -972,6 +972,7 @@ const app = {
         if (picker) picker.classList.remove('show');
         app.cmpFillMe();
         document.getElementById('addPostModal').classList.add('active');
+        document.body.classList.add('composer-open');
         app.cmpAutoGrow();
         app.cmpSyncPublish();
         setTimeout(() => { const t = document.getElementById('postTitle'); if (t) t.focus(); }, 150);
@@ -1080,6 +1081,7 @@ const app = {
     },
     closeAddPostModal() {
         document.getElementById('addPostModal').classList.remove('active');
+        document.body.classList.remove('composer-open');
         document.getElementById('postTitle').value = '';
         document.getElementById('postContent').value = '';
         app._postTags = {};
