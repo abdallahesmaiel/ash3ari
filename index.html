@@ -1439,6 +1439,8 @@ const app = {
             app.showCustomPopup('error', 'غير مصرح', 'غير مصرح لك بالدخول إلى لوحة التحكم الإدارية');
             return;
         }
+        // رابط قديم أو هاش غلط ميسبش الشاشة فاضية
+        if (!document.getElementById('page-' + page)) page = 'home';
 
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
         const el = document.getElementById('page-' + page);
@@ -1688,6 +1690,9 @@ const app = {
         if (app._feedWatch) clearInterval(app._feedWatch);
         app._feedWatch = setInterval(() => {
             if (app._currentPage !== 'home' || document.visibilityState !== 'visible' || !app._renderedTop) return;
+            // لو الطلب اللي فات لسه مرجعش (نت ضعيف) منبعتش واحد تاني فوقه
+            if (app._feedWatchBusy) return;
+            app._feedWatchBusy = true;
             const testUids = app.TEST_UIDS || [];
             db.ref('posts').orderByChild('timestamp').startAt(app._renderedTop + 1).once('value').then(snap => {
                 // قصايد حسابات التجربة مش بتظهر في الفيد، فمش بتتحسب "جديد" هنا كمان
@@ -1698,7 +1703,8 @@ const app = {
                     if (Number(v.timestamp || 0) > app._renderedTop) n++;
                 });
                 if (n > 0) app.showNewPill(n); else app.hideNewPill();
-            }).catch(() => {});
+                app._feedWatchBusy = false;
+            }).catch(() => { app._feedWatchBusy = false; });
         }, 5000);
     },
     getReactionDetails(post) {
@@ -3633,8 +3639,9 @@ const app = {
         const tRef = db.ref('conversations/' + cid + '/meta/typing');
         const rRef = db.ref('conversations/' + cid + '/meta/reads');
         const dRef = db.ref('conversations/' + cid + '/meta/delivered');
-        pRef.on('value', s => { app._chatPresence = s.val() || {}; paint(); });
-        tRef.on('value', s => { app._chatTyping = s.val() || {}; paint(); });
+        // الحضور والكتابة بيغيروا الهيدر بس، فمش محتاجين نعيد رسم كل الرسايل مع كل نبضة
+        pRef.on('value', s => { app._chatPresence = s.val() || {}; app.paintChatHeader(); });
+        tRef.on('value', s => { app._chatTyping = s.val() || {}; app.paintChatHeader(); });
         rRef.on('value', s => { app._chatReads = s.val() || {}; paint(); });
         dRef.on('value', s => { app._chatDelivered = s.val() || {}; paint(); });
         app._chatMetaRefs = [pRef, tRef, rRef, dRef];
@@ -4150,6 +4157,9 @@ const app = {
         const box = document.getElementById('chatInner');
         const scroller = document.getElementById('chatMsgs');
         if (!box) return;
+        // لو المستخدم راجع فوق يقرا، مفيش داعي نرجّعه لتحت مع كل تحديث
+        const nearBottom = !scroller || (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight) < 120;
+        const keepTop = scroller ? scroller.scrollTop : 0;
         if (!rows.length) { box.innerHTML = '<div class="chat-empty">لسه مفيش رسائل هنا. اكتب أول رسالة.</div>'; return; }
         const me = app.currentUser.uid;
         const isGroup = (app._chatMeta || {}).type === 'group';
@@ -4188,7 +4198,7 @@ const app = {
             return '<div class="msg ' + (mine ? 'me' : 'them') + (m.deletedForAll ? ' deleted' : '') + '" data-mid="' + m.id + '">' + who + body +
                 '<span class="mt">' + (m.editedAt ? '<span class="medited">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span></div>';
         }).join('');
-        if (scroller) scroller.scrollTop = scroller.scrollHeight;
+        if (scroller) scroller.scrollTop = nearBottom ? scroller.scrollHeight : keepTop;
     },
     humanSize(bytes) {
         const n = Number(bytes) || 0;
