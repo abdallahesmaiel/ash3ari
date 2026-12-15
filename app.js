@@ -3931,6 +3931,8 @@ const app = {
             if(snap.exists()) {
                 snap.forEach(c => {
                     const v = c.val() || {};
+                    // العدّاد بيعدّ نفس اللي اللستة بتعرضه بالظبط
+                    if (!app.notifIsVisible(v)) return;
                     if(v.read === false) { count++; if(!latest || String(v.createdAt) > String(latest.createdAt)) latest = v; }
                 });
             }
@@ -3950,6 +3952,11 @@ const app = {
         if (t === 'friend_request' || t === 'friend_accept') return 'fas fa-user-plus';
         if (t === 'approved' || t === 'rejected') return 'fas fa-certificate';
         return 'fas fa-heart';
+    },
+    // إشعارات الرسايل مالهاش مكان هنا: ليها تابها وعدّادها
+    notifIsVisible(v) {
+        if (!v || !v.type) return false;
+        return v.type !== 'message';
     },
     notifTime(value) {
         const d = new Date(value);
@@ -4055,8 +4062,7 @@ const app = {
             if(!snap.exists()) { wrap.innerHTML = '<div class="empty-state"><i class="fas fa-bell-slash"></i><p>صندوق إشعاراتك فارغ تماماً حالياً.</p></div>'; return; }
             snap.forEach(c => {
                 const v = c.val() || {};
-                if(!v.type) return;
-                if(v.type === 'message') return; // إشعارات الرسائل القديمة ماتظهرش هنا
+                if(!app.notifIsVisible(v)) return; // إشعارات الرسائل القديمة ماتظهرش هنا
                 app.allNotifs.push({ id: c.key, ...v });
             });
             app.allNotifs.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
@@ -4099,9 +4105,23 @@ const app = {
         else { app.loadNotifications(); }
     },
     async markAllRead() {
-        if(!app.allNotifs.length) return;
-        const updates = {}; app.allNotifs.forEach(n => { updates[`notifications/${app.currentUser.uid}/${n.id}/read`] = true; });
-        await db.ref().update(updates); app.loadNotifications();
+        if (!app.currentUser) return;
+        const uid = app.currentUser.uid;
+        try {
+            // بنقرا القايمة كلها من جديد ونعلّم كل اللي لسه مقروءش، حتى اللي مش ظاهر في اللستة
+            const snap = await db.ref('notifications/' + uid).once('value');
+            const updates = {};
+            snap.forEach(c => {
+                const v = c.val() || {};
+                if (v.read === false) updates['notifications/' + uid + '/' + c.key + '/read'] = true;
+            });
+            if (!Object.keys(updates).length) { app.toast('مفيش إشعارات مش مقروءة'); return; }
+            await db.ref().update(updates);
+            app.loadNotifications();
+            app.toast('تم تعليم الكل كمقروء');
+        } catch (e) {
+            app.toast('ماحصلش، جرّب تاني بعد لحظة');
+        }
     },
 
     // ============ نظام طلبات التوثيق الزرقاء للشاعر ============
