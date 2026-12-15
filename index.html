@@ -1539,24 +1539,27 @@ const app = {
         const upd = { isAdmin: true };
         const displayName = 'منصة أشعاري';
         if (!me.adminNameSet) { upd.username = displayName; upd.adminNameSet = true; }
-        if (!me.profileImage) {
-            try {
-                const old = await db.ref('users/OzSdqhFOXdXKtGmR0CwS4EFZSQ02').once('value');
-                const o = old.val() || {};
-                if (o.profileImage) upd.profileImage = o.profileImage;
-                if (o.username) upd.username = o.username;
-            } catch (e) {}
-        }
+        if (!me.adminPhotoSet) { upd.profileImage = 'https://ash3ari.vercel.app/logo-mark.png'; upd.adminPhotoSet = true; }
         try {
             await db.ref('users/' + me.uid).update(upd);
             Object.assign(app.currentUser, upd);
             // اسم الشاعر متخزّن نسخة عند كل صاحب في قائمة أصدقائه، فبنحدّث النسخ دي بالاسم الجديد
-            if (upd.username) {
+            if (upd.username || upd.profileImage) {
                 try {
                     const fr = await db.ref('friends/' + me.uid).once('value');
                     const list = fr.val() || {};
-                    const jobs = Object.keys(list).map(fuid => db.ref('friends/' + fuid + '/' + me.uid + '/name').set(upd.username).catch(() => {}));
+                    const patch = {};
+                    if (upd.username) patch.name = upd.username;
+                    if (upd.profileImage) patch.image = upd.profileImage;
+                    const jobs = Object.keys(list).map(fuid => db.ref('friends/' + fuid + '/' + me.uid).update(patch).catch(() => {}));
                     await Promise.all(jobs);
+                } catch (e) {}
+                // قصايده القديمة بتحمل نسخة من الصورة، فبنحدّثها هي كمان
+                try {
+                    const mine = await db.ref('posts').orderByChild('userId').equalTo(me.uid).once('value');
+                    const jobs2 = [];
+                    mine.forEach(c => { jobs2.push(db.ref('posts/' + c.key + '/userImage').set(upd.profileImage).catch(() => {})); });
+                    await Promise.all(jobs2);
                 } catch (e) {}
             }
         } catch (e) {}
