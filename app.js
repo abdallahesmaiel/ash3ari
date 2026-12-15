@@ -579,6 +579,56 @@ const app = {
         return { activeClass: '', btnText: 'تفاعل', iconClass: 'far fa-heart' };
     },
 
+    postDateText(ts) {
+        const n = Number(ts) || 0;
+        if (!n) return '';
+        const d = new Date(n);
+        const now = new Date();
+        if (d.toDateString() === now.toDateString()) {
+            try { return 'اليوم ' + d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }); } catch (e) { return 'اليوم'; }
+        }
+        try { return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }); } catch (e) { return d.toISOString().slice(0, 10); }
+    },
+    // «مع فلان و آخرين» جانب اسم الشاعر، زي فيسبوك
+    taggedLineHtml(p) {
+        const tagged = p && p.tagged ? p.tagged : null;
+        if (!tagged) return '';
+        const names = Object.keys(tagged).map(uid => ({ uid: uid, name: String(tagged[uid] || '') })).filter(x => x.name);
+        if (!names.length) return '';
+        const first = names[0];
+        const link = '<a href="javascript:void(0)" onclick="event.stopPropagation();app.openPoet(\'' + first.uid + '\')">' + app.escapeHtml(first.name) + '</a>';
+        return ' <span class="with-line">مع ' + link + (names.length > 1 ? ' و آخرين' : '') + '</span>';
+    },
+    // أول تعليق تحت المنشور، زي فيسبوك
+    topCommentHtml(p, scope) {
+        const all = p && p.comments ? p.comments : null;
+        if (!all) return '';
+        const list = Object.keys(all).map(k => Object.assign({ id: k }, all[k] || {}));
+        if (!list.length) return '';
+        const tops = list.filter(c => !c.parentId);
+        if (!tops.length) return '';
+        tops.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+        const c = tops[0];
+        const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIHZpZXdCb3g9IjAgMCAzMCAzMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxNSIgY3k9IjE1IiByPSIxNSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
+        const text = String(c.text || '').slice(0, 160);
+        return '<div class="top-comment">' +
+                '<img src="' + app.escapeHtml(c.userImage || dImg) + '" alt="" loading="lazy" decoding="async" onerror="this.src=\'' + dImg + '\'" onclick="app.openPoet(\'' + (c.userId || '') + '\')">' +
+                '<div class="tc-body">' +
+                    '<div class="tc-name" onclick="app.openPoet(\'' + (c.userId || '') + '\')">' + app.escapeHtml(c.username || '') + '</div>' +
+                    '<div class="tc-text">' + app.escapeHtml(text) + (String(c.text || '').length > 160 ? '…' : '') + '</div>' +
+                    '<button class="tc-reply" onclick="app.openCommentsOverlay(\'' + p.id + '\')">رد</button>' +
+                '</div>' +
+            '</div>';
+    },
+    quickCommentHtml(p) {
+        const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDIiIGhlaWdodD0iNDIiIHZpZXdCb3g9IjAgMCA0MiA0MiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMSIgY3k9IjIxIiByPSIyMSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
+        const me = app.currentUser || {};
+        return '<div class="quick-comment">' +
+                '<img src="' + app.escapeHtml(me.profileImage || dImg) + '" alt="" onerror="this.src=\'' + dImg + '\'">' +
+                '<button class="qc-field" onclick="app.openCommentsOverlay(\'' + p.id + '\')"><span>اكتب تعليقًا...</span></button>' +
+                '<button class="qc-plus" onclick="app.openCommentsOverlay(\'' + p.id + '\')" aria-label="تعليق"><i class="fas fa-plus"></i></button>' +
+            '</div>';
+    },
     postCardHtml(p, scope, opts) {
         scope = scope || 'feed';
         opts = opts || {};
@@ -596,33 +646,30 @@ const app = {
                 if (!uniqueReactions.includes(symbol)) uniqueReactions.push(symbol);
             });
         }
-        const reactionsRowHtml = p.likesCount && p.likesCount > 0 ? `
-                <div class="post-reactions-display">
-                    <div class="icons">${uniqueReactions.slice(0, 3).join('')}</div>
-                    <span>${p.likesCount} تفاعلات</span>
-                </div>
-            ` : '';
+        const likesCount = Number(p.likesCount || 0);
+        const commentsCount = Number(p.commentsCount || (p.comments ? Object.keys(p.comments).length : 0));
         const mine = app.currentUser && p.userId === app.currentUser.uid;
         const cardId = scope === 'feed' ? ('post-card-' + p.id) : ('post-card-' + scope + '-' + p.id);
+        const commentBtn = opts.overlay ? 'app.focusOvComposer()' : "app.openCommentsOverlay('" + p.id + "')";
         return `<div class="post-card" id="${cardId}">
                 <div class="post-header">
                     <div class="ph-id">
                         <img src="${p.userImage || dImg}" loading="lazy" decoding="async" onerror="this.src='${dImg}'" role="button" tabindex="0" aria-label="ملف الشاعر" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">
                         <div class="info">
-                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">${p.username}${app.verifiedBadgeHtml(p.userId, p.verified)}</div>
-                            <span class="type"><i class="fas fa-tag" style="font-size:10px; margin-left:4px;"></i>${p.type}</span>
+                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}"><span class="pname">${p.username}</span>${app.verifiedBadgeHtml(p.userId, p.verified)}${app.taggedLineHtml(p)}</div>
+                            <div class="pmeta"><span>${app.postDateText(p.timestamp)}</span><i class="fas fa-globe"></i><span class="ptype">${app.escapeHtml(p.type || '')}</span></div>
                         </div>
                     </div>
                     ${mine ? `<button class="poem-menu-btn" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>` : ''}
                 </div>
                 <h3 class="post-title">${p.title}</h3>
-                <div style="display:flex; gap:12px; align-items:center; margin-bottom:6px;">
-                    <span class="post-views"><i class="fas fa-eye"></i> <span data-views-for="${p.id}">0</span> قراءة</span>
-                </div>
                 <div class="post-content">${p.content}</div>
                 ${(p.image || p.imageUrl) ? `<img src="${p.image || p.imageUrl}" class="post-image" alt="${p.title || 'قصيدة'}" loading="lazy" decoding="async">` : ''}
 
-                ${reactionsRowHtml}
+                <div class="post-stats">
+                    <div class="rx-cluster">${uniqueReactions.length ? '<span class="rx-icons">' + uniqueReactions.slice(0, 3).join('') + '</span>' : ''}<span class="rx-count">${likesCount ? likesCount + ' تفاعل' : 'لسه مفيش تفاعل'}</span></div>
+                    <div class="stats-right"><span class="stat-comments" onclick="${commentBtn}">${commentsCount} تعليق</span><span class="stat-views"><i class="fas fa-eye"></i> <span data-views-for="${p.id}">0</span> قراءة</span></div>
+                </div>
 
                 <div class="post-actions">
                     <div class="like-btn-container">
@@ -638,10 +685,12 @@ const app = {
                             <span class="reaction-icon" title="أحزنني" onclick="event.stopPropagation(); app.toggleLike('${p.id}', 'sad')">😢</span>
                         </div>
                     </div>
-                    <button class="action-btn" onclick="${opts.overlay ? 'app.focusOvComposer()' : "app.openCommentsOverlay('" + p.id + "')"}"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
+                    <button class="action-btn" onclick="${commentBtn}"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${commentsCount}</span>)</button>
                     <button class="action-btn" onclick="app.toggleFav('${p.id}')"><i class="fas fa-floppy-disk"></i> <span data-fav-label="${p.id}">حفظ</span></button>
                     <button class="action-btn" onclick="app.openShareModal('${p.id}')"><i class="fas fa-share-nodes"></i> مشاركة</button>
                 </div>
+                ${opts.overlay ? '' : app.topCommentHtml(p, scope)}
+                ${opts.overlay ? '' : app.quickCommentHtml(p)}
             </div>`;
     },
 
