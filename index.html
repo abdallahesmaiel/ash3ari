@@ -683,6 +683,21 @@
         .push-card.on { border-color: rgba(5,150,105,.35); }
         .push-card.on i { color: var(--green); }
         .push-card.on button { background: #f3f4f6; color: var(--gray); }
+
+        /* ===== شاشة التعليقات: تتفتح فوق الفيد زي فيسبوك ===== */
+        #page-comments { position: fixed; inset: 0; z-index: 120; background: #f7f4f0; display: none; flex-direction: column; }
+        #page-comments.active { display: flex; }
+        .ov-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #fff; box-shadow: var(--shadow-sm); z-index: 2; }
+        .ov-x { width: 36px; height: 36px; border-radius: 50%; border: none; background: #f3e6d8; color: var(--primary-dark); font-size: 16px; line-height: 1; }
+        .ov-x:active { transform: scale(.95); }
+        .ov-title { font-size: 15px; font-weight: 700; color: var(--primary-dark); }
+        .ov-gap { width: 36px; }
+        .ov-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 10px 0; -webkit-overflow-scrolling: touch; }
+        .ov-bar { display: flex; align-items: center; justify-content: space-between; padding: 12px 4px 6px; font-size: 13.5px; font-weight: 700; color: var(--primary-dark); border-top: 1px solid #ece2d5; margin-top: 10px; }
+        .ov-bar-count { background: #f3e6d8; color: var(--primary-dark); border-radius: 999px; padding: 1px 10px; font-size: 12px; }
+        #page-comments .comments-section { display: block; border-top: none; margin-top: 0; padding-top: 0; }
+        #page-comments .comment-input-wrap { position: sticky; bottom: 0; background: #f7f4f0; padding: 8px 0 12px; }
+        #page-comments .post-card { margin-bottom: 0; }
     </style>
 </head>
 <body>
@@ -1027,6 +1042,20 @@
             <button class="admin-tab" onclick="app.filterAdmin('rejected')">المرفوضة</button>
         </div>
         <div id="adminRequests"></div>
+    </div>
+</div>
+
+<!-- ============ COMMENTS OVERLAY ============ -->
+<div class="page" id="page-comments">
+    <div class="ov-top">
+        <button class="ov-x" onclick="app.closeCommentsOverlay()" aria-label="إغلاق"><i class="fas fa-xmark"></i></button>
+        <div class="ov-title">التعليقات</div>
+        <div class="ov-gap"></div>
+    </div>
+    <div class="ov-scroll" id="ovScroll">
+        <div id="ovPost"></div>
+        <div class="ov-bar"><span>التعليقات</span><span class="ov-bar-count" id="ovCount">0</span></div>
+        <div id="ovComments"></div>
     </div>
 </div>
 

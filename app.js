@@ -303,7 +303,7 @@ const app = {
         const el = document.getElementById('page-' + page);
         if (el) el.classList.add('active');
         const nav = document.getElementById('bottomNav');
-        if (nav) nav.style.display = (page === 'chat') ? 'none' : 'flex';
+        if (nav) nav.style.display = (page === 'chat' || page === 'comments') ? 'none' : 'flex';
         if (page === 'chat') { app.layoutChat(); setTimeout(app.layoutChat, 120); }
         else document.body.style.overflow = '';
         
@@ -579,8 +579,9 @@ const app = {
         return { activeClass: '', btnText: 'تفاعل', iconClass: 'far fa-heart' };
     },
 
-    postCardHtml(p, scope) {
+    postCardHtml(p, scope, opts) {
         scope = scope || 'feed';
+        opts = opts || {};
         const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDIiIGhlaWdodD0iNDIiIHZpZXdCb3g9IjAgMCA0MiA0MiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMSIgY3k9IjIxIiByPSIyMSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
         const reactDetails = app.getReactionDetails(p);
         let uniqueReactions = [];
@@ -637,11 +638,10 @@ const app = {
                             <span class="reaction-icon" title="أحزنني" onclick="event.stopPropagation(); app.toggleLike('${p.id}', 'sad')">😢</span>
                         </div>
                     </div>
-                    <button class="action-btn" onclick="app.toggleComments('${p.id}','${scope}')"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
+                    <button class="action-btn" onclick="${opts.overlay ? 'app.focusOvComposer()' : "app.openCommentsOverlay('" + p.id + "')"}"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
                     <button class="action-btn" onclick="app.toggleFav('${p.id}')"><i class="fas fa-floppy-disk"></i> <span data-fav-label="${p.id}">حفظ</span></button>
                     <button class="action-btn" onclick="app.openShareModal('${p.id}')"><i class="fas fa-share-nodes"></i> مشاركة</button>
                 </div>
-                ${app.commentsSectionHtml(p.id, scope)}
             </div>`;
     },
 
@@ -1004,18 +1004,39 @@ const app = {
                 '</div>';
     },
     toggleComments(postId, scope) {
-        scope = scope || 'feed';
-        const sect = document.getElementById('comments-' + scope + '-' + postId);
-        if (!sect) return;
-        if (!sect.classList.contains('open')) {
-            sect.classList.add('open');
-            app.loadComments(postId, scope);
-            try { history.pushState({ page: app._currentPage, comments: { postId: postId, scope: scope } }, '', location.hash); } catch(e) {}
-        } else {
-            const st = history.state || {};
-            if (st.comments && st.comments.postId === postId && st.comments.scope === scope) history.back();
-            else sect.classList.remove('open');
+        // التعليقات بقت تفتح في شاشة كاملة زي فيسبوك، مش تحت المنشور
+        app.openCommentsOverlay(postId);
+    },
+    openCommentsOverlay(postId) {
+        const p = app.findPost(postId);
+        if (!p) return;
+        app._ovPostId = postId;
+        app._ovFrom = app._currentPage === 'comments' ? (app._ovFrom || 'home') : app._currentPage;
+        const postEl = document.getElementById('ovPost');
+        if (postEl) postEl.innerHTML = app.postCardHtml(p, 'overlay', { overlay: true });
+        const listEl = document.getElementById('ovComments');
+        if (listEl) listEl.innerHTML = app.commentsSectionHtml(postId, 'overlay');
+        const cnt = document.getElementById('ovCount');
+        if (cnt) cnt.textContent = String(p.commentsCount || (p.comments ? Object.keys(p.comments).length : 0));
+        app.navigate('comments');
+        const sc = document.getElementById('ovScroll');
+        if (sc) sc.scrollTop = 0;
+        app.loadComments(postId, 'overlay');
+    },
+    closeCommentsOverlay() {
+        const postId = app._ovPostId;
+        if (postId) {
+            const k = 'overlay:' + postId;
+            const ref = (app._commentRefs || {})[k];
+            if (ref) { try { ref.ref.off('value', ref.cb); } catch (e) {} delete app._commentRefs[k]; }
         }
+        app._ovPostId = null;
+        if (history.state && history.state.page === 'comments') history.back();
+        else app.navigate(app._ovFrom || 'home');
+    },
+    focusOvComposer() {
+        const input = document.querySelector('#page-comments .comment-input-wrap input');
+        if (input) { input.focus(); input.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     },
     escapeHtml(v) {
         return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -1243,6 +1264,10 @@ const app = {
                 tops.sort((a, b) => (relevance(b) - relevance(a)) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
             }
             wrap.innerHTML = tops.map(c => app.commentHtml(postId, c, scope, kids[c.id] || [])).join('');
+            if (scope === 'overlay') {
+                const oc = document.getElementById('ovCount');
+                if (oc) oc.textContent = String(list.length);
+            }
             const seen = {}; const people = [];
             list.forEach(c => { if (c.userId && app.currentUser && c.userId !== app.currentUser.uid && !seen[c.userId]) { seen[c.userId] = 1; people.push({ uid: c.userId, name: c.username || '' }); } });
             // صف الإشارات الثابت اتشال وحلّ محله القائمة اللي بتفتح لما يكتب @
@@ -1638,12 +1663,11 @@ const app = {
                             <span style="font-size:11px; color:var(--gray); margin-top:4px;"><i class="fas fa-heart" style="color:var(--red);"></i> ${p.likesCount || 0} تفاعل</span>
                         </div>
                         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                            <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.toggleComments('${p.id}','poet')"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
+                            <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.openCommentsOverlay('${p.id}')"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${p.commentsCount || 0}</span>)</button>
                             <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.toggleFav('${p.id}')"><i class="fas fa-floppy-disk"></i> <span data-fav-label="${p.id}">حفظ</span></button>
                             <button class="btn btn-secondary" style="padding:6px 12px; border-radius:12px; font-size:11px;" onclick="app.openShareModal('${p.id}')"><i class="fas fa-share-nodes"></i> مشاركة</button>
                         </div>
                     </div>
-                    ${app.commentsSectionHtml(p.id, 'poet')}
                 </div>`).join('') : '<div class="empty-state"><i class="fas fa-feather"></i><p>لسه منشرش قصايد.</p></div>';
         }
         app.renderPoetExtras(uid, list, 'poetPhotos', 'poetFriends');
