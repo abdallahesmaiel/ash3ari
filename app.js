@@ -468,6 +468,7 @@ const app = {
         document.getElementById('bottomNav').style.display = 'flex';
         app.startGlobalPresence();
         app.startFeedWatch();
+        app.bindReactionBoxes();
     },
 
     async logout() {
@@ -673,16 +674,16 @@ const app = {
 
                 <div class="post-actions">
                     <div class="like-btn-container">
-                        <button class="action-btn${reactDetails.activeClass}" onclick="app.toggleLike('${p.id}', 'like')">
+                        <button class="action-btn${reactDetails.activeClass}" onclick="app.likeButtonTap('${p.id}')">
                             <i class="${reactDetails.iconClass}"></i> <span>${reactDetails.btnText}</span>
                         </button>
                         <div class="reactions-box">
-                            <span class="reaction-icon" title="أعجبني" onclick="event.stopPropagation(); app.toggleLike('${p.id}', 'like')">👍</span>
-                            <span class="reaction-icon" title="أحببته" onclick="event.stopPropagation(); app.toggleLike('${p.id}', 'love')">❤️</span>
-                            <span class="reaction-icon" title="أدعمه" onclick="event.stopPropagation(); app.toggleLike('${p.id}', 'support')">🤝</span>
-                            <span class="reaction-icon" title="هاها" onclick="event.stopPropagation(); app.toggleLike('${p.id}', 'haha')">😆</span>
-                            <span class="reaction-icon" title="واو" onclick="event.stopPropagation(); app.toggleLike('${p.id}', 'wow')">😮</span>
-                            <span class="reaction-icon" title="أحزنني" onclick="event.stopPropagation(); app.toggleLike('${p.id}', 'sad')">😢</span>
+                            <span class="reaction-icon" title="أعجبني" onclick="event.stopPropagation(); app.pickReaction('${p.id}', 'like')">👍</span>
+                            <span class="reaction-icon" title="أحببته" onclick="event.stopPropagation(); app.pickReaction('${p.id}', 'love')">❤️</span>
+                            <span class="reaction-icon" title="أدعمه" onclick="event.stopPropagation(); app.pickReaction('${p.id}', 'support')">🤝</span>
+                            <span class="reaction-icon" title="هاها" onclick="event.stopPropagation(); app.pickReaction('${p.id}', 'haha')">😆</span>
+                            <span class="reaction-icon" title="واو" onclick="event.stopPropagation(); app.pickReaction('${p.id}', 'wow')">😮</span>
+                            <span class="reaction-icon" title="أحزنني" onclick="event.stopPropagation(); app.pickReaction('${p.id}', 'sad')">😢</span>
                         </div>
                     </div>
                     <button class="action-btn" onclick="${commentBtn}"><i class="far fa-comment"></i> التعليقات (<span data-comment-count="${p.id}">${commentsCount}</span>)</button>
@@ -813,7 +814,46 @@ const app = {
         card.classList.add('post-highlight');
         setTimeout(() => card.classList.remove('post-highlight'), 2400);
     },
+    // ===== صندوق التفاعلات: يفتح بالضغط المطوّل على الموبايل، ويقفل أول ما تختار أو تدوس برة =====
+    bindReactionBoxes() {
+        if (app._rxBound) return;
+        app._rxBound = true;
+        const clearTimer = () => { if (app._rxTimer) { clearTimeout(app._rxTimer); app._rxTimer = null; } };
+        document.addEventListener('touchstart', (e) => {
+            const box = e.target && e.target.closest ? e.target.closest('.like-btn-container') : null;
+            if (!box) { app.closeReactionBoxes(); return; }
+            clearTimer();
+            app._rxTimer = setTimeout(() => {
+                app._rxTimer = null;
+                app._rxLongPressed = true;
+                app.closeReactionBoxes();
+                box.classList.add('open');
+                if (navigator.vibrate) { try { navigator.vibrate(10); } catch (err) {} }
+            }, 380);
+        }, { passive: true });
+        document.addEventListener('touchend', clearTimer);
+        document.addEventListener('touchcancel', clearTimer);
+        document.addEventListener('touchmove', clearTimer, { passive: true });
+        document.addEventListener('click', (e) => {
+            if (!e.target || !e.target.closest) { app.closeReactionBoxes(); return; }
+            if (!e.target.closest('.like-btn-container')) app.closeReactionBoxes();
+        }, true);
+    },
+    closeReactionBoxes() {
+        document.querySelectorAll('.like-btn-container.open').forEach(el => el.classList.remove('open'));
+    },
+    likeButtonTap(postId) {
+        if (app._rxLongPressed) { app._rxLongPressed = false; return; }
+        app.closeReactionBoxes();
+        app.toggleLike(postId, 'like');
+    },
+    pickReaction(postId, type) {
+        app._rxLongPressed = false;
+        app.closeReactionBoxes();
+        app.toggleLike(postId, type);
+    },
     async toggleLike(postId, reactionType = 'like') {
+        app.closeReactionBoxes();
         if (!app.currentUser) return;
         const snap = await db.ref(`posts/${postId}/likes`).once('value');
         const likes = snap.val() || {};
