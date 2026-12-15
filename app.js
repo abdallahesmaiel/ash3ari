@@ -1259,7 +1259,9 @@ const app = {
                 commentsCount: 0,
                 timestamp: firebase.database.ServerValue.TIMESTAMP
             });
+            const taggedUids = Object.keys(app._postTags || {}).filter(u => u && u !== app.currentUser.uid);
             app.closeAddPostModal();
+            if (taggedUids.length) app.notifyPostMention(newPostRef.key, title, taggedUids);
             app.showCustomPopup('success', 'تم النشر', 'تم نشر قصيدتك بنجاح في الديوان العام!');
         } catch(e) {
             app.showCustomPopup('error', 'خطأ', 'فشل نشر القصيدة، يرجى المحاولة لاحقاً');
@@ -3942,6 +3944,16 @@ const app = {
             if(previous !== undefined && count > previous && latest) app.showNotifToast(latest);
         });
     },
+    notifIconClass(type) {
+        const t = String(type || '');
+        if (t === 'message') return 'fas fa-comment';
+        if (t === 'post_mention') return 'fas fa-tag';
+        if (t === 'comment' || t === 'mention' || t === 'reply') return 'far fa-comment';
+        if (t === 'comment_like') return 'fas fa-heart';
+        if (t === 'friend_request' || t === 'friend_accept') return 'fas fa-user-plus';
+        if (t === 'approved' || t === 'rejected') return 'fas fa-certificate';
+        return 'fas fa-heart';
+    },
     notifTime(value) {
         const d = new Date(value);
         if(!value || isNaN(d.getTime())) return '';
@@ -3952,7 +3964,7 @@ const app = {
         if(!el || !n) return;
         const inbox = document.getElementById('page-notifications');
         if(inbox && inbox.classList.contains('active')) return;
-        const lines = { message: 'بعتلك رسالة', comment_like: 'تفاعل مع تعليقك', friend_request: 'طلب صداقة جديد', friend_accept: 'قبل طلب صداقتك', comment: 'رد جديد على قصيدتك', reply: 'رد على تعليقك', mention: 'أشار إليك في تعليق', approved: 'تم توثيق حسابك', rejected: 'تم رفض طلب التوثيق' };
+        const lines = { post_mention: 'أشار إليك في قصيدة', message: 'بعتلك رسالة', comment_like: 'تفاعل مع تعليقك', friend_request: 'طلب صداقة جديد', friend_accept: 'قبل طلب صداقتك', comment: 'رد جديد على قصيدتك', reply: 'رد على تعليقك', mention: 'أشار إليك في تعليق', approved: 'تم توثيق حسابك', rejected: 'تم رفض طلب التوثيق' };
         el.innerHTML = '<i class="fas fa-bell"></i><div><strong>' + (n.fromUser || 'الإدارة') + '</strong><span>' + (lines[n.type] || 'تفاعل جديد على قصيدتك') + (n.postTitle ? ' — «' + n.postTitle + '»' : '') + '</span></div>';
         el.classList.add('show');
         clearTimeout(app._notifToastTimer);
@@ -4017,17 +4029,40 @@ const app = {
             app.pushNotify(uid, { notificationId: parts[2], body: body });
         });
     },
+    // حد أشير إليه في قصيدة
+    async notifyPostMention(postId, title, uids) {
+        const me = app.currentUser;
+        if (!me || !me.uid || !postId || !uids || !uids.length) return;
+        const when = new Date().toISOString();
+        const stamp = Date.now();
+        const updates = {};
+        const recs = [];
+        uids.forEach((uid, i) => {
+            if (!uid || uid === me.uid) return;
+            const nid = stamp + '-m' + i + '-' + uid.slice(-4);
+            updates['notifications/' + uid + '/' + nid] = {
+                type: 'post_mention', fromUser: me.username || '', fromUid: me.uid,
+                postId: postId, postTitle: title || '', text: '', read: false, createdAt: when
+            };
+            recs.push({ uid: uid, nid: nid });
+        });
+        if (!Object.keys(updates).length) return;
+        try { await db.ref().update(updates); } catch (e) { return; }
+        recs.forEach(r => app.pushNotify(r.uid, { notificationId: r.nid, body: (me.username || '') + ' أشار إليك في قصيدة' + (title ? ' — «' + title + '»' : '') }));
+    },
     loadNotifications() {
-        db.ref(`notifications/${app.currentUser.uid}`).orderByChild('createdAt').once('value', (snap) => {
+        if (!app.currentUser) return;
+        // من غير orderByChild: الترتيب بيحصل هنا، عشان مايتعلّقش على فهرس في القواعد
+        db.ref(`notifications/${app.currentUser.uid}`).once('value', (snap) => {
             app.allNotifs = []; const wrap = document.getElementById('notifList');
             if(!snap.exists()) { wrap.innerHTML = '<div class="empty-state"><i class="fas fa-bell-slash"></i><p>صندوق إشعاراتك فارغ تماماً حالياً.</p></div>'; return; }
             snap.forEach(c => { const v = c.val() || {}; if(!v.type) return; app.allNotifs.push({ id: c.key, ...v }); });
-            app.allNotifs.reverse();
+            app.allNotifs.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
             
-            const txts = { message: 'بعتلك رسالة.', comment_like: 'تفاعل مع تعليقك.', friend_request: 'بعتلك طلب صداقة.', friend_accept: 'قبل طلب صداقتك.', reply: 'رد على تعليقك.', mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
+            const txts = { post_mention: 'أشار إليك في قصيدة.', message: 'بعتلك رسالة.', comment_like: 'تفاعل مع تعليقك.', friend_request: 'بعتلك طلب صداقة.', friend_accept: 'قبل طلب صداقتك.', reply: 'رد على تعليقك.', mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
             wrap.innerHTML = app.allNotifs.map(n => `
                 <div class="notif-card${n.read ? '':' unread'}" onclick="app.readNotif('${n.id}', '${n.postId || ''}', '${n.commentId || ''}', '${n.type || ''}', '${n.conversationId || ''}')">
-                    <div class="notif-icon ${n.type}"><i class="${(n.type==='message')?'fas fa-comment':((n.type==='comment'||n.type==='mention'||n.type==='reply')?'far fa-comment': ((n.type==='comment_like')?'fas fa-heart': ((n.type==='friend_request'||n.type==='friend_accept')?'fas fa-user-plus': (n.type==='approved'||n.type==='rejected'?'fas fa-certificate':'fas fa-heart'))))}"></i></div>
+                    <div class="notif-icon ${n.type}"><i class="${app.notifIconClass(n.type)}"></i></div>
                     <div class="notif-body">
                         <div class="text"><strong>${n.fromUser || 'الإدارة'}</strong> ${txts[n.type] || 'أرسل تنبيهاً جديداً.'}${n.postTitle ? ' <span class="notif-post">«' + n.postTitle + '»</span>' : ''}</div>
                         <div class="time">${app.notifTime(n.createdAt)}</div>
