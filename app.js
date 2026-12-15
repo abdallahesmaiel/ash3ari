@@ -99,6 +99,7 @@ const app = {
                 document.getElementById('bottomNav').style.display = 'none';
                 document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
                 document.getElementById('page-login').classList.add('active');
+                app.setPasswordFields('login');
             }
         });
     },
@@ -462,6 +463,24 @@ const app = {
         }
     },
 
+    // كروم بيعتبر أي input type=password في الصفحة فورم دخول، فبنخليها نص عادي وهو داخل
+    setPasswordFields(mode) {
+        const loginIds = ['loginPassword', 'regPassword', 'regConfirmPassword'];
+        loginIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (mode === 'login') {
+                el.type = 'password';
+                el.setAttribute('autocomplete', id === 'loginPassword' ? 'current-password' : 'new-password');
+            } else {
+                el.type = 'text';
+                el.value = '';
+                el.setAttribute('autocomplete', 'off');
+            }
+        });
+        const edit = document.getElementById('editPassword');
+        if (edit && mode !== 'login') { edit.type = 'text'; edit.value = ''; edit.setAttribute('autocomplete', 'off'); }
+    },
     showMainUI() {
         document.getElementById('page-login').classList.remove('active');
         document.getElementById('mainTopBar').style.display = 'flex';
@@ -469,6 +488,7 @@ const app = {
         app.startGlobalPresence();
         app.startFeedWatch();
         app.bindReactionBoxes();
+        app.setPasswordFields('off');
     },
 
     async logout() {
@@ -2526,8 +2546,14 @@ const app = {
     },
     openEditModal() {
         document.getElementById('editUsername').value = app.currentUser.username;
-        document.getElementById('editPassword').value = '';
+        const pass = document.getElementById('editPassword');
+        if (pass) { pass.value = ''; pass.type = 'password'; pass.setAttribute('autocomplete', 'new-password'); }
         document.getElementById('editModal').classList.add('active');
+    },
+    closeEditModal() {
+        document.getElementById('editModal').classList.remove('active');
+        const pass = document.getElementById('editPassword');
+        if (pass) { pass.value = ''; pass.type = 'text'; pass.setAttribute('autocomplete', 'off'); }
     },
     async saveProfile() {
         const name = document.getElementById('editUsername').value.trim();
@@ -2536,7 +2562,7 @@ const app = {
         try {
             await db.ref(`users/${app.currentUser.uid}`).update({ username: name });
             if(pass && pass.length >= 6) { await auth.currentUser.updatePassword(pass); }
-            document.getElementById('editModal').classList.remove('active');
+            app.closeEditModal();
             await app.loadCurrentUser(auth.currentUser);
             await app.syncAuthorCopies(app.currentUser.uid, { name: name });
             app.loadProfile();
