@@ -3444,7 +3444,7 @@ const app = {
             if(!val) { app.showCustomPopup('error', 'حقل فارغ', 'يرجى كتابة اسم الشاعر أو المستخدم المراد البحث عنه أولاً.'); resWrap.innerHTML=''; return; }
             const uSnap = await db.ref('users').once('value');
             const matches = [];
-            if(uSnap.exists()) { uSnap.forEach(c => { const u = c.val(); if(u.username.toLowerCase().includes(val)) matches.push(u); }); }
+            if(uSnap.exists()) { uSnap.forEach(c => { const u = c.val(); if(((u.username||'') + ' ' + (u.email||'')).toLowerCase().includes(val)) matches.push(u); }); }
             info.style.display = 'block'; info.textContent = `تم العثور على (${matches.length}) حساب أدبي مطابق.`;
             if(!matches.length) { resWrap.innerHTML = '<div class="empty-state"><i class="fas fa-user-slash"></i><p>لم نجد أي شاعر مسجل بهذا الاسم.</p></div>'; return; }
             const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDQiIGhlaWdodD0iNDQiIHZpZXdCb3g9IjAgMCA0MiA0MiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMSIgY3k9IjIxIiByPSIyMSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
