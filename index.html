@@ -3772,7 +3772,7 @@ const app = {
         el.className = '';
         const p = app._otherPresence || (app._chatPresence || {})[other];
         if (p && p.online) { el.textContent = 'متصل الآن'; return; }
-        if (p && p.at) { el.textContent = 'آخر ظهور ' + app.agoText(p.at); return; }
+        if (p && p.at) { el.textContent = 'آخر ظهور منذ ' + app.agoText(p.at); return; }
         el.textContent = 'مش متصل';
     },
     chatTickHtml(m) {
@@ -3932,14 +3932,16 @@ const app = {
         if (app._theirBlocks[other]) return 'them';
         return null;
     },
-    async refreshTheirBlock(otherUid) {
-        if (!otherUid) return;
+    refreshTheirBlock(otherUid) {
+        if (app._theirBlockRef) { try { app._theirBlockRef.off(); } catch (e) {} app._theirBlockRef = null; }
         app._theirBlocks = app._theirBlocks || {};
-        try {
-            const snap = await db.ref('users/' + otherUid + '/blocks/' + app.currentUser.uid).once('value');
+        if (!otherUid || !app.currentUser) return;
+        const ref = db.ref('users/' + otherUid + '/blocks/' + app.currentUser.uid);
+        app._theirBlockRef = ref;
+        ref.on('value', snap => {
             app._theirBlocks[otherUid] = !!snap.exists();
-        } catch (e) {}
-        app.applyChatBlockedUI();
+            if (app._currentPage === 'chat') app.applyChatBlockedUI();
+        });
     },
     applyChatBlockedUI() {
         const banner = document.getElementById('chatBlocked');
