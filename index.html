@@ -838,6 +838,31 @@
         @media (max-width: 600px) { .post-card { --pc-pad: 16px; } }
         @media (max-width: 380px) { .post-card { --pc-pad: 10px; } }
 
+
+        /* ===== الدردشة على طريقة واتساب: وسائط، فواصل أيام، ذيل الفقاعة ===== */
+        .chat-day { align-self: center; margin: 10px auto 12px; background: #fff; color: #6b6257; font-size: 11.5px; font-weight: 700; padding: 4px 12px; border-radius: 8px; box-shadow: 0 1px 1px rgba(0,0,0,.06); }
+        .msg.media { padding: 4px; overflow: visible; }
+        .msg .mmedia { position: relative; display: block; width: 100%; min-width: 180px; border-radius: 13px; overflow: hidden; background: #000; line-height: 0; cursor: pointer; }
+        .msg .mmedia img, .msg .mmedia video { display: block; width: 100%; max-height: 320px; object-fit: cover; }
+        .msg .mmedia video { background: #000; }
+        .msg .mcap { padding: 6px 8px 2px; }
+        .msg.media .mt { padding: 0 8px 2px; display: flex; align-items: center; gap: 4px; justify-content: flex-end; }
+        .msg.pending .mmedia::after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.34); }
+        .msg.pending .spin { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px; }
+        .msg .mtail { position: absolute; bottom: 0; width: 0; height: 0; border-style: solid; }
+        .msg.me .mtail { left: -7px; border-width: 0 8px 8px 0; border-color: transparent var(--primary) transparent transparent; }
+        .msg.them .mtail { right: -7px; border-width: 0 0 8px 8px; border-color: transparent transparent #fff transparent; }
+        .msg.deleted .mtail, .msg.pending .mtail { display: none; }
+        .media-viewer { position: fixed; inset: 0; z-index: 600; background: #000; display: none; align-items: center; justify-content: center; }
+        .media-viewer.show { display: flex; }
+        .media-viewer .mv-stage { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; touch-action: pan-y; }
+        .media-viewer .mv-stage img, .media-viewer .mv-stage video { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .media-viewer .mv-close { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,.16); color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 2; }
+        .media-viewer .mv-count { position: absolute; top: 22px; left: 18px; color: #fff; font-size: 12.5px; font-weight: 700; opacity: .85; }
+        .media-viewer .mv-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%; border: none; background: rgba(255,255,255,.16); color: #fff; font-size: 16px; display: none; align-items: center; justify-content: center; cursor: pointer; }
+        .media-viewer .mv-prev { right: 12px; }
+        .media-viewer .mv-next { left: 12px; }
+        .media-viewer.multi .mv-nav { display: flex; }
     </style>
 </head>
 <body>
@@ -1069,6 +1094,7 @@
         <div class="attach-sheet" id="attachSheet">
             <button onclick="app.attachPhoto()"><i class="fas fa-image"></i> صورة من المعرض</button>
             <button onclick="app.attachCamera()"><i class="fas fa-camera"></i> كاميرا</button>
+            <button onclick="app.attachVideo()"><i class="fas fa-video"></i> فيديو</button>
             <button onclick="app.attachFile()"><i class="fas fa-folder-open"></i> ملف من التليفون</button>
             <button onclick="app.attachLocation()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg> الموقع</button>
             <button onclick="app.attachContact()"><i class="fas fa-address-card"></i> جهة اتصال</button>
@@ -1076,6 +1102,7 @@
         <input type="file" id="chatPhotoInput" accept="image/*" style="display:none" onchange="app.sendChatPhoto(this)">
         <input type="file" id="chatCameraInput" accept="image/*" capture="environment" style="display:none" onchange="app.sendChatPhoto(this)">
         <input type="file" id="chatFileInput" style="display:none" onchange="app.sendChatFile(this)">
+        <input type="file" id="chatVideoInput" accept="video/*" style="display:none" onchange="app.sendChatVideo(this)">
         <div class="msg-menu" id="msgMenu"></div>
         <div class="msg-edit" id="msgEdit">
             <div class="msg-edit-box">
@@ -1094,6 +1121,15 @@
             <button class="chat-act" id="chatSend" onclick="app.onChatAction()" title="رسالة صوتية"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2z"/></svg></button>
         </div>
         </div>
+</div>
+
+<!-- ============ عارض الصور والفيديو ============ -->
+<div class="media-viewer" id="mediaViewer">
+    <button class="mv-close" onclick="app.closeMediaViewer()" aria-label="إغلاق"><i class="fas fa-xmark"></i></button>
+    <div class="mv-count" id="mvCount"></div>
+    <button class="mv-nav mv-prev" onclick="app.mvStep(1)" aria-label="السابق"><i class="fas fa-angle-right"></i></button>
+    <button class="mv-nav mv-next" onclick="app.mvStep(-1)" aria-label="التالي"><i class="fas fa-angle-left"></i></button>
+    <div class="mv-stage" id="mvStage"></div>
 </div>
 
 <!-- ============ NEW GROUP ============ -->

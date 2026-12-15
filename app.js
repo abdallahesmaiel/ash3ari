@@ -870,6 +870,8 @@ const app = {
             if (e.key !== 'Escape') return;
             app.closeReactionBoxes();
             app.closePostPopovers();
+            const mv = document.getElementById('mediaViewer');
+            if (mv && mv.classList.contains('show')) app.closeMediaViewer();
         });
     },
     closeReactionBoxes() {
@@ -2973,18 +2975,111 @@ const app = {
         document.getElementById('attachSheet').classList.remove('show');
         const i = document.getElementById('chatFileInput'); i.value = ''; i.click();
     },
+    // فقاعة مؤقتة بتفضل في الشات لحد ما الصورة ترفع، بدل ما الشات يبقى فاضي
+    addPendingBubble(localSrc) {
+        const id = 'pending-' + Date.now();
+        app._pendingMsgs = app._pendingMsgs || {};
+        app._pendingMsgs[id] = { id: id, senderId: (app.currentUser || {}).uid, text: '', createdAt: Date.now(), imageUrl: localSrc, pending: true };
+        app.paintPending();
+        return id;
+    },
+    paintPending() {
+        if (!app._chatRows) return;
+        const rows = Object.keys(app._chatRows).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {}));
+        const pend = Object.values(app._pendingMsgs || {});
+        app.renderChatMessages(rows.concat(pend));
+    },
+    removePendingBubble(id) {
+        if (app._pendingMsgs) delete app._pendingMsgs[id];
+        app.paintPending();
+    },
     async sendChatPhoto(input) {
         const file = input.files && input.files[0];
         if (!file) return;
-        app.showChatBusy('بترفع الصورة...');
+        let pendingId = '';
         try {
             const dataUrl = await app.compressImage(file, 1200, 0.85);
+            pendingId = app.addPendingBubble(dataUrl);
             const blob = await app.dataUrlToBlob(dataUrl);
             const up = blob ? await app.uploadPhoto(blob) : null;
-            if (!up || !up.url) { app.hideChatBusy(); app.showCustomPopup('error', 'الصورة مارفعتش', 'جرّب تاني بعد لحظة.'); return; }
+            if (!up || !up.url) { app.removePendingBubble(pendingId); app.showCustomPopup('error', 'الصورة مارفعتش', 'جرّب تاني بعد لحظة.'); return; }
+            await app.sendChatMessage({ imageUrl: app.cdnUrl(up.url, 900) });
+        } catch (e) {
+            app.showCustomPopup('error', 'الصورة مارفعتش', 'جرّب تاني بعد لحظة.');
+        }
+        if (pendingId) app.removePendingBubble(pendingId);
+        if (input) input.value = '';
+    },
+    attachVideo() {
+        document.getElementById('attachSheet').classList.remove('show');
+        document.getElementById('chatVideoInput').click();
+    },
+    async sendChatVideo(input) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        if (file.size > 25 * 1024 * 1024) { app.showCustomPopup('error', 'الفيديو كبير', 'أقصى حجم 25 ميجا.'); input.value = ''; return; }
+        app.showChatBusy('بترفع الفيديو...');
+        try {
+            const up = await app.uploadRaw(file);
             app.hideChatBusy();
-            app.sendChatMessage({ imageUrl: app.cdnUrl(up.url, 900) });
-        } catch (e) { app.hideChatBusy(); }
+            if (!up || !up.url) { app.showCustomPopup('error', 'الفيديو مارفعش', 'جرّب تاني بعد لحظة.'); input.value = ''; return; }
+            await app.sendChatMessage({ videoUrl: up.url, fileName: file.name || 'فيديو', fileSize: file.size || 0 });
+        } catch (e) {
+            app.hideChatBusy();
+            app.showCustomPopup('error', 'الفيديو مارفعش', 'جرّب تاني بعد لحظة.');
+        }
+        input.value = '';
+    },
+    // عارض الصور والفيديو: بيفتح على الشاشة كلها وبيسحب بين صور المحادثة
+    mediaList() {
+        const rows = Object.keys(app._chatRows || {}).sort().map(k => app._chatRows[k] || {});
+        return rows.filter(m => m && m.imageUrl && !m.deletedForAll).map(m => m.imageUrl);
+    },
+    openMediaViewer(src) {
+        if (!src) return;
+        app._mvList = app.mediaList();
+        if (app._mvList.indexOf(src) === -1) app._mvList.push(src);
+        app._mvIndex = app._mvList.indexOf(src);
+        const box = document.getElementById('mediaViewer');
+        const stage = document.getElementById('mvStage');
+        if (!box || !stage) return;
+        stage.innerHTML = '<img src="' + app.escapeHtml(src) + '" alt="">';
+        box.classList.add('show');
+        box.classList.toggle('multi', app._mvList.length > 1);
+        app.paintMvCount();
+        app.bindMvSwipe();
+    },
+    paintMvCount() {
+        const c = document.getElementById('mvCount');
+        if (!c) return;
+        const n = (app._mvList || []).length;
+        c.textContent = n > 1 ? ((app._mvIndex || 0) + 1) + ' / ' + n : '';
+    },
+    mvStep(dir) {
+        const list = app._mvList || [];
+        if (list.length < 2) return;
+        app._mvIndex = (app._mvIndex + dir + list.length) % list.length;
+        const stage = document.getElementById('mvStage');
+        if (stage) stage.innerHTML = '<img src="' + app.escapeHtml(list[app._mvIndex]) + '" alt="">';
+        app.paintMvCount();
+    },
+    bindMvSwipe() {
+        const stage = document.getElementById('mvStage');
+        if (!stage || stage._bound) return;
+        stage._bound = true;
+        let x0 = 0, y0 = 0;
+        stage.addEventListener('touchstart', (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+        stage.addEventListener('touchend', (e) => {
+            const t = e.changedTouches[0];
+            const dx = t.clientX - x0, dy = t.clientY - y0;
+            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) app.mvStep(dx > 0 ? -1 : 1);
+        }, { passive: true });
+    },
+    closeMediaViewer() {
+        const box = document.getElementById('mediaViewer');
+        const stage = document.getElementById('mvStage');
+        if (box) box.classList.remove('show');
+        if (stage) stage.innerHTML = '';
     },
     async sendChatFile(input) {
         const file = input.files && input.files[0];
@@ -3442,12 +3537,17 @@ const app = {
         const hiddenForMe = ((app._chatIndex || {})[app._chatCid] || {}).hiddenMsgs || {};
         rows = rows.filter(m => !hiddenForMe[m.id]);
         if (!rows.length) { box.innerHTML = '<div class="chat-empty">لسه مفيش رسائل هنا. اكتب أول رسالة.</div>'; return; }
+        let lastDay = '';
         box.innerHTML = rows.map(m => {
             const mine = m.senderId === me;
             let who = (isGroup && !mine && m.senderName) ? '<span class="mwho">' + app.escapeHtml(m.senderName) + '</span>' : '';
             let body;
-            if (m.imageUrl) {
-                body = '<img class="mimg" src="' + app.escapeHtml(m.imageUrl) + '" alt="" loading="lazy" onclick="event.stopPropagation();window.open(this.src,\'_blank\')">' + (m.text ? '<div>' + app.escapeHtml(m.text) + '</div>' : '');
+            if (m.pending) {
+                body = '<div class="mmedia"><img src="' + app.escapeHtml(m.imageUrl || '') + '" alt=""><span class="spin"><i class="fas fa-circle-notch fa-spin"></i></span></div>';
+            } else if (m.imageUrl) {
+                body = '<div class="mmedia" data-src="' + app.escapeHtml(m.imageUrl) + '" onclick="event.stopPropagation();app.openMediaViewer(this.getAttribute(\'data-src\'))"><img src="' + app.escapeHtml(m.imageUrl) + '" alt="" loading="lazy"></div>' + (m.text ? '<div class="mcap">' + app.escapeHtml(m.text) + '</div>' : '');
+            } else if (m.videoUrl) {
+                body = '<div class="mmedia"><video src="' + app.escapeHtml(m.videoUrl) + '" preload="metadata" playsinline controls onclick="event.stopPropagation()"></video></div>' + (m.text ? '<div class="mcap">' + app.escapeHtml(m.text) + '</div>' : '');
             } else if (m.fileUrl) {
                 body = '<a class="mfile" href="' + app.escapeHtml(m.fileUrl) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()"><i class="fas fa-folder-open"></i><span><span class="fname">' + app.escapeHtml(m.fileName || 'ملف') + '</span><br><span class="fsize">' + app.humanSize(m.fileSize || 0) + '</span></span></a>';
             } else if (m.lat !== undefined && m.lng !== undefined) {
@@ -3472,8 +3572,21 @@ const app = {
                 const rid = String(m.replyTo.id || '').replace(/[^A-Za-z0-9_\-]/g, '');
                 body = '<span class="mreply"' + (rid ? ' data-reply-to="' + rid + '" onclick="event.stopPropagation();app.jumpToMessage(\'' + rid + '\')"' : '') + '><b>' + app.escapeHtml(m.replyTo.name || '') + '</b>' + app.escapeHtml(String(m.replyTo.text || '').slice(0, 90)) + '</span>' + body;
             }
-            return '<div class="msg ' + (mine ? 'me' : 'them') + (m.deletedForAll ? ' deleted' : '') + '" data-mid="' + m.id + '">' + who + body +
-                '<span class="mt">' + (m.editedAt ? '<span class="medited">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span></div>';
+            const isMedia = !!(m.imageUrl || m.videoUrl || m.pending);
+            let daySep = '';
+            const d = new Date(Number(m.createdAt) || 0);
+            const dayKey = isNaN(d.getTime()) ? '' : d.toDateString();
+            if (dayKey && dayKey !== lastDay) {
+                lastDay = dayKey;
+                const today = new Date(); const yest = new Date(Date.now() - 86400000);
+                let label;
+                if (dayKey === today.toDateString()) label = 'اليوم';
+                else if (dayKey === yest.toDateString()) label = 'أمس';
+                else label = d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+                daySep = '<div class="chat-day">' + app.escapeHtml(label) + '</div>';
+            }
+            return daySep + '<div class="msg ' + (mine ? 'me' : 'them') + (m.deletedForAll ? ' deleted' : '') + (isMedia ? ' media' : '') + (m.pending ? ' pending' : '') + '" data-mid="' + m.id + '">' + who + body +
+                '<span class="mt">' + (m.editedAt ? '<span class="medited">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span><i class="mtail"></i></div>';
         }).join('');
         if (scroller) scroller.scrollTop = nearBottom ? scroller.scrollHeight : keepTop;
     },
