@@ -1980,6 +1980,8 @@ const app = {
         const image = (user && user.profileImage) || (list[0] && list[0].userImage) || '';
         const verified = !!(user && user.verified);
         app._poet = { uid: uid, name: name, image: image, verified: verified, count: list.length };
+        const adminDel = document.getElementById('poetAdminDelete');
+        if (adminDel) adminDel.style.display = (app.currentUser && app.currentUser.isAdmin && uid !== app.currentUser.uid) ? 'inline-flex' : 'none';
         if (nameEl) nameEl.textContent = name;
         if (imgEl) imgEl.src = image || dImg;
         if (badgeEl) badgeEl.style.display = verified ? 'inline-flex' : 'none';
@@ -2618,6 +2620,51 @@ const app = {
             } catch(e) {
                 app.showCustomPopup('error', 'خطأ في العملية', 'لحماية حسابك، يرجى إعادة تسجيل الدخول مجدداً ثم محاولة حذف الحساب.');
             }
+        });
+    },
+
+    // حذف حساب أي شاعر (للأدمن بس). بنمسح الحاجات المتربطة الأول وسجل الحساب آخر حاجة،
+    // وبنقول بالظبط ايه اللي اتشال و ايه اللي القواعد منعته، بدل ما نقول "تم" وهو محصلش.
+    adminDeleteUser() {
+        const poet = app._poet || {};
+        const uid = poet.uid;
+        if (!uid || !app.currentUser || !app.currentUser.isAdmin || uid === app.currentUser.uid) return;
+        const name = poet.name || 'الشاعر';
+        app.showCustomPopup('confirm', 'حذف حساب نهائي', 'هيتشال حساب «' + app.escapeHtml(name) + '» وكل حاجة متربطة بيه: قصايده، إشعاراته، أصدقاؤه، محادثاته، وتوثيقه. مش هينفع نرجّعه. متأكد؟', async () => {
+            const done = [], failed = [];
+            let poems = 0;
+            const kill = async (path, label) => {
+                try {
+                    const s = await db.ref(path).once('value');
+                    if (!s.exists()) return;
+                    await db.ref(path).remove();
+                    done.push(label);
+                } catch (e) { failed.push(label); }
+            };
+            await kill('verifications/' + uid, 'طلب التوثيق');
+            await kill('notifications/' + uid, 'الإشعارات');
+            await kill('friends/' + uid, 'الأصدقاء');
+            await kill('userConversations/' + uid, 'المحادثات');
+            await kill('favorites/' + uid, 'المفضلة');
+            await kill('pushSubscriptions/' + uid, 'إشعارات الموبايل');
+            await kill('presence/' + uid, 'سجل الحضور');
+            await kill('friendRequests/' + uid, 'طلبات الصداقة');
+            await kill('friendRequestsSent/' + uid, 'طلبات الصداقة المرسلة');
+            try {
+                const snap = await db.ref('posts').once('value');
+                const jobs = [];
+                snap.forEach(c => {
+                    const v = c.val() || {};
+                    if (v.userId === uid) jobs.push(db.ref('posts/' + c.key).remove().then(() => { poems++; }).catch(() => { failed.push('قصيدة'); }));
+                });
+                await Promise.all(jobs);
+            } catch (e) { failed.push('القصايد'); }
+            await kill('users/' + uid, 'سجل الحساب');
+            const removed = done.slice();
+            const line = (removed.length || poems ? 'اتشال: ' + (poems ? poems + ' قصيدة، ' : '') + (removed.length ? removed.join('، ') : 'مفيش حاجات متربطة') + '. ' : 'مفيش حاجة اتشالت. ')
+                + (failed.length ? 'القواعد منعت: ' + failed.join('، ') + '. الحساب لسه موجود، ومحتاج تعديل في القواعد عشان يتمسح.' : 'الحساب مش موجود في الموقع خلاص.');
+            app.showCustomPopup(failed.length ? 'error' : 'success', failed.length ? 'الحذف ما كملش' : 'اتحذف', line);
+            if (!failed.length) { app.navigate('home'); }
         });
     },
 
