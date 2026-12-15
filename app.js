@@ -3139,6 +3139,7 @@ const app = {
         const hasText = !!String(m.text || '').trim() && !m.imageUrl && !m.fileUrl && !m.audioUrl && m.lat === undefined;
         const items = [];
         if (!m.deletedForAll) items.push({ k: 'reply', icon: 'fa-comment', text: 'رد' });
+        if (!m.deletedForAll) items.push({ k: 'fwd', icon: 'fa-share', text: 'إعادة توجيه' });
         if (hasText && !m.deletedForAll) items.push({ k: 'copy', icon: 'fa-copy', text: 'نسخ' });
         if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
         if (mine && fresh && !m.deletedForAll) items.push({ k: 'all', icon: 'fa-trash-can', text: 'حذف عند الجميع', danger: true });
@@ -3155,6 +3156,7 @@ const app = {
         const menu = document.getElementById('msgMenu');
         if (menu) menu.classList.remove('show');
         if (kind === 'reply') return app.setChatReply(id);
+        if (kind === 'fwd') return app.openForward(id);
         if (kind === 'copy') return app.copyMsgText(id);
         if (kind === 'edit') return app.openMsgEdit(id);
         if (kind === 'all') return app.deleteMsgForAll(id);
@@ -3422,6 +3424,7 @@ const app = {
                 body = app.escapeHtml(m.text || '');
             }
             if (m.deletedForAll) { who = ''; body = '<span class="mdeleted">تم حذف هذه الرسالة</span>'; }
+            if (m.forwarded && !m.deletedForAll) body = '<span class="mfwd"><i class="fas fa-share"></i> محوّلة</span>' + body;
             if (m.replyTo && !m.deletedForAll) {
                 // الدوسة على الرد بتوديك للرسالة الأصلية، زي واتساب
                 const rid = String(m.replyTo.id || '').replace(/[^A-Za-z0-9_\-]/g, '');
@@ -3738,7 +3741,14 @@ const app = {
             return;
         }
         app.clearChatReply();
-        const members = Object.keys(await app.chatMembers(cid));
+        await app.deliverChatBookkeeping(cid, preview, now);
+    },
+    // تحديث آخر رسالة والمعاينة والإشعار، مشترك بين الإرسال وإعادة التوجيه
+    async deliverChatBookkeeping(cid, preview, now) {
+        const me = app.currentUser;
+        if (!cid || !me) return;
+        let members = [];
+        try { members = Object.keys(await app.chatMembers(cid)); } catch (e) { members = []; }
         const upd = {};
         upd['conversations/' + cid + '/meta/updatedAt'] = now;
         upd['conversations/' + cid + '/meta/lastMessage'] = { text: preview, senderId: me.uid, senderName: me.username || '', at: now };
@@ -3760,6 +3770,80 @@ const app = {
         try { await db.ref().update(upd); } catch (e) {}
         others.forEach(o => app.pushNotify(o.uid, { notificationId: o.nid, body: (me.username || '') + ': ' + preview }));
     },
+    // ===== إعادة توجيه رسالة، زي واتساب =====
+    async openForward(id) {
+        const m = (app._chatRows || {})[id];
+        if (!m || m.deletedForAll) return;
+        app._fwdMsgId = id;
+        if (!app._friends && app.currentUser) {
+            try { const fs = await db.ref('friends/' + app.currentUser.uid).once('value'); app._friends = fs.val() || {}; } catch (e) { app._friends = {}; }
+        }
+        const search = document.getElementById('fwdSearch'); if (search) search.value = '';
+        const box = document.getElementById('fwdModal');
+        if (box) box.classList.add('active');
+        app.renderFwdList();
+    },
+    closeForward() {
+        app._fwdMsgId = null;
+        const box = document.getElementById('fwdModal');
+        if (box) box.classList.remove('active');
+    },
+    renderFwdList() {
+        const list = document.getElementById('fwdList');
+        if (!list) return;
+        const q = String((document.getElementById('fwdSearch') || {}).value || '').trim().toLowerCase();
+        const friends = app._friends || {};
+        const me = app.currentUser && app.currentUser.uid;
+        const rows = Object.keys(friends)
+            .filter(uid => uid !== me)
+            .map(uid => ({ uid: uid, name: String((friends[uid] || {}).name || ''), image: (friends[uid] || {}).image || '' }))
+            .filter(f => f.name && (!q || f.name.toLowerCase().indexOf(q) !== -1));
+        if (!rows.length) {
+            list.innerHTML = '<div class="tag-empty">' + (Object.keys(friends).length ? 'مفيش اسم بالشكل ده.' : 'لسه مفيش أصدقاء. ابعت طلب صداقة الأول.') + '</div>';
+            return;
+        }
+        const dImg = app._chatDImg || '';
+        list.innerHTML = rows.map(f =>
+            '<button type="button" class="fwd-row" onclick="app.forwardMsgTo(\'' + f.uid + '\')">' +
+                '<img src="' + app.escapeHtml(f.image || dImg) + '" alt="">' +
+                '<span>' + app.escapeHtml(f.name) + '</span>' +
+                '<i class="fas fa-chevron-left"></i>' +
+            '</button>').join('');
+    },
+    async forwardMsgTo(otherUid) {
+        const me = app.currentUser, mid = app._fwdMsgId, m = (app._chatRows || {})[mid];
+        if (!me || !m || !otherUid) return;
+        const cid = await app.ensureDirectConversation(otherUid);
+        if (!cid) { app.showCustomPopup('error', 'المحوّلة ماوصلتش', 'حاول تاني بعد لحظة.'); return; }
+        const now = Date.now();
+        const msg = { senderId: me.uid, senderName: me.username || '', text: String(m.text || ''), createdAt: now, forwarded: true };
+        ['imageUrl','fileUrl','fileName','fileSize','audioUrl','audioDur','lat','lng','contactTel','contactUid','contactName','contactImage'].forEach(k => {
+            if (m[k] !== undefined && m[k] !== null && m[k] !== '') msg[k] = m[k];
+        });
+        let preview = msg.text.slice(0, 60);
+        if (msg.audioUrl) preview = '🎤 رسالة صوتية';
+        else if (msg.imageUrl) preview = '📷 صورة';
+        else if (msg.fileUrl) preview = '📎 ' + (msg.fileName || 'ملف');
+        else if (msg.lat !== undefined) preview = '📍 الموقع';
+        else if (msg.contactTel) preview = '👤 ' + (msg.contactName || msg.contactTel);
+        else if (msg.contactUid) preview = '👤 ' + (msg.contactName || 'جهة اتصال');
+        if (!preview) preview = 'رسالة محوّلة';
+        try { await db.ref('messages/' + cid).push(msg); }
+        catch (e) { app.showCustomPopup('error', 'المحوّلة ماوصلتش', 'حاول تاني بعد لحظة.'); return; }
+        app.closeForward();
+        const f = (app._friends || {})[otherUid] || {};
+        app.toast('اتبعتت لـ ' + (f.name || 'صاحبك'));
+        app.deliverChatBookkeeping(cid, preview, now);
+    },
+    // شريط صغير بيظهر تحت زي واتساب
+    toast(text) {
+        let el = document.getElementById('appToast');
+        if (!el) { el = document.createElement('div'); el.id = 'appToast'; document.body.appendChild(el); }
+        el.textContent = text;
+        el.classList.add('show');
+        clearTimeout(app._toastT);
+        app._toastT = setTimeout(() => el.classList.remove('show'), 1900);
+    },
     messagePoet() {
         if (app._poetUid) app.openDirectChat(app._poetUid);
     },
@@ -3772,6 +3856,13 @@ const app = {
             return;
         }
         const f = friends[otherUid] || {};
+        const cid = await app.ensureDirectConversation(otherUid);
+        app.openChat(cid);
+    },
+    async ensureDirectConversation(otherUid) {
+        const me = app.currentUser;
+        if (!me || !otherUid) return '';
+        const f = (app._friends || {})[otherUid] || {};
         const cid = app.chatCidFor(me.uid, otherUid);
         if (!(app._chatIndex || {})[cid]) {
             // مفيش قراءة قبل الإنشاء: قاعدة القراءة بترفض أي محادثة إنت مش عضو فيها، والمحادثة الجديدة مش موجودة أصلاً.
@@ -3787,7 +3878,7 @@ const app = {
                 await db.ref().update(upd);
             } catch (e) {}
         }
-        app.openChat(cid);
+        return cid;
     },
     openNewGroup() {
         if (!app.currentUser) return;
