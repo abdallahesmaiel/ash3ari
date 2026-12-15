@@ -477,7 +477,7 @@
         .chat-head .hinfo { flex: 1; min-width: 0; }
         .chat-head .hinfo strong { display: block; font-size: 14px; color: var(--primary-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .chat-head .hinfo span { display: block; font-size: 11px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .chat-head .chat-more { flex: none; width: 34px; height: 34px; border-radius: 50%; border: none; background: #f3e6d8; color: var(--primary); font-size: 15px; }
+        .chat-head .chat-more { flex: none; width: 34px; height: 34px; border-radius: 50%; border: none; background: #f3e6d8; color: var(--primary-dark); font-size: 18px; font-weight: 900; line-height: 1; }
         .chat-blocked { display: none; align-items: center; gap: 8px; justify-content: center; background: #fff4f2; color: #b3261e; border: 1px solid #f6d3ce; border-radius: 12px; padding: 9px 12px; font-size: 12.5px; font-weight: 700; margin-bottom: 8px; }
         .chat-blocked.show { display: flex; }
         .chat-msgs { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 2px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
@@ -866,7 +866,7 @@
             <button class="back" onclick="app.navigate('chats')"><i class="fas fa-angle-left" style="transform:rotate(180deg);"></i></button>
             <div id="chatAvatar"></div>
             <div class="hinfo"><strong id="chatTitle"></strong><span id="chatMembers"></span></div>
-            <button class="chat-more" onclick="app.chatMenu(event)" title="خيارات"><i class="fas fa-ellipsis-vertical"></i></button>
+            <button class="chat-more" onclick="app.chatMenu(event)" title="خيارات">⋮</button>
     </div>
     <div class="chat-blocked" id="chatBlocked"></div>
         <div class="chat-msgs" id="chatMsgs"><div class="chat-inner" id="chatInner"></div></div>
@@ -3975,8 +3975,8 @@ const app = {
         const blocked = !!(other && (app._myBlocks || {})[other]);
         const items = [];
         items.push({ k: 'mute', icon: muted ? 'fa-bell' : 'fa-bell-slash', text: muted ? 'تشغيل الإشعارات' : 'كتم الإشعارات' });
-        if (!isGroup && other) items.push({ k: 'block', icon: blocked ? 'fa-circle-check' : 'fa-ban', text: blocked ? 'إلغاء الحظر' : 'حظر المستخدم', danger: !blocked });
-        items.push({ k: 'clear', icon: 'fa-broom', text: 'مسح المحادثة من عندي' });
+        if (!isGroup && other) items.push({ k: 'block', icon: blocked ? 'fa-circle-check' : 'fa-user-slash', text: blocked ? 'إلغاء الحظر' : 'حظر المستخدم', danger: !blocked });
+        items.push({ k: 'clear', icon: 'fa-circle-xmark', text: 'مسح المحادثة من عندي' });
         if (isGroup) items.push({ k: 'leave', icon: 'fa-right-from-bracket', text: 'الخروج من المجموعة', danger: true });
         else items.push({ k: 'delete', icon: 'fa-trash-can', text: 'حذف المحادثة', danger: true });
         menu.innerHTML = items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.chatMenuPick(\'' + it.k + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
