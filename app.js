@@ -838,9 +838,19 @@ const app = {
             if (!e.target || !e.target.closest) { app.closeReactionBoxes(); return; }
             if (!e.target.closest('.like-btn-container')) app.closeReactionBoxes();
         }, true);
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            app.closeReactionBoxes();
+            app.closePostPopovers();
+        });
     },
     closeReactionBoxes() {
         document.querySelectorAll('.like-btn-container.open').forEach(el => el.classList.remove('open'));
+    },
+    closePostPopovers() {
+        const menu = document.getElementById('poemMenu'); if (menu) menu.classList.remove('show');
+        const type = document.getElementById('typeSelect'); if (type) type.classList.remove('open');
+        const share = document.getElementById('sharePostModal'); if (share) share.classList.remove('active');
     },
     likeButtonTap(postId) {
         if (app._rxLongPressed) { app._rxLongPressed = false; return; }
@@ -2098,6 +2108,7 @@ const app = {
         if (app._currentPage === 'profile' && app._profilePosts) app.renderUserPosts(app._profilePosts);
     },
     confirmDeletePost(postId) {
+        app.closePostPopovers();
         app.showCustomPopup('confirm', 'تأكيد الحذف', 'هل أنت متأكد من حذف هذه القصيدة نهائياً من منصة أشعاري وديوانك؟', () => {
             app.deletePost(postId);
         });
