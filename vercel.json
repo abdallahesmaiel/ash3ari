@@ -1,6 +1,23 @@
 {
   "rewrites": [
-    { "source": "/p/:id", "destination": "/api/poem?id=:id" },
-    { "source": "/u/:id", "destination": "/api/poet?id=:id" }
+    {
+      "source": "/p/:id",
+      "destination": "/api/poem?id=:id"
+    },
+    {
+      "source": "/u/:id",
+      "destination": "/api/poet?id=:id"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
   ]
 }
