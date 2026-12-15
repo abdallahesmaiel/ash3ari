@@ -663,7 +663,7 @@ const app = {
                     ${mine ? `<button class="poem-menu-btn" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>` : ''}
                 </div>
                 <h3 class="post-title">${p.title}</h3>
-                <div class="post-content">${p.content}</div>
+                <div class="post-content">${app.postContentHtml(p)}</div>
                 ${(p.image || p.imageUrl) ? `<img src="${p.image || p.imageUrl}" class="post-image" alt="${p.title || 'قصيدة'}" loading="lazy" decoding="async">` : ''}
 
                 <div class="post-stats">
@@ -931,6 +931,8 @@ const app = {
         app._editingPostId = postId;
         document.getElementById('postTitle').value = post.title || '';
         document.getElementById('postContent').value = post.content || '';
+        app._postTags = Object.assign({}, post.tagged || {});
+        app.renderTagChips();
         const typeSel = document.getElementById('postType');
         if (typeSel && post.type) {
             typeSel.value = post.type;
@@ -959,6 +961,9 @@ const app = {
         document.getElementById('addPostModal').classList.remove('active');
         document.getElementById('postTitle').value = '';
         document.getElementById('postContent').value = '';
+        app._postTags = {};
+        app.renderTagChips();
+        const tp = document.getElementById('tagPicker'); if (tp) tp.classList.remove('show');
         app.clearPostImage();
     },
     async previewPostImage(input) {
@@ -977,6 +982,78 @@ const app = {
         }
         if (box) box.classList.remove('loading');
         app.imageProcessing = false;
+    },
+    // ============ الإشارة لأصدقاء في المنشور ============
+    openTagPicker() {
+        app._postTags = app._postTags || {};
+        const picker = document.getElementById('tagPicker');
+        if (picker) picker.classList.toggle('show');
+        app.renderTagPicker();
+    },
+    renderTagPicker() {
+        const list = document.getElementById('tagList');
+        if (!list) return;
+        const q = String((document.getElementById('tagSearch') || {}).value || '').trim().toLowerCase();
+        const friends = app._friends || {};
+        const rows = Object.keys(friends).map(uid => ({ uid: uid, name: String((friends[uid] || {}).name || ''), image: (friends[uid] || {}).image || '' }))
+            .filter(f => f.name && (!q || f.name.toLowerCase().indexOf(q) !== -1));
+        if (!rows.length) {
+            list.innerHTML = '<div class="tag-empty">' + (Object.keys(friends).length ? 'مفيش اسم بالشكل ده.' : 'لسه مفيش أصدقاء. ابعت طلب صداقة الأول.') + '</div>';
+            return;
+        }
+        const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIHZpZXdib3g9IjAgMCAzMCAzMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxNSIgY3k9IjE1IiByPSIxNSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
+        list.innerHTML = rows.slice(0, 40).map(f =>
+            '<div class="tag-item" onclick="app.pickTag(\'' + f.uid + '\')">' +
+                '<img src="' + app.escapeHtml(f.image || dImg) + '" alt="" onerror="this.src=\'' + dImg + '\'">' +
+                '<span>' + app.escapeHtml(f.name) + '</span>' +
+            '</div>').join('');
+    },
+    pickTag(uid) {
+        const f = (app._friends || {})[uid] || {};
+        const name = String(f.name || '').trim();
+        if (!uid || !name) return;
+        app._postTags = app._postTags || {};
+        app._postTags[uid] = name;
+        const ta = document.getElementById('postContent');
+        if (ta) {
+            const tag = '@' + name;
+            if (ta.value.indexOf(tag) === -1) {
+                ta.value = ta.value.replace(/\s+$/, '');
+                ta.value = (ta.value ? ta.value + ' ' : '') + tag + ' ';
+                ta.focus();
+                ta.selectionStart = ta.selectionEnd = ta.value.length;
+            }
+        }
+        const picker = document.getElementById('tagPicker');
+        if (picker) picker.classList.remove('show');
+        const search = document.getElementById('tagSearch');
+        if (search) search.value = '';
+        app.renderTagChips();
+    },
+    removeTag(uid) {
+        if (app._postTags) delete app._postTags[uid];
+        app.renderTagChips();
+    },
+    renderTagChips() {
+        const box = document.getElementById('tagChips');
+        if (!box) return;
+        const tags = app._postTags || {};
+        box.innerHTML = Object.keys(tags).map(uid =>
+            '<span class="tag-chip">' + app.escapeHtml(tags[uid]) +
+            '<button type="button" onclick="app.removeTag(\'' + uid + '\')" aria-label="شيل">×</button></span>').join('');
+    },
+    // النص مع إبراز الأسماء اللي اتشار ليها
+    postContentHtml(p) {
+        let html = app.escapeHtml(p && p.content != null ? p.content : '');
+        const tagged = (p && p.tagged) || {};
+        Object.keys(tagged).forEach(uid => {
+            const name = String(tagged[uid] || '').trim();
+            if (!name) return;
+            const needle = app.escapeHtml('@' + name);
+            const chip = '<span class="mention" onclick="event.stopPropagation();app.openPoet(\'' + uid + '\')">@' + app.escapeHtml(name) + '</span>';
+            html = html.split(needle).join(chip);
+        });
+        return html;
     },
     async publishPost() {
         const title = document.getElementById('postTitle').value.trim();
@@ -1003,7 +1080,7 @@ const app = {
                 }
             }
             if (app._editingPostId) {
-                const upd = { title: title, type: type, content: content, editedAt: Date.now() };
+                const upd = { title: title, type: type, content: content, tagged: (app._postTags && Object.keys(app._postTags).length) ? app._postTags : null, editedAt: Date.now() };
                 if (imageFields.imageUrl) { upd.imageUrl = imageFields.imageUrl; upd.image = ''; upd.imagePublicId = imageFields.imagePublicId || ''; }
                 await db.ref('posts/' + app._editingPostId).update(upd);
                 app._editingPostId = null;
@@ -1021,6 +1098,7 @@ const app = {
                 title: title,
                 type: type,
                 content: content,
+                tagged: (app._postTags && Object.keys(app._postTags).length) ? app._postTags : null,
                 ...imageFields,
                 likesCount: 0,
                 commentsCount: 0,
