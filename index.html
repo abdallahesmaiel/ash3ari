@@ -18,6 +18,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://pump-station-system.firebaseapp.com" crossorigin>
+    <link rel="preconnect" href="https://pump-station-system-default-rtdb.asia-southeast1.firebasedatabase.app" crossorigin>
+    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin>
+    <link rel="dns-prefetch" href="https://res.cloudinary.com">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Amiri:wght@400;700&family=Scheherazade+New:wght@400;700&family=Reem+Kufi:wght@700&family=El+Messiri:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="icons.css">
     <style>
@@ -474,6 +477,9 @@
         .chat-head .hinfo { flex: 1; min-width: 0; }
         .chat-head .hinfo strong { display: block; font-size: 14px; color: var(--primary-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .chat-head .hinfo span { display: block; font-size: 11px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-head .chat-more { flex: none; width: 34px; height: 34px; border-radius: 50%; border: none; background: #f3e6d8; color: var(--primary); font-size: 15px; }
+        .chat-blocked { display: none; align-items: center; gap: 8px; justify-content: center; background: #fff4f2; color: #b3261e; border: 1px solid #f6d3ce; border-radius: 12px; padding: 9px 12px; font-size: 12.5px; font-weight: 700; margin-bottom: 8px; }
+        .chat-blocked.show { display: flex; }
         .chat-msgs { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 2px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
         .chat-inner { display: flex; flex-direction: column; min-height: 100%; justify-content: flex-end; }
         .chat-msgs::-webkit-scrollbar { width: 6px; }
@@ -860,7 +866,9 @@
             <button class="back" onclick="app.navigate('chats')"><i class="fas fa-angle-left" style="transform:rotate(180deg);"></i></button>
             <div id="chatAvatar"></div>
             <div class="hinfo"><strong id="chatTitle"></strong><span id="chatMembers"></span></div>
+            <button class="chat-more" onclick="app.chatMenu(event)" title="خيارات"><i class="fas fa-ellipsis-vertical"></i></button>
     </div>
+    <div class="chat-blocked" id="chatBlocked"></div>
         <div class="chat-msgs" id="chatMsgs"><div class="chat-inner" id="chatInner"></div></div>
         <div class="chat-foot">
         <div class="chat-rec" id="chatRec">
@@ -1524,11 +1532,13 @@ const app = {
         document.getElementById('page-login').classList.remove('active');
         document.getElementById('mainTopBar').style.display = 'flex';
         document.getElementById('bottomNav').style.display = 'flex';
+        app.startGlobalPresence();
     },
 
     async logout() {
         app.closeMenu();
         app.stopChatAll();
+        app.stopGlobalPresence();
         if (app._chatIndexRef) { try { app._chatIndexRef.off(); } catch(e) {} app._chatIndexRef = null; }
         app._chatIndex = {}; app._chatCid = null; app._chatMeta = {};
         await auth.signOut();
@@ -3349,6 +3359,7 @@ const app = {
         const me = (app.currentUser || {}).uid;
         return Object.keys(list).filter(cid => {
             const c = list[cid] || {};
+            if (c.muted || c.hidden) return false;
             return c.senderId && c.senderId !== me && Number(c.previewAt || 0) > Number(c.lastReadAt || 0);
         }).length;
     },
@@ -3359,7 +3370,7 @@ const app = {
         if (badge) { badge.textContent = n; badge.style.display = n ? 'inline-flex' : 'none'; }
         if (!wrap) return;
         const list = app._chatIndex || {};
-        const rows = Object.keys(list).map(cid => Object.assign({ cid: cid }, list[cid] || {}));
+        const rows = Object.keys(list).map(cid => Object.assign({ cid: cid }, list[cid] || {})).filter(c => !c.hidden);
         rows.sort((a, b) => (Number(b.previewAt) || 0) - (Number(a.previewAt) || 0));
         if (!rows.length) {
             wrap.innerHTML = '<div class="chat-empty"><i class="fas fa-comment-slash" style="font-size:26px;color:var(--secondary);"></i><br>لسه مفيش رسائل.<br>افتح صفحة شاعر أو صاحبك من قائمة الأصدقاء وابدأ من زرار «مراسلة».</div>';
@@ -3411,6 +3422,16 @@ const app = {
             Object.keys(members).forEach((uid, i) => { app._chatMeta.members[uid] = names[i] || ''; });
             paint();
         }).catch(() => {});
+        app._theirBlocks = app._theirBlocks || {};
+        if (app._chatMeta.type !== 'group') {
+            const other = app.chatOtherUids()[0];
+            app.watchOtherPresence(other);
+            app.refreshTheirBlock(other);
+        } else {
+            app.watchOtherPresence(null);
+        }
+        try { app._chatCleared = app._chatCleared || {}; const savedClear = Number(localStorage.getItem('ash3ari_cleared_' + cid) || 0); if (savedClear) app._chatCleared[cid] = savedClear; } catch (e) {}
+        app.applyChatBlockedUI();
         app.startChatPresence(cid);
         app.listenChatMeta(cid);
         app.listenChatMessages(cid);
@@ -3749,10 +3770,10 @@ const app = {
         const typ = Number((app._chatTyping || {})[other] || 0);
         if (typ && Date.now() - typ < 7000) { el.textContent = 'يكتب الآن...'; el.className = 'typing'; return; }
         el.className = '';
-        const p = (app._chatPresence || {})[other];
+        const p = app._otherPresence || (app._chatPresence || {})[other];
         if (p && p.online) { el.textContent = 'متصل الآن'; return; }
-        if (p && p.at) { el.textContent = 'كان متصل منذ ' + app.agoText(p.at); return; }
-        el.textContent = '';
+        if (p && p.at) { el.textContent = 'آخر ظهور ' + app.agoText(p.at); return; }
+        el.textContent = 'مش متصل';
     },
     chatTickHtml(m) {
         if (!m || m.senderId !== (app.currentUser || {}).uid) return '';
@@ -3816,6 +3837,9 @@ const app = {
         if (!rows.length) { box.innerHTML = '<div class="chat-empty">لسه مفيش رسائل هنا. اكتب أول رسالة.</div>'; return; }
         const me = app.currentUser.uid;
         const isGroup = (app._chatMeta || {}).type === 'group';
+        const clearedAt = (app._chatCleared || {})[app._chatCid] || 0;
+        if (clearedAt) rows = rows.filter(m => Number(m.createdAt || 0) > clearedAt);
+        if (!rows.length) { box.innerHTML = '<div class="chat-empty">لسه مفيش رسائل هنا. اكتب أول رسالة.</div>'; return; }
         box.innerHTML = rows.map(m => {
             const mine = m.senderId === me;
             const who = (isGroup && !mine && m.senderName) ? '<span class="mwho">' + app.escapeHtml(m.senderName) + '</span>' : '';
@@ -3854,7 +3878,165 @@ const app = {
         const n = Math.max(0, Math.round(Number(sec) || 0));
         return Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2);
     },
-    onChatAction() {
+    // ===== الحضور: متصل الآن / آخر ظهور =====
+    startGlobalPresence() {
+        const me = app.currentUser && app.currentUser.uid;
+        if (!me) return;
+        app.stopGlobalPresence();
+        const ref = db.ref('users/' + me + '/presence');
+        app._presenceRef = ref;
+        const arm = () => {
+            ref.set({ online: true, at: firebase.database.ServerValue.TIMESTAMP }).catch(() => {});
+            ref.onDisconnect().set({ online: false, at: firebase.database.ServerValue.TIMESTAMP }).catch(() => {});
+        };
+        arm();
+        app._presenceConn = db.ref('.info/connected');
+        app._presenceConn.on('value', s => { if (s.val() === true) arm(); });
+        if (app._presenceBeat) clearInterval(app._presenceBeat);
+        app._presenceBeat = setInterval(() => { if (document.visibilityState !== 'hidden') arm(); }, 60000);
+        app.loadBlocks();
+    },
+    stopGlobalPresence() {
+        try {
+            if (app._presenceRef) { app._presenceRef.onDisconnect().cancel(); app._presenceRef.set({ online: false, at: firebase.database.ServerValue.TIMESTAMP }); }
+        } catch (e) {}
+        if (app._presenceConn) { try { app._presenceConn.off(); } catch (e) {} app._presenceConn = null; }
+        if (app._presenceBeat) { clearInterval(app._presenceBeat); app._presenceBeat = null; }
+        app._presenceRef = null;
+    },
+    watchOtherPresence(otherUid) {
+        if (app._otherPresenceRef) { try { app._otherPresenceRef.off(); } catch (e) {} app._otherPresenceRef = null; }
+        app._otherPresence = null;
+        if (!otherUid) return;
+        const ref = db.ref('users/' + otherUid + '/presence');
+        app._otherPresenceRef = ref;
+        ref.on('value', s => { app._otherPresence = s.val() || null; app.paintChatHeader(); });
+    },
+    loadBlocks() {
+        const me = app.currentUser && app.currentUser.uid;
+        if (!me) return;
+        if (app._blocksRef) { try { app._blocksRef.off(); } catch (e) {} }
+        app._blocksRef = db.ref('users/' + me + '/blocks');
+        app._blocksRef.on('value', s => {
+            app._myBlocks = s.val() || {};
+            if (app._currentPage === 'chat') app.applyChatBlockedUI();
+            app.renderChatList();
+        });
+    },
+    async chatBlockState() {
+        const me = app.currentUser && app.currentUser.uid;
+        const other = app.chatOtherUids()[0];
+        if (!me || !other) return null;
+        if ((app._myBlocks || {})[other]) return 'me';
+        if (app._theirBlocks === undefined) app._theirBlocks = {};
+        if (app._theirBlocks[other]) return 'them';
+        return null;
+    },
+    async refreshTheirBlock(otherUid) {
+        if (!otherUid) return;
+        app._theirBlocks = app._theirBlocks || {};
+        try {
+            const snap = await db.ref('users/' + otherUid + '/blocks/' + app.currentUser.uid).once('value');
+            app._theirBlocks[otherUid] = !!snap.exists();
+        } catch (e) {}
+        app.applyChatBlockedUI();
+    },
+    applyChatBlockedUI() {
+        const banner = document.getElementById('chatBlocked');
+        const input = document.getElementById('chatInput');
+        const act = document.getElementById('chatSend');
+        const att = document.getElementById('chatAttach');
+        if (!banner) return;
+        const other = app.chatOtherUids()[0];
+        const mine = !!(other && (app._myBlocks || {})[other]);
+        const theirs = !!(other && (app._theirBlocks || {})[other]);
+        if (mine || theirs) {
+            banner.textContent = mine ? 'إنت حاظر المستخدم ده. الرسايل مش هتتبعت لحد ما تلغي الحظر.' : 'المستخدم ده حاظرك، مش هتقدر تبعتله رسايل.';
+            banner.classList.add('show');
+            if (input) { input.disabled = true; input.placeholder = 'مش متاح'; }
+            if (act) act.disabled = true;
+            if (att) att.disabled = true;
+        } else {
+            banner.classList.remove('show');
+            if (input) { input.disabled = false; input.placeholder = 'مراسلة'; }
+            if (act) act.disabled = false;
+            if (att) att.disabled = false;
+        }
+    },
+    chatMenu(ev) {
+        if (ev) ev.stopPropagation();
+        const menu = document.getElementById('chatMenu');
+        if (!menu) return;
+        const isGroup = (app._chatMeta || {}).type === 'group';
+        const other = app.chatOtherUids()[0];
+        const muted = !!((app._chatIndex || {})[app._chatCid] || {}).muted;
+        const blocked = !!(other && (app._myBlocks || {})[other]);
+        const items = [];
+        items.push({ k: 'mute', icon: muted ? 'fa-bell' : 'fa-bell-slash', text: muted ? 'تشغيل الإشعارات' : 'كتم الإشعارات' });
+        if (!isGroup && other) items.push({ k: 'block', icon: blocked ? 'fa-circle-check' : 'fa-ban', text: blocked ? 'إلغاء الحظر' : 'حظر المستخدم', danger: !blocked });
+        items.push({ k: 'clear', icon: 'fa-broom', text: 'مسح المحادثة من عندي' });
+        if (isGroup) items.push({ k: 'leave', icon: 'fa-right-from-bracket', text: 'الخروج من المجموعة', danger: true });
+        else items.push({ k: 'delete', icon: 'fa-trash-can', text: 'حذف المحادثة', danger: true });
+        menu.innerHTML = items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.chatMenuPick(\'' + it.k + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
+        const r = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : { right: window.innerWidth - 10, bottom: 60 };
+        menu.style.left = Math.max(8, Math.min(window.innerWidth - 190, r.right - 180)) + 'px';
+        menu.style.top = Math.min(window.innerHeight - 230, r.bottom + 6) + 'px';
+        menu.classList.add('show');
+        const close = (e) => { if (!menu.contains(e.target)) { menu.classList.remove('show'); document.removeEventListener('click', close, true); } };
+        setTimeout(() => document.addEventListener('click', close, true), 10);
+    },
+    async chatMenuPick(kind) {
+        const menu = document.getElementById('chatMenu');
+        if (menu) menu.classList.remove('show');
+        const cid = app._chatCid, me = app.currentUser && app.currentUser.uid;
+        if (!cid || !me) return;
+        const other = app.chatOtherUids()[0];
+        if (kind === 'mute') {
+            const muted = !!((app._chatIndex || {})[cid] || {}).muted;
+            await db.ref('userConversations/' + me + '/' + cid + '/muted').set(!muted).catch(() => {});
+            app.showCustomPopup('success', muted ? 'الإشعارات رجعت' : 'المحادثة اتكتمت', muted ? 'هتوصلك إشعارات المحادثة دي تاني.' : 'مش هتشوف عدّاد ولا إشعار من المحادثة دي جوه التطبيق.');
+            return;
+        }
+        if (kind === 'block') {
+            if (!other) return;
+            const blocked = !!(app._myBlocks || {})[other];
+            if (blocked) { await db.ref('users/' + me + '/blocks/' + other).remove().catch(() => {}); }
+            else { await db.ref('users/' + me + '/blocks/' + other).set({ at: Date.now(), name: (app._chatMeta || {}).title || '' }).catch(() => {}); }
+            app.applyChatBlockedUI();
+            app.showCustomPopup('success', blocked ? 'اتلغى الحظر' : 'اتحظر', blocked ? 'تقدر تكلمه تاني.' : 'مش هتقدر تبعتله رسايل لحد ما تلغي الحظر.');
+            return;
+        }
+        if (kind === 'clear') {
+            app._chatCleared = app._chatCleared || {};
+            app._chatCleared[cid] = Date.now();
+            try { localStorage.setItem('ash3ari_cleared_' + cid, String(app._chatCleared[cid])); } catch (e) {}
+            app.renderChatMessages(Object.keys(app._chatRows || {}).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
+            await db.ref('userConversations/' + me + '/' + cid).update({ preview: '', previewAt: 0, senderId: '' }).catch(() => {});
+            app.showCustomPopup('success', 'اتمسحت', 'المحادثة فضيت عندك إنت بس، ورسايل الطرف التاني زي ما هي عنده.');
+            return;
+        }
+        if (kind === 'delete') {
+            await db.ref('userConversations/' + me + '/' + cid).update({ hidden: true }).catch(() => {});
+            app._chatCid = null;
+            app.navigate('chats');
+            app.showCustomPopup('success', 'اتشالت من القائمة', 'المحادثة اختفت من عندك. لو وصلك منها رسالة جديدة هترجع تظهر.');
+            return;
+        }
+        if (kind === 'leave') {
+            await db.ref('conversations/' + cid + '/members/' + me).remove().catch(() => {});
+            await db.ref('userConversations/' + me + '/' + cid).remove().catch(() => {});
+            app._chatCid = null;
+            app.navigate('chats');
+            app.showCustomPopup('success', 'خرجت من المجموعة', 'مش هتوصلك رسايلها تاني.');
+            return;
+        }
+    },
+    async onChatAction() {
+        const state = await app.chatBlockState();
+        if (state) {
+            app.showCustomPopup('error', state === 'me' ? 'إنت حاظره' : 'مش قادر تبعت', state === 'me' ? 'لغي الحظر من الثلاث نقاط فوق عشان تكلمه.' : 'المستخدم ده حاظرك، فمش هتقدر تبعتله رسايل.');
+            return;
+        }
         const input = document.getElementById('chatInput');
         const hasText = input && (input.value || '').trim().length > 0;
         if (hasText) { app.sendChatMessage(); return; }
@@ -4421,5 +4603,6 @@ window.onload = () => {
 };
 </script>
 <div class="poem-menu" id="poemMenu"></div>
+<div class="poem-menu" id="chatMenu"></div>
 </body>
 </html>
