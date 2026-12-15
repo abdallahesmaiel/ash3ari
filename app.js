@@ -3807,7 +3807,7 @@ const app = {
             '<button type="button" class="fwd-row" onclick="app.forwardMsgTo(\'' + f.uid + '\')">' +
                 '<img src="' + app.escapeHtml(f.image || dImg) + '" alt="">' +
                 '<span>' + app.escapeHtml(f.name) + '</span>' +
-                '<i class="fas fa-chevron-left"></i>' +
+                '<i class="fas fa-angle-left"></i>' +
             '</button>').join('');
     },
     async forwardMsgTo(otherUid) {
