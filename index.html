@@ -107,10 +107,8 @@
         .post-header img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2.5px solid var(--gold); box-shadow: var(--shadow-sm); }
         .post-header .info { flex: 1; }
         .post-header .info .name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; color: var(--dark); }
-        .verified-badge { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; background: #1877F2; border-radius: 50%; flex: none; vertical-align: -2px; margin-inline-start: 4px; }
-        .verified-badge svg { width: 9px; height: 9px; display: block; }
+        .verified-badge { width: 15px; height: 15px; display: inline-block; flex: none; vertical-align: -2px; margin-inline-start: 4px; overflow: visible; }
         .verified-badge.lg { width: 19px; height: 19px; vertical-align: -3px; }
-        .verified-badge.lg svg { width: 12px; height: 12px; }
         .post-header .info .type { font-size: 11px; color: var(--primary); background: #fdf5e6; padding: 2px 10px; border-radius: 12px; display: inline-block; margin-top: 4px; font-weight: 600; border: 1px solid rgba(139,69,19,0.1); }
         .post-title { font-family: 'Amiri', serif; font-size: 22px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px; line-height: 1.4; }
         .post-content { font-family: 'Scheherazade New', serif; font-size: 19px; line-height: 2; color: #2d2d2d; white-space: pre-wrap; margin-bottom: 16px; background: #fbf9f6; padding: 15px; border-radius: var(--radius-md); border-right: 4px solid var(--gold); text-align: center; }
@@ -681,6 +679,7 @@
     </style>
 </head>
 <body>
+    <svg width="0" height="0" style="position:absolute;left:-9999px" aria-hidden="true" focusable="false"><symbol id="vbadge" viewBox="0 0 24 24"><g fill="#1877F2"><circle cx="12" cy="12" r="9.4"/><circle cx="12.00" cy="5.20" r="3.7"/><circle cx="16.81" cy="7.19" r="3.7"/><circle cx="18.80" cy="12.00" r="3.7"/><circle cx="16.81" cy="16.81" r="3.7"/><circle cx="12.00" cy="18.80" r="3.7"/><circle cx="7.19" cy="16.81" r="3.7"/><circle cx="5.20" cy="12.00" r="3.7"/><circle cx="7.19" cy="7.19" r="3.7"/></g><path d="M6.2 12.4 L10.1 16.1 L18.0 7.8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
 
 <!-- ============ PROGRESS BAR & TEXT (FACEBOOK STYLE) ============ -->
 <div class="upload-progress-bar" id="progressBar"><div class="fill" id="progressFill"></div></div>
@@ -853,7 +852,7 @@
         <div class="profile-img-container">
             <img class="profile-img" id="poetImg" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==">
         </div>
-        <div class="profile-name"><span id="poetName"></span><span class="verified-badge lg" id="poetBadge" style="display:none;" title="موثّق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 12.4l3.6 3.6 8-8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <div class="profile-name"><span id="poetName"></span><svg class="verified-badge lg" id="poetBadge" style="display:none;" title="موثّق" aria-hidden="true"><use href="#vbadge"/></svg></div>
         <div class="profile-stats">
             <div class="stat"><div class="num" id="poetPostsCount">0</div><div class="label">قصيدة</div></div>
             <div class="stat"><div class="num" id="poetLikes">0</div><div class="label">تفاعل وإعجاب</div></div>
@@ -952,7 +951,7 @@
             <img class="profile-img" id="profileImg" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==">
             <button class="change-photo" onclick="app.changePhoto()"><i class="fas fa-camera"></i></button>
         </div>
-        <div class="profile-name"><span id="profileName"></span><span class="verified-badge lg" id="profileBadge" style="display:none;" title="موثّق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 12.4l3.6 3.6 8-8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <div class="profile-name"><span id="profileName"></span><svg class="verified-badge lg" id="profileBadge" style="display:none;" title="موثّق" aria-hidden="true"><use href="#vbadge"/></svg></div>
         <div class="profile-email" id="profileEmail"></div>
         <div class="profile-stats">
             <div class="stat"><div class="num" id="postsCount">0</div><div class="label">قصيدة</div></div>
@@ -978,7 +977,7 @@
 <div class="page" id="page-verification">
     <div class="container">
         <div class="verif-card" id="verifForm">
-            <div class="icon-circle"><span class="verified-badge lg" style="width:34px;height:34px;margin:0;box-shadow:none;"><svg viewBox="0 0 24 24" style="width:20px;height:20px;"><path d="M6.2 12.4l3.6 3.6 8-8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+            <div class="icon-circle"><svg class="verified-badge lg" style="width:34px;height:34px;margin:0;" aria-hidden="true"><use href="#vbadge"/></svg></div>
             <h2 style="font-family:Amiri; color:var(--primary-dark); font-weight:700;">توثيق الحساب</h2>
             <p style="color:var(--gray); font-size:13px; margin-bottom:16px;">التوثيق معناه إن اسمك يبان ومعاه العلامة الزرقاء في حسابك وقصايدك وتعليقاتك وردودك، وده بيساعد الناس تعرف إنك الشاعر الحقيقي صاحب القصيدة.</p>
             <div class="verif-steps">
@@ -2543,7 +2542,7 @@ const app = {
         const known = app._verifiedByUid || {};
         const on = uid ? (known[uid] === true) : !!fallback;
         if (!on) return '';
-        return ' <span class="verified-badge" title="موثّق">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 12.4l3.6 3.6 8-8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '</span>';
+        return ' <svg class="verified-badge" title="موثّق" aria-hidden="true"><use href="#vbadge"/></svg>';
     },
     ensureVerifiedMap() {
         if (app._verifiedByUid) return;
@@ -4738,7 +4737,7 @@ const app = {
             const form = document.getElementById('verifForm');
             const statusWrap = document.getElementById('verifStatus');
             if (!form || !statusWrap) return;
-            const badge = '<span class="verified-badge lg" style="margin:0">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 12.4l3.6 3.6 8-8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '</span>';
+            const badge = '<svg class="verified-badge lg" style="margin:0" aria-hidden="true"><use href="#vbadge"/></svg>';
             const name = app.escapeHtml(app.currentUser.username || 'اسمك');
             if (!snap.exists()) {
                 if (app.currentUser.verified) {
