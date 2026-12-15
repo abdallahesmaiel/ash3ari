@@ -107,7 +107,10 @@
         .post-header img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2.5px solid var(--gold); box-shadow: var(--shadow-sm); }
         .post-header .info { flex: 1; }
         .post-header .info .name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; color: var(--dark); }
-        .verified-badge { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; background: var(--blue-verified); border-radius: 50%; color: white; font-size: 10px; }
+        .verified-badge { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; background: var(--blue-verified); border-radius: 50%; flex: none; vertical-align: middle; margin-inline-start: 3px; box-shadow: 0 0 0 1px rgba(255,255,255,.6); }
+        .verified-badge svg { width: 10px; height: 10px; display: block; }
+        .verified-badge.lg { width: 20px; height: 20px; }
+        .verified-badge.lg svg { width: 12.5px; height: 12.5px; }
         .post-header .info .type { font-size: 11px; color: var(--primary); background: #fdf5e6; padding: 2px 10px; border-radius: 12px; display: inline-block; margin-top: 4px; font-weight: 600; border: 1px solid rgba(139,69,19,0.1); }
         .post-title { font-family: 'Amiri', serif; font-size: 22px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px; line-height: 1.4; }
         .post-content { font-family: 'Scheherazade New', serif; font-size: 19px; line-height: 2; color: #2d2d2d; white-space: pre-wrap; margin-bottom: 16px; background: #fbf9f6; padding: 15px; border-radius: var(--radius-md); border-right: 4px solid var(--gold); text-align: center; }
@@ -319,7 +322,11 @@
         .upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
         .upload-area i { font-size: 36px; color: var(--gold); margin-bottom: 8px; display: block; }
         .preview-img { max-width: 100%; max-height: 200px; border-radius: var(--radius-md); margin-top: 12px; display: none; box-shadow: var(--shadow-md); border: 2px solid white; }
-        .status-card { padding: 20px; border-radius: var(--radius-lg); text-align: center; margin-top: 16px; box-shadow: var(--shadow-sm); }
+        .verif-steps { text-align: right; margin: 0 0 18px; display: flex; flex-direction: column; gap: 10px; }
+        .verif-step { display: flex; gap: 10px; align-items: flex-start; background: #fbf7f1; border: 1px solid #f0e6d8; border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: var(--dark); line-height: 1.7; }
+        .verif-step .vs-num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+        .status-card { padding: 22px; border-radius: var(--radius-lg); text-align: center; margin-top: 16px; box-shadow: var(--shadow-sm); }
+        .status-card .badge-preview { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; margin-bottom: 6px; }
         .status-card i { font-size: 36px; margin-bottom: 10px; display: block; }
         .status-card h3 { font-family: 'Amiri', serif; font-size: 20px; margin-bottom: 4px; }
         .status-card.pending { background: #FEF3C7; border: 2px solid #F59E0B; color: #92400E; }
@@ -830,7 +837,7 @@
         <div class="profile-img-container">
             <img class="profile-img" id="poetImg" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==">
         </div>
-        <div class="profile-name"><span id="poetName"></span><span class="verified-badge" id="poetBadge" style="display:none;"><i class="fas fa-check"></i></span></div>
+        <div class="profile-name"><span id="poetName"></span><span class="verified-badge lg" id="poetBadge" style="display:none;" title="موثّق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
         <div class="profile-stats">
             <div class="stat"><div class="num" id="poetPostsCount">0</div><div class="label">قصيدة</div></div>
             <div class="stat"><div class="num" id="poetLikes">0</div><div class="label">تفاعل وإعجاب</div></div>
@@ -928,7 +935,7 @@
             <img class="profile-img" id="profileImg" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==">
             <button class="change-photo" onclick="app.changePhoto()"><i class="fas fa-camera"></i></button>
         </div>
-        <div class="profile-name"><span id="profileName"></span><span class="verified-badge" id="profileBadge" style="display:none;"><i class="fas fa-check"></i></span></div>
+        <div class="profile-name"><span id="profileName"></span><span class="verified-badge lg" id="profileBadge" style="display:none;" title="موثّق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
         <div class="profile-email" id="profileEmail"></div>
         <div class="profile-stats">
             <div class="stat"><div class="num" id="postsCount">0</div><div class="label">قصيدة</div></div>
@@ -954,17 +961,24 @@
 <div class="page" id="page-verification">
     <div class="container">
         <div class="verif-card" id="verifForm">
-            <div class="icon-circle"><i class="fas fa-circle-check"></i></div>
-            <h2 style="font-family:Amiri; color:var(--primary-dark); font-weight:700;">طلب توثيق ديوان الشاعر</h2>
-            <p style="color:var(--gray); font-size:13px; margin-bottom:20px;">قم برفع وثيقة رسمية تؤكد هويتك الأدبية أو الشخصية للحصول على شارة التوثيق الزرقاء.</p>
+            <div class="icon-circle"><span class="verified-badge lg" style="width:34px;height:34px;margin:0;box-shadow:none;"><svg viewBox="0 0 24 24" style="width:20px;height:20px;"><path d="M4.5 12.5l4.6 4.6L19.5 6.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+            <h2 style="font-family:Amiri; color:var(--primary-dark); font-weight:700;">توثيق الحساب</h2>
+            <p style="color:var(--gray); font-size:13px; margin-bottom:16px;">التوثيق معناه إن اسمك يبان ومعاه العلامة الزرقاء في حسابك وقصايدك وتعليقاتك وردودك، وده بيساعد الناس تعرف إنك الشاعر الحقيقي صاحب القصيدة.</p>
+            <div class="verif-steps">
+                <div class="verif-step"><span class="vs-num">1</span><span>ارفع صورة واضحة من بطاقة الرقم القومي أو جواز السفر، أو وثيقة رسمية باسمك.</span></div>
+                <div class="verif-step"><span class="vs-num">2</span><span>اكتب سطر أو سطرين عن دواوينك أو حسابك الأدبي (اختياري).</span></div>
+                <div class="verif-step"><span class="vs-num">3</span><span>بنراجع الطلب بإيدينا، وعادةً بنرد في أقرب وقت. لو اتقبل بقت العلامة الزرقاء ظاهرة على طول.</span></div>
+            </div>
             <div class="upload-area" onclick="document.getElementById('idImage').click()">
                 <i class="fas fa-address-card"></i>
-                <p style="font-size:13px; font-weight:600;">اضغط هنا لاختيار أو تصوير بطاقة الهوية</p>
+                <p style="font-size:13px; font-weight:600;">اضغط لاختيار الصورة أو تصويرها بالكاميرا</p>
+                <p style="font-size:11px; color:var(--gray); margin-top:4px;">صورة واحدة بس، وبتتشال من حسابك لو الطلب اترفض أو اتحذف.</p>
                 <input type="file" id="idImage" accept="image/*" onchange="app.previewIdImage(this)">
             </div>
             <img class="preview-img" id="idPreview">
             <textarea id="verifNotes" style="width:100%; padding:12px; border:2px solid #e5e7eb; border-radius:10px; font-family:Cairo; font-size:13px; min-height:80px; margin-bottom:14px;" placeholder="اكتب نبذة مختصرة عن دواوينك أو أعمالك (اختياري)..."></textarea>
-            <button class="submit-btn" onclick="app.submitVerification()"><i class="fas fa-paper-plane"></i> إرسال وثائق التوثيق</button>
+            <button class="submit-btn" onclick="app.submitVerification()"><i class="fas fa-paper-plane"></i> إرسال طلب التوثيق</button>
+            <p style="font-size:11px; color:var(--gray); margin-top:10px;">الصورة بتشوفها إدارة الموقع بس، ومش بتظهر لأي شاعر تاني.</p>
         </div>
         <div id="verifStatus"></div>
     </div>
@@ -1656,7 +1670,7 @@ const app = {
                     <div class="ph-id">
                         <img src="${p.userImage || dImg}" loading="lazy" decoding="async" onerror="this.src='${dImg}'" role="button" tabindex="0" aria-label="ملف الشاعر" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">
                         <div class="info">
-                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">${p.username}${p.verified ? ' <span class="verified-badge" title="شاعر موثق"><i class="fas fa-check"></i></span>' : ''}</div>
+                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">${p.username}${app.verifiedBadgeHtml(p.userId, p.verified)}</div>
                             <span class="type"><i class="fas fa-tag" style="font-size:10px; margin-left:4px;"></i>${p.type}</span>
                         </div>
                     </div>
@@ -2094,7 +2108,7 @@ const app = {
             '<div class="comment-main">' +
                 '<img src="' + app.escapeHtml(c.userImage || dImg) + '" class="comment-img" loading="lazy" decoding="async" onclick="app.openPoet(\'' + (c.userId || '') + '\')" onerror="this.src=\'' + dImg + '\'">' +
                 '<div class="comment-bubble">' +
-                    '<div class="comment-username" onclick="app.openPoet(\'' + (c.userId || '') + '\')">' + app.escapeHtml(c.username) + '</div>' +
+                    '<div class="comment-username" onclick="app.openPoet(\'' + (c.userId || '') + '\')"><span>' + app.escapeHtml(c.username) + '</span>' + app.verifiedBadgeHtml(c.userId, c.verified) + '</div>' +
                     '<div class="comment-text" id="ctext-' + scope + '-' + c.id + '">' + app.commentTextHtml(c.text, c.mentionNames) + '</div>' +
                     app.commentActionsHtml(postId, c, scope) +
                     thread +
@@ -2243,7 +2257,7 @@ const app = {
         return '<div class="comment-reply-row" id="comment-' + scope + '-' + r.id + '">' +
             '<img src="' + app.escapeHtml(r.userImage || dImg) + '" class="comment-img-sm" loading="lazy" decoding="async" onclick="app.openPoet(\'' + (r.userId || '') + '\')" onerror="this.src=\'' + dImg + '\'">' +
             '<div class="comment-reply-body">' +
-                '<div class="comment-username" onclick="app.openPoet(\'' + (r.userId || '') + '\')">' + app.escapeHtml(r.username) + answered + '</div>' +
+                '<div class="comment-username" onclick="app.openPoet(\'' + (r.userId || '') + '\')"><span>' + app.escapeHtml(r.username) + answered + '</span>' + app.verifiedBadgeHtml(r.userId, r.verified) + '</div>' +
                 '<div class="comment-text" id="ctext-' + scope + '-' + r.id + '">' + app.commentTextHtml(r.text, r.mentionNames) + '</div>' +
                 app.commentActionsHtml(postId, r, scope) +
             '</div>' +
@@ -2251,6 +2265,7 @@ const app = {
     },
     async loadComments(postId, scope) {
         scope = scope || 'feed';
+        app.ensureVerifiedMap();
         const k = scope + ':' + postId;
         if (!app._people && !app._peopleLoading) app._peopleLoading = app.loadPeople();
         if (app._peopleLoading) { try { await app._peopleLoading; } catch(e) {} }
@@ -2453,14 +2468,33 @@ const app = {
             const snap = await db.ref('users').once('value');
             const users = snap.val() || {};
             const byName = {};
+            const verified = {};
             Object.keys(users).forEach(uid => {
                 const u = users[uid] || {};
+                if (u.verified === true) verified[uid] = true;
                 const name = String(u.username || '').trim();
                 if (!name) return;
                 byName[name.toLowerCase()] = { uid: uid, name: name, image: u.profileImage || '' };
             });
             app._people = byName;
+            app._verifiedByUid = verified;
         } catch(e) {}
+    },
+    // شارة التوثيق: من خريطة المستخدمين المحدّثة، ولو مش معروف بنستخدم النسخة المخزنة مع المنشور
+    verifiedBadgeHtml(uid, fallback) {
+        const known = app._verifiedByUid || {};
+        const on = uid ? (known[uid] === true) : !!fallback;
+        if (!on) return '';
+        return ' <span class="verified-badge" title="موثّق">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '</span>';
+    },
+    ensureVerifiedMap() {
+        if (app._verifiedByUid) return;
+        db.ref('users').once('value').then(snap => {
+            const users = snap.val() || {};
+            const verified = {};
+            Object.keys(users).forEach(uid => { if ((users[uid] || {}).verified === true) verified[uid] = true; });
+            app._verifiedByUid = verified;
+        }).catch(() => {});
     },
     async resolveMentions(text) {
         const ids = []; const names = [];
@@ -3323,7 +3357,7 @@ const app = {
                 <div class="search-user-item" style="cursor:pointer;" onclick="app.openPoet('${u.uid || u.userId || ''}')">
                     <img src="${u.profileImage || dImg}" onerror="this.src='${dImg}'">
                     <div class="u-details">
-                        <div class="u-name">${u.username} ${u.verified ? '<span class="verified-badge"><i class="fas fa-check"></i></span>':''}</div>
+                        <div class="u-name">${u.username} ${app.verifiedBadgeHtml(u.uid, u.verified)}</div>
                     </div>
                 </div>
             `).join('');
@@ -4563,16 +4597,39 @@ const app = {
         } catch(err){}
     },
     checkVerifStatus() {
+        if (!app.currentUser) return;
         db.ref(`verifications/${app.currentUser.uid}`).on('value', (snap) => {
             const form = document.getElementById('verifForm');
             const statusWrap = document.getElementById('verifStatus');
-            if(!snap.exists()) { form.style.display='block'; statusWrap.innerHTML=''; return; }
-            
-            form.style.display = 'none'; const v = snap.val();
-            if(v.status === 'pending') { statusWrap.innerHTML=`<div class="status-card pending"><i class="fas fa-hourglass-half"></i><h3>طلبك قيد المراجعة والتدقيق</h3><p>يقوم فريق الإدارة حالياً بمراجعة الوثائق المرفوعة للتأكد من الملكية الأدبية، سيصلك تنبيه فور انتهاء العملية.</p></div>`; }
-            else if(v.status === 'approved') { statusWrap.innerHTML=`<div class="status-card approved"><i class="fas fa-circle-check"></i><h3>تهانينا، تم توثيق ديوانك بالكامل</h3><p>تم اعتماد حسابك كشاعر موثق في المنصة وتظهر الشارة الزرقاء بجانب اسمك في كافة أعمالك.</p></div>`; }
-            else if(v.status === 'rejected') { statusWrap.innerHTML=`<div class="status-card rejected"><i class="fas fa-circle-xmark"></i><h3>عذراً، تم رفض طلب التوثيق</h3><p>السبب: لم تكن المستندات كافية أو واضحة، يمكنك إعادة المحاولة ورفع إثباتات أفضل لاحقاً.</p><button class="btn btn-primary" style="margin-top:14px;" onclick="db.ref('verifications/'+app.currentUser.uid).remove()">تقديم طلب جديد</button></div>`; }
+            if (!form || !statusWrap) return;
+            const badge = '<span class="verified-badge lg" style="margin:0">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '</span>';
+            const name = app.escapeHtml(app.currentUser.username || 'اسمك');
+            if (!snap.exists()) {
+                if (app.currentUser.verified) {
+                    form.style.display = 'none';
+                    statusWrap.innerHTML = '<div class="status-card approved"><div class="badge-preview">' + name + badge + '</div><h3>حسابك موثّق</h3><p>العلامة الزرقاء ظاهرة جنب اسمك في حسابك وقصايدك وتعليقاتك وردودك.</p></div>';
+                } else {
+                    form.style.display = 'block'; statusWrap.innerHTML = '';
+                }
+                return;
+            }
+            form.style.display = 'none';
+            const v = snap.val() || {};
+            if (v.status === 'pending') {
+                statusWrap.innerHTML = '<div class="status-card pending"><i class="fas fa-hourglass-half"></i><h3>طلبك تحت المراجعة</h3><p>وصلنا طلبك وبنراجعه بإيدينا. أول ما يخلص هتلاقي العلامة الزرقاء ظهرت جنب اسمك، ومش محتاج تعمل حاجة تانية.</p><p style="font-size:11.5px; margin-top:8px;">مستني؟ تقدر تكلّم إدارة الموقع من صفحة الرسايل.</p></div>';
+            } else if (v.status === 'approved') {
+                statusWrap.innerHTML = '<div class="status-card approved"><div class="badge-preview">' + name + badge + '</div><h3>تم توثيق حسابك</h3><p>العلامة الزرقاء ظاهرة جنب اسمك في حسابك وقصايدك وتعليقاتك وردودك.</p></div>';
+            } else if (v.status === 'rejected') {
+                const why = v.reason ? app.escapeHtml(v.reason) : 'الصورة مكانتش واضحة أو مش بتأكد اسمك.';
+                statusWrap.innerHTML = '<div class="status-card rejected"><i class="fas fa-circle-xmark"></i><h3>طلب التوثيق اترفض</h3><p>السبب: ' + why + '</p><p style="font-size:11.5px; margin-top:6px;">تقدر تقدم تاني بصورة أوضح في أي وقت.</p><button class="btn btn-primary" style="margin-top:14px;" onclick="app.resetVerification()">تقديم طلب جديد</button></div>';
+            }
         });
+    },
+    resetVerification() {
+        if (!app.currentUser) return;
+        db.ref('verifications/' + app.currentUser.uid).remove().then(() => {
+            app.showCustomPopup('success', 'جاهز لطلب جديد', 'ارفع صورة أوضح وابعت الطلب تاني.');
+        }).catch(() => {});
     },
 
     // ============ لوحة التحكم والتحجيم الإداري ============
