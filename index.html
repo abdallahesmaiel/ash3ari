@@ -106,9 +106,9 @@
         .post-header .poem-menu-btn { flex: none; margin-inline-start: auto; align-self: flex-start; margin-top: -4px; }
         .post-header img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2.5px solid var(--gold); box-shadow: var(--shadow-sm); }
         .post-header .info { flex: 1; }
-        .post-header .info .name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; color: var(--dark); }
-        .verified-badge { width: 15px; height: 15px; display: inline-block; flex: none; vertical-align: -2px; margin-inline-start: 4px; overflow: visible; }
-        .verified-badge.lg { width: 19px; height: 19px; vertical-align: -3px; }
+        .post-header .info .name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 4px; color: var(--dark); }
+        .verified-badge { width: .92em; height: .92em; display: inline-block; flex: none; vertical-align: middle; margin-inline-start: 0; transform: translateY(.04em); overflow: visible; }
+        .verified-badge.lg { width: .8em; height: .8em; vertical-align: middle; }
         .post-header .info .type { font-size: 11px; color: var(--primary); background: #fdf5e6; padding: 2px 10px; border-radius: 12px; display: inline-block; margin-top: 4px; font-weight: 600; border: 1px solid rgba(139,69,19,0.1); }
         .post-title { font-family: 'Amiri', serif; font-size: 22px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px; line-height: 1.4; }
         .post-content { font-family: 'Scheherazade New', serif; font-size: 19px; line-height: 2; color: #2d2d2d; white-space: pre-wrap; margin-bottom: 16px; background: #fbf9f6; padding: 15px; border-radius: var(--radius-md); border-right: 4px solid var(--gold); text-align: center; }
@@ -246,7 +246,7 @@
         .profile-img { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 4px solid white; box-shadow: var(--shadow-lg); }
         .change-photo { position: absolute; bottom: 4px; left: 4px; width: 32px; height: 32px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--primary); border: 2px solid var(--primary); font-size: 13px; box-shadow: var(--shadow-sm); transition: var(--transition); }
         .change-photo:hover { transform: scale(1.1); background: #fdf5e6; }
-        .profile-name { font-family: 'Amiri', serif; font-size: 26px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 5px; }
+        .profile-name { font-family: 'Amiri', serif; font-size: 26px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 5px; }
         .profile-email { font-size: 13px; opacity: 0.8; margin: 6px 0 12px; font-weight: 500; }
         .profile-stats { display: flex; justify-content: center; gap: 40px; margin-top: 16px; background: rgba(255,255,255,0.08); padding: 10px 24px; border-radius: 20px; display: inline-flex; }
         .stat { text-align: center; }
@@ -285,7 +285,7 @@
         .search-user-item:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--secondary); }
         .search-user-item img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold); }
         .search-user-item .u-details { flex: 1; }
-        .search-user-item .u-details .u-name { font-weight: 700; font-size: 14px; color: var(--primary-dark); display: flex; align-items: center; gap: 6px; }
+        .search-user-item .u-details .u-name { font-weight: 700; font-size: 14px; color: var(--primary-dark); display: flex; align-items: center; gap: 4px; }
         .search-user-item .u-details .u-email { font-size: 11px; color: var(--gray); }
         .search-user-item .u-btn { background: var(--gradient-1); color: white; border: none; padding: 6px 12px; border-radius: 14px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: 'Cairo'; }
 
@@ -314,7 +314,7 @@
 
         /* VERIFICATION */
         .verif-card { background: white; border-radius: var(--radius-lg); padding: 30px 24px; box-shadow: var(--shadow-md); text-align: center; border: 1px solid rgba(139,69,19,0.05); }
-        .verif-card .icon-circle { width: 70px; height: 70px; background: var(--gradient-1); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 32px; color: white; margin-bottom: 16px; box-shadow: 0 6px 15px rgba(139,69,19,0.2); }
+        .verif-card .icon-circle { width: 70px; height: 70px; background: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 32px; color: white; margin-bottom: 14px; }
         .upload-area { border: 2.5px dashed #d4a574; border-radius: var(--radius-md); padding: 30px 20px; cursor: pointer; transition: var(--transition); position: relative; margin-bottom: 16px; background: #fafafa; }
         .upload-area:hover { border-color: var(--primary); background: #fdfaf6; }
         .upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
@@ -977,7 +977,7 @@
 <div class="page" id="page-verification">
     <div class="container">
         <div class="verif-card" id="verifForm">
-            <div class="icon-circle"><svg class="verified-badge lg" style="width:34px;height:34px;margin:0;" aria-hidden="true"><use href="#vbadge"/></svg></div>
+            <div class="icon-circle"><svg class="verified-badge lg" style="width:56px;height:56px;margin:0;transform:none;" aria-hidden="true"><use href="#vbadge"/></svg></div>
             <h2 style="font-family:Amiri; color:var(--primary-dark); font-weight:700;">توثيق الحساب</h2>
             <p style="color:var(--gray); font-size:13px; margin-bottom:16px;">التوثيق معناه إن اسمك يبان ومعاه العلامة الزرقاء في حسابك وقصايدك وتعليقاتك وردودك، وده بيساعد الناس تعرف إنك الشاعر الحقيقي صاحب القصيدة.</p>
             <div class="verif-steps">
