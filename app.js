@@ -45,6 +45,15 @@ const app = {
         // زر الرجوع في الموبايل يرجع للصفحة السابقة داخل التطبيق
         window.addEventListener('popstate', (e) => {
             if (!app.currentUser) return;
+            if (app._ovSkip) { app._ovSkip = false; return; }
+            const stack = app._ovStack || [];
+            if (stack.length) {
+                const id = stack.pop();
+                app._ovFromHistory = true;
+                try { app.closeOverlayById(id); } catch (err) {}
+                app._ovFromHistory = false;
+                return;
+            }
             const st = e.state || {};
             // 1) الرجوع يلغي الرد الجاري الأول
             const replying = Object.keys(app._replyTargets || {});
@@ -995,6 +1004,7 @@ const app = {
         app.cmpFillMe();
         document.getElementById('addPostModal').classList.add('active');
         document.body.classList.add('composer-open');
+        app.ovPush('composer');
         app.cmpAutoGrow();
         app.cmpSyncPublish();
         setTimeout(() => { const t = document.getElementById('postTitle'); if (t) t.focus(); }, 150);
@@ -1055,6 +1065,7 @@ const app = {
         menu.style.left = Math.max(8, Math.min(window.innerWidth - 150, r.right - 140)) + 'px';
         menu.style.top = Math.min(window.innerHeight - 110, r.bottom + 6) + 'px';
         menu.classList.add('show');
+        app.ovPush('poemmenu');
         const close = (e) => { if (!menu.contains(e.target)) { menu.classList.remove('show'); document.removeEventListener('click', close, true); } };
         setTimeout(() => document.addEventListener('click', close, true), 10);
     },
@@ -1104,6 +1115,7 @@ const app = {
     closeAddPostModal() {
         document.getElementById('addPostModal').classList.remove('active');
         document.body.classList.remove('composer-open');
+        app.ovPop('composer');
         document.getElementById('postTitle').value = '';
         document.getElementById('postContent').value = '';
         app._postTags = {};
@@ -2268,7 +2280,10 @@ const app = {
     toggleTypeMenu(ev) {
         if (ev) ev.stopPropagation();
         const box = document.getElementById('typeSelect');
-        if (box) box.classList.toggle('open');
+        if (box) {
+            const open = box.classList.toggle('open');
+            if (open) app.ovPush('type'); else app.ovPop('type');
+        }
         if (!app._typeOutsideBound) {
             app._typeOutsideBound = true;
             document.addEventListener('click', () => { const b = document.getElementById('typeSelect'); if (b) b.classList.remove('open'); });
@@ -2283,6 +2298,7 @@ const app = {
         const icoEl = document.querySelector('#typeSelect .type-ico'); if (icoEl) icoEl.className = 'fas ' + ico + ' type-ico';
         document.querySelectorAll('#typeMenu .type-opt').forEach(b => b.classList.toggle('selected', b === btn));
         const box = document.getElementById('typeSelect'); if (box) box.classList.remove('open');
+        app.ovPop('type');
     },
     clearPostImage() {
         app.uploadedPostImageBase64 = '';
@@ -3047,6 +3063,7 @@ const app = {
         stage.innerHTML = '<img src="' + app.escapeHtml(src) + '" alt="">';
         box.classList.add('show');
         box.classList.toggle('multi', app._mvList.length > 1);
+        app.ovPush('media');
         app.paintMvCount();
         app.bindMvSwipe();
     },
@@ -3081,6 +3098,7 @@ const app = {
         const stage = document.getElementById('mvStage');
         if (box) box.classList.remove('show');
         if (stage) stage.innerHTML = '';
+        app.ovPop('media');
     },
     async sendChatFile(input) {
         const file = input.files && input.files[0];
@@ -3283,6 +3301,7 @@ const app = {
         if (mine && fresh && !m.deletedForAll) items.push({ k: 'all', icon: 'fa-trash-can', text: 'حذف عند الجميع', danger: true });
         items.push({ k: 'me', icon: 'fa-circle-xmark', text: 'حذف عندي', danger: !mine });
         menu.innerHTML = items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
+        app.ovPush('msgmenu');
         const r = el.getBoundingClientRect();
         menu.style.left = Math.max(8, Math.min(window.innerWidth - 160, r.left)) + 'px';
         menu.style.top = Math.max(8, Math.min(window.innerHeight - 190, r.top - 6)) + 'px';
@@ -3293,6 +3312,7 @@ const app = {
     msgAction(kind, id) {
         const menu = document.getElementById('msgMenu');
         if (menu) menu.classList.remove('show');
+        app.ovPop('msgmenu');
         if (kind === 'reply') return app.setChatReply(id);
         if (kind === 'fwd') return app.openForward(id);
         if (kind === 'copy') return app.copyMsgText(id);
@@ -3707,12 +3727,14 @@ const app = {
         menu.style.left = Math.max(8, Math.min(window.innerWidth - 190, r.right - 180)) + 'px';
         menu.style.top = Math.min(window.innerHeight - 230, r.bottom + 6) + 'px';
         menu.classList.add('show');
+        app.ovPush('chatmenu');
         const close = (e) => { if (!menu.contains(e.target)) { menu.classList.remove('show'); document.removeEventListener('click', close, true); } };
         setTimeout(() => document.addEventListener('click', close, true), 10);
     },
     async chatMenuPick(kind) {
         const menu = document.getElementById('chatMenu');
         if (menu) menu.classList.remove('show');
+        app.ovPop('chatmenu');
         const cid = app._chatCid, me = app.currentUser && app.currentUser.uid;
         if (!cid || !me) return;
         const other = app.chatOtherUids()[0];
@@ -3935,12 +3957,14 @@ const app = {
         const search = document.getElementById('fwdSearch'); if (search) search.value = '';
         const box = document.getElementById('fwdModal');
         if (box) box.classList.add('active');
+        app.ovPush('fwd');
         app.renderFwdList();
     },
     closeForward() {
         app._fwdMsgId = null;
         const box = document.getElementById('fwdModal');
         if (box) box.classList.remove('active');
+        app.ovPop('fwd');
     },
     renderFwdList() {
         const list = document.getElementById('fwdList');
@@ -4078,6 +4102,32 @@ const app = {
         app.openChat(cid);
     },
 
+    // ===== أوفرلايات بترجع بزرار الرجوع في الموبايل =====
+    ovPush(id) {
+        app._ovStack = app._ovStack || [];
+        if (app._ovStack.indexOf(id) !== -1) return;
+        app._ovStack.push(id);
+        try { history.pushState({ ov: id }, ''); } catch (e) {}
+    },
+    ovPop(id) {
+        const st = app._ovStack || [];
+        const i = st.lastIndexOf(id);
+        if (i === -1) return;
+        st.splice(i, 1);
+        if (app._ovFromHistory) return;
+        app._ovSkip = true;
+        try { history.back(); } catch (e) { app._ovSkip = false; }
+    },
+    closeOverlayById(id) {
+        if (id === 'media') return app.closeMediaViewer();
+        if (id === 'composer') return app.closeAddPostModal();
+        if (id === 'fwd') return app.closeForward();
+        if (id === 'type') { const b = document.getElementById('typeSelect'); if (b) b.classList.remove('open'); return; }
+        if (id === 'msgmenu') { const m = document.getElementById('msgMenu'); if (m) m.classList.remove('show'); return; }
+        if (id === 'chatmenu') { const m = document.getElementById('chatMenu'); if (m) m.classList.remove('show'); return; }
+        if (id === 'poemmenu') { const m = document.getElementById('poemMenu'); if (m) m.classList.remove('show'); return; }
+        if (id === 'attach') { const m = document.getElementById('attachSheet'); if (m) m.classList.remove('show'); return; }
+    },
     // ============ نظام الإشعارات ============
     listenToUnreadNotificationsCount() {
         if(!app.currentUser) return;
