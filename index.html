@@ -556,6 +556,8 @@
         .empty-feed p { font-size: 14px; line-height: 1.8; }
         .new-posts-pill { display: none; position: fixed; top: 66px; left: 50%; transform: translateX(-50%) translateY(-14px); z-index: 95; background: var(--primary); color: #fff; font-family: 'Cairo', sans-serif; font-size: 12.5px; font-weight: 700; padding: 9px 18px; border-radius: 999px; box-shadow: 0 8px 20px rgba(139,69,19,.3); cursor: pointer; transition: opacity .18s ease, transform .18s ease; opacity: 0; }
         .new-posts-pill.show { display: block; opacity: 1; transform: translateX(-50%) translateY(0); }
+        .new-posts-pill .np-num { display: inline-flex; align-items: center; justify-content: center; min-width: 21px; height: 21px; padding: 0 6px; margin-inline-end: 7px; border-radius: 999px; background: #fff; color: var(--primary); font-size: 12.5px; font-weight: 800; line-height: 1; vertical-align: middle; }
+        .new-posts-pill .np-label { vertical-align: middle; }
         .post-skeleton { background: #fff; border-radius: var(--radius-lg); padding: 18px; margin-bottom: 18px; box-shadow: var(--shadow-sm); animation: skpulse 1.2s ease-in-out infinite; }
         .post-skeleton .sk-head { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
         .post-skeleton .sk-av { width: 42px; height: 42px; border-radius: 50%; background: #efe7dd; display: block; }
@@ -1667,7 +1669,10 @@ const app = {
     showNewPill(n) {
         const pill = document.getElementById('newPostsPill');
         if (!pill) return;
-        pill.textContent = n > 1 ? ('فيه ' + n + ' قصايد جديدة — اضغط للعرض') : 'فيه قصيدة جديدة — اضغط للعرض';
+        const num = Number(n) || 0;
+        if (!num) { app.hideNewPill(); return; }
+        // العدد نفسه بيظهر في الشارة، والدوسة بتحدّث الفيد
+        pill.innerHTML = '<span class="np-num">' + num + '</span><span class="np-label">' + (num === 1 ? 'قصيدة جديدة' : 'قصايد جديدة') + '</span>';
         pill.classList.add('show');
     },
     hideNewPill() {
@@ -1684,8 +1689,15 @@ const app = {
         if (app._feedWatch) clearInterval(app._feedWatch);
         app._feedWatch = setInterval(() => {
             if (app._currentPage !== 'home' || document.visibilityState !== 'visible' || !app._renderedTop) return;
+            const testUids = app.TEST_UIDS || [];
             db.ref('posts').orderByChild('timestamp').startAt(app._renderedTop + 1).once('value').then(snap => {
-                const n = snap.numChildren();
+                // قصايد حسابات التجربة مش بتظهر في الفيد، فمش بتتحسب "جديد" هنا كمان
+                let n = 0;
+                snap.forEach(c => {
+                    const v = c.val() || {};
+                    if (testUids.indexOf(v.userId) !== -1) return;
+                    if (Number(v.timestamp || 0) > app._renderedTop) n++;
+                });
                 if (n > 0) app.showNewPill(n); else app.hideNewPill();
             }).catch(() => {});
         }, 5000);
@@ -1824,18 +1836,25 @@ const app = {
         }
     },
 
+    // عدد القراءات: كل حساب بيتحسب مرة واحدة بس لكل قصيدة، مربوط بالـ uid
+    viewCount(v) {
+        if (v == null) return 0;
+        if (typeof v === 'number') return v;
+        if (typeof v === 'object') return Object.keys(v.u || {}).length + (Number(v.a) || 0);
+        return 0;
+    },
     countView(postId) {
         if (!postId) return;
+        const me = app.currentUser;
+        if (!me || !me.uid) return;
         // صاحب القصيدة مش بيتحسب له قراءة على قصيدته
         const post = app.findPost(postId);
-        if (post && app.currentUser && post.userId === app.currentUser.uid) return;
-        // كل متصفح بيتحسب مرة واحدة بس للقصيدة، مش كل فتحة صفحة
-        const key = 'ash3ari_viewed_' + postId;
-        try {
-            if (localStorage.getItem(key)) return;
-            localStorage.setItem(key, '1');
-        } catch(e) { return; }
-        try { db.ref('views/' + postId).transaction(v => (Number(v) || 0) + 1); } catch(e) {}
+        if (post && post.userId === me.uid) return;
+        // مرة واحدة في الجلسة دي عشان مش نكتب نفس الحاجة كل ما القصيدة تظهر
+        app._viewedNow = app._viewedNow || {};
+        if (app._viewedNow[postId]) return;
+        app._viewedNow[postId] = true;
+        db.ref('views/' + postId + '/u/' + me.uid).set(true).then(() => app.loadViews()).catch(() => {});
     },
     observeViews() {
         if (!('IntersectionObserver' in window)) return;
@@ -1854,8 +1873,7 @@ const app = {
         db.ref('views').once('value').then((snap) => {
             app._views = snap.val() || {};
             document.querySelectorAll('[data-views-for]').forEach(el => {
-                const n = Number(app._views[el.getAttribute('data-views-for')] || 0);
-                el.textContent = n;
+                el.textContent = app.viewCount(app._views[el.getAttribute('data-views-for')]);
             });
             app.renderMostRead();
         }).catch(() => {});
@@ -1865,7 +1883,7 @@ const app = {
         if (!box) return;
         const views = app._views || {};
         const list = (app.allPosts || [])
-            .map(p => Object.assign({}, p, { views: Number(views[p.id] || 0) }))
+            .map(p => Object.assign({}, p, { views: app.viewCount(views[p.id]) }))
             .filter(p => p.views > 0)
             .sort((a, b) => b.views - a.views)
             .slice(0, 3);
@@ -3004,7 +3022,7 @@ const app = {
         const openSections = Array.from(wrap.querySelectorAll('.comments-section.open')).map(el => el.id);
         wrap.innerHTML = posts.slice().reverse().map(p => app.postCardHtml(p, 'profile')).join('');
         wrap.querySelectorAll('[data-views-for]').forEach(el => {
-            el.textContent = Number((app._views || {})[el.getAttribute('data-views-for')] || 0);
+            el.textContent = app.viewCount((app._views || {})[el.getAttribute('data-views-for')]);
         });
         openSections.forEach(id => {
             const m = String(id).match(/^comments-profile-(.+)$/);
