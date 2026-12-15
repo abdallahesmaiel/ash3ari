@@ -1120,7 +1120,7 @@ firebase.initializeApp({
 const auth = firebase.auth();
 const db = firebase.database();
 
-const ADMIN_EMAIL = "admin@ash3ari.com";
+const ADMIN_EMAIL = "abdallahalsbrawy1111@gmail.com";
 const PUSH_PUBLIC_KEY = "BLR3sjPyZXsq912qrILhyegtYbYcqDZi0PQpFuAvbCWtjujZGAQazXwFRFqDTF-MdIolwD--fKAJZAszAfw7Q0g";
 
 const app = {
@@ -1529,6 +1529,28 @@ const app = {
         const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxOCIgY3k9IjE4IiByPSIxOCIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
         document.getElementById('userMini').innerHTML = `<img src="${app.currentUser.profileImage || dImg}" onerror="this.src='${dImg}'"><span>${app.currentUser.username}</span>`;
         document.getElementById('adminMenuLink').style.display = (app.currentUser.email === ADMIN_EMAIL) ? 'flex' : 'none';
+        if (app.currentUser.email === ADMIN_EMAIL) app.claimAdminRecord();
+    },
+    // حساب الأدمن بيعرّف نفسه: علامة isAdmin (عشان uid يبقى معروف من غير ما نخزن إيميلات)،
+    // ونسخ الاسم والصورة والعلامة من حساب الأدمن القديم لو الحساب الجديد لسه فاضي.
+    async claimAdminRecord() {
+        const me = app.currentUser;
+        if (!me || !me.uid) return;
+        const upd = { isAdmin: true };
+        if (!me.username || me.username === 'شاعر') upd.username = 'عبدالله اسماعيل';
+        if (!me.profileImage) {
+            try {
+                const old = await db.ref('users/OzSdqhFOXdXKtGmR0CwS4EFZSQ02').once('value');
+                const o = old.val() || {};
+                if (o.profileImage) upd.profileImage = o.profileImage;
+                if (o.username) upd.username = o.username;
+            } catch (e) {}
+        }
+        try { await db.ref('users/' + me.uid).update(upd); Object.assign(app.currentUser, upd); } catch (e) {}
+        // العلامة verified محتاجة الأدمن uid في القواعد؛ لو لسه مش منشور بتترفض وبتتحاول تاني كل دخول
+        if (!me.verified) {
+            try { await db.ref('users/' + me.uid + '/verified').set(true); app.currentUser.verified = true; } catch (e) {}
+        }
     },
 
     showMainUI() {
