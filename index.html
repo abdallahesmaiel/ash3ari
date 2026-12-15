@@ -3940,15 +3940,28 @@ const app = {
         const m = (app._chatRows || {})[id];
         if (!m) return;
         const text = String(m.text || '');
-        const done = () => app.showCustomPopup('success', 'اتنسخت', 'نص الرسالة بقى في الحافظة.');
+        if (!text) { app.showCustomPopup('error', 'مفيش نص', 'الرسالة دي مش نص، فمفيش حاجة تتنسخ.'); return; }
+        const done = () => app.showCustomPopup('success', 'اتنسخت', 'نص الرسالة بقى في الحافظة، تقدر تلزقه في أي مكان.');
+        const oldWay = () => {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.top = '-1000px';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                ta.setSelectionRange(0, text.length);
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return ok;
+            } catch (e) { return false; }
+        };
+        const failed = () => app.showCustomPopup('error', 'النسخ ماحصلش', 'النص: ' + text.slice(0, 140));
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(done).catch(() => app.showCustomPopup('error', 'النسخ ماحصلش', 'جرّب تضغط مطول تاني.'));
-        } else {
-            const ta = document.createElement('textarea');
-            ta.value = text; document.body.appendChild(ta); ta.select();
-            try { document.execCommand('copy'); done(); } catch (e) { app.showCustomPopup('error', 'النسخ ماحصلش', 'جرّب تاني.'); }
-            document.body.removeChild(ta);
-        }
+            navigator.clipboard.writeText(text).then(done).catch(() => { if (oldWay()) done(); else failed(); });
+        } else if (oldWay()) { done(); } else { failed(); }
     },
     async hideMsgForMe(id) {
         const cid = app._chatCid, me = app.currentUser && app.currentUser.uid;
