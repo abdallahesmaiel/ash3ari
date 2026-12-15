@@ -4475,9 +4475,9 @@ const app = {
                 await killIfExists('userConversations/' + uid, 'conversations');
             }
             for (const pid of posts) await kill('posts/' + pid, 'posts');
-            // أي قصيدة تانية لسه متبقية من حساب تجريبي
+            // أي قصيدة تانية لسه متبقية من حساب تجريبي (من غير استعلام محتاج فهرس)
             try {
-                const snap = await db.ref('posts').orderByChild('timestamp').limitToLast(200).once('value');
+                const snap = await db.ref('posts').once('value');
                 const jobs = [];
                 snap.forEach(c => { const v = c.val() || {}; if (uids.indexOf(v.userId) !== -1) jobs.push(kill('posts/' + c.key, 'posts')); });
                 await Promise.all(jobs);
