@@ -1537,7 +1537,8 @@ const app = {
         const me = app.currentUser;
         if (!me || !me.uid) return;
         const upd = { isAdmin: true };
-        if (!me.username || me.username === 'شاعر') upd.username = 'عبدالله اسماعيل';
+        const displayName = 'منصة أشعاري';
+        if (!me.adminNameSet) { upd.username = displayName; upd.adminNameSet = true; }
         if (!me.profileImage) {
             try {
                 const old = await db.ref('users/OzSdqhFOXdXKtGmR0CwS4EFZSQ02').once('value');
@@ -1546,7 +1547,19 @@ const app = {
                 if (o.username) upd.username = o.username;
             } catch (e) {}
         }
-        try { await db.ref('users/' + me.uid).update(upd); Object.assign(app.currentUser, upd); } catch (e) {}
+        try {
+            await db.ref('users/' + me.uid).update(upd);
+            Object.assign(app.currentUser, upd);
+            // اسم الشاعر متخزّن نسخة عند كل صاحب في قائمة أصدقائه، فبنحدّث النسخ دي بالاسم الجديد
+            if (upd.username) {
+                try {
+                    const fr = await db.ref('friends/' + me.uid).once('value');
+                    const list = fr.val() || {};
+                    const jobs = Object.keys(list).map(fuid => db.ref('friends/' + fuid + '/' + me.uid + '/name').set(upd.username).catch(() => {}));
+                    await Promise.all(jobs);
+                } catch (e) {}
+            }
+        } catch (e) {}
         // العلامة verified محتاجة الأدمن uid في القواعد؛ لو لسه مش منشور بتترفض وبتتحاول تاني كل دخول
         if (!me.verified) {
             try { await db.ref('users/' + me.uid + '/verified').set(true); app.currentUser.verified = true; } catch (e) {}
