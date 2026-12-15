@@ -3761,12 +3761,9 @@ const app = {
             upd['userConversations/' + m + '/' + cid + '/senderId'] = me.uid;
             upd['userConversations/' + m + '/' + cid + '/senderName'] = me.username || '';
             upd['userConversations/' + m + '/' + cid + '/previewMsgAt'] = now;
+            // الرسائل مالهاش إشعار في تاب الإشعارات: ليها تابها وعدّادها لوحدها
             if (m === me.uid) return;
             const nid = now + '-' + m.slice(-4);
-            upd['notifications/' + m + '/' + nid] = {
-                type: 'message', fromUser: me.username || '', conversationId: cid,
-                text: preview, read: false, createdAt: new Date(now).toISOString()
-            };
             others.push({ uid: m, nid: nid });
         });
         try { await db.ref().update(upd); } catch (e) {}
@@ -4056,7 +4053,12 @@ const app = {
         db.ref(`notifications/${app.currentUser.uid}`).once('value', (snap) => {
             app.allNotifs = []; const wrap = document.getElementById('notifList');
             if(!snap.exists()) { wrap.innerHTML = '<div class="empty-state"><i class="fas fa-bell-slash"></i><p>صندوق إشعاراتك فارغ تماماً حالياً.</p></div>'; return; }
-            snap.forEach(c => { const v = c.val() || {}; if(!v.type) return; app.allNotifs.push({ id: c.key, ...v }); });
+            snap.forEach(c => {
+                const v = c.val() || {};
+                if(!v.type) return;
+                if(v.type === 'message') return; // إشعارات الرسائل القديمة ماتظهرش هنا
+                app.allNotifs.push({ id: c.key, ...v });
+            });
             app.allNotifs.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
             
             const txts = { post_mention: 'أشار إليك في قصيدة.', message: 'بعتلك رسالة.', comment_like: 'تفاعل مع تعليقك.', friend_request: 'بعتلك طلب صداقة.', friend_accept: 'قبل طلب صداقتك.', reply: 'رد على تعليقك.', mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
