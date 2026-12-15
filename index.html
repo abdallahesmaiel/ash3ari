@@ -3754,7 +3754,7 @@ const app = {
         menu.style.top = Math.max(8, Math.min(window.innerHeight - 190, r.top - 6)) + 'px';
         menu.classList.add('show');
         const close = (e) => { if (!menu.contains(e.target)) { menu.classList.remove('show'); document.removeEventListener('click', close, true); } };
-        setTimeout(() => document.addEventListener('click', close, true), 10);
+        setTimeout(() => document.addEventListener('click', close, true), 400);
     },
     msgAction(kind, id) {
         const menu = document.getElementById('msgMenu');
