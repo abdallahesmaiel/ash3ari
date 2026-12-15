@@ -1,0 +1,153 @@
+// قواعد قاعدة بيانات أشعاري — انشرها زي ما هي من Firebase Console.
+// حسابك الأدمن هو الـ uid اللي تحت (V3w3...). لو غيّرته، بدّله في كل مكان بيظهر فيه.
+
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    // القصايد: قراءة للكل (عشان المشاركة والمعاينة)، وكتابة للي داخل بس.
+    // صاحب القصيدة بس اللي يقدر يمسحها، ومحدش ينشر باسم حد تاني.
+    "posts": {
+      ".read": true,
+      ".indexOn": ["timestamp", "userId"],
+      "$postId": {
+        ".write": "auth != null && (newData.exists() || data.child('userId').val() === auth.uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2')",
+        ".validate": "newData.val() === null || newData.child('userId').val() === data.child('userId').val() || (!data.exists() && newData.child('userId').val() === auth.uid)",
+        "comments": {
+          "$commentId": {
+            ".validate": "newData.val() === null || newData.child('userId').val() === data.child('userId').val() || (!data.exists() && newData.child('userId').val() === auth.uid)"
+          }
+        }
+      }
+    },
+
+    // عدّاد المشاهدات: كل واحد بيسجّل قرايته هو بس.
+    "views": {
+      ".read": true,
+      "$postId": {
+        "u": {
+          "$uid": {
+            ".write": "auth.uid === $uid"
+          }
+        }
+      }
+    },
+
+    // حسابات الشعراء: القراءة للي داخل بس، والتعديل لصاحب الحساب أو للأدمن.
+    // علامة الأدمن وعلامة التوثيق مش بيتكتبوا من صاحب الحساب.
+    "users": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        // ممنوع أي حد يخلي نفسه أدمن.
+        "isAdmin": {
+          ".validate": "newData.val() === data.val() || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'"
+        },
+        // علامة التوثيق بيد الأدمن بس.
+        "verified": {
+          ".validate": "newData.val() === data.val() || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2' || (data.exists() === false && newData.val() === false)"
+        }
+      }
+    },
+
+    // الإشعارات: بتتكتب لصاحبها، وبيقراها هو أو الأدمن.
+    "notifications": {
+      "$uid": {
+        ".read": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2' || (!data.exists() && newData.exists())"
+      }
+    },
+
+    // طلبات التوثيق: صاحبها بيبعت الطلب، والأدمن بس بيوافق وبيقرا الكل.
+    // وحالة الطلب مش بتتغيّر من صاحب الطلب.
+    "verifications": {
+      ".read": "auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        "status": {
+          ".validate": "newData.val() === data.val() || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2' || (!data.exists() && newData.val() === 'pending')"
+        }
+      }
+    },
+
+    // الأصدقاء وطلبات الصداقة: الطرفين بس.
+    "friends": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        "$fuid": {
+          ".write": "auth.uid === $uid || auth.uid === $fuid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'"
+        }
+      }
+    },
+
+    "friendRequests": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        "$from": {
+          ".write": "auth.uid === $from || auth.uid === $uid"
+        }
+      }
+    },
+
+    "friendRequestsSent": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        "$to": {
+          ".write": "auth.uid === $uid || auth.uid === $to"
+        }
+      }
+    },
+
+    // المفضلة: صاحبها بس.
+    "favorites": {
+      "$uid": {
+        ".read": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'"
+      }
+    },
+
+    // إشعارات الموبايل: صاحبها بيكتبها، وأي حد داخل بيقراها عشان يبعت إشعار.
+    "pushSubscriptions": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'"
+      }
+    },
+
+    // الشات: أعضاء المحادثة بس — الرسايل ومؤشرات الكتابة والقراءة.
+    "conversations": {
+      "$cid": {
+        ".read": "auth != null && data.child('members').child(auth.uid).exists()",
+        ".write": "auth != null && (data.child('members').child(auth.uid).exists() || newData.child('members').child(auth.uid).val() === true)"
+      }
+    },
+
+    "messages": {
+      "$cid": {
+        ".read": "auth != null && root.child('conversations').child($cid).child('members').child(auth.uid).exists()",
+        ".write": "auth != null && root.child('conversations').child($cid).child('members').child(auth.uid).exists()"
+      }
+    },
+
+    "userConversations": {
+      "$uid": {
+        ".read": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        "$cid": {
+          ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2' || (auth != null && root.child('conversations').child($cid).child('members').child(auth.uid).exists())"
+        }
+      }
+    },
+
+    // لوحة الأدمن: للأدمن بس.
+    "adminNotifications": {
+      ".read": "auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+      ".write": "auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'"
+    }
+  }
+}
