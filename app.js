@@ -3021,8 +3021,6 @@ const app = {
             setTimeout(() => el.classList.remove('flash'), 1800);
         };
         let row = (app._chatRows || {})[mid];
-        // رسالة متمسحة للكل: مفيش حاجة نروحلها
-        if (row && row.deletedForAll) return;
         let el = findEl();
         if (!row || !el) {
             // الأصلية أقدم من اللي متحمّل: نجيبها هي واللي قبلها من الداتابيز
@@ -3030,7 +3028,8 @@ const app = {
                 const snap = await db.ref('messages/' + cid).orderByKey().endAt(mid).limitToLast(40).once('value');
                 const older = {};
                 snap.forEach(c => { older[c.key] = c.val() || {}; });
-                if (!older[mid] || older[mid].deletedForAll) return;
+                // مش موجودة في الداتابيز خالص: مفيش حاجة نروحلها
+                if (!older[mid]) return;
                 app._chatRows = Object.assign({}, older, app._chatRows || {});
                 app.renderChatMessages(Object.keys(app._chatRows).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
                 el = findEl();
