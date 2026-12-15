@@ -107,10 +107,10 @@
         .post-header img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2.5px solid var(--gold); box-shadow: var(--shadow-sm); }
         .post-header .info { flex: 1; }
         .post-header .info .name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; color: var(--dark); }
-        .verified-badge { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; background: var(--blue-verified); border-radius: 50%; flex: none; vertical-align: middle; margin-inline-start: 3px; box-shadow: 0 0 0 1px rgba(255,255,255,.6); }
-        .verified-badge svg { width: 10px; height: 10px; display: block; }
-        .verified-badge.lg { width: 20px; height: 20px; }
-        .verified-badge.lg svg { width: 12.5px; height: 12.5px; }
+        .verified-badge { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; background: #1877F2; border-radius: 50%; flex: none; vertical-align: -2px; margin-inline-start: 4px; }
+        .verified-badge svg { width: 9px; height: 9px; display: block; }
+        .verified-badge.lg { width: 19px; height: 19px; vertical-align: -3px; }
+        .verified-badge.lg svg { width: 12px; height: 12px; }
         .post-header .info .type { font-size: 11px; color: var(--primary); background: #fdf5e6; padding: 2px 10px; border-radius: 12px; display: inline-block; margin-top: 4px; font-weight: 600; border: 1px solid rgba(139,69,19,0.1); }
         .post-title { font-family: 'Amiri', serif; font-size: 22px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px; line-height: 1.4; }
         .post-content { font-family: 'Scheherazade New', serif; font-size: 19px; line-height: 2; color: #2d2d2d; white-space: pre-wrap; margin-bottom: 16px; background: #fbf9f6; padding: 15px; border-radius: var(--radius-md); border-right: 4px solid var(--gold); text-align: center; }
@@ -487,6 +487,15 @@
         .chat-head .chat-more { flex: none; width: 34px; height: 34px; border-radius: 50%; border: none; background: #f3e6d8; color: var(--primary-dark); font-size: 18px; font-weight: 900; line-height: 1; }
         .chat-blocked { display: none; align-items: center; gap: 8px; justify-content: center; background: #fff4f2; color: #b3261e; border: 1px solid #f6d3ce; border-radius: 12px; padding: 9px 12px; font-size: 12.5px; font-weight: 700; margin-bottom: 8px; }
         .chat-blocked.show { display: flex; }
+        .chat-reply-chip { display: none; align-items: center; gap: 8px; background: #fff; border-right: 3px solid var(--primary); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; box-shadow: var(--shadow-sm); }
+        .chat-reply-chip.show { display: flex; }
+        .chat-reply-chip .rc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .chat-reply-chip .rc-name { font-size: 11.5px; font-weight: 700; color: var(--primary); }
+        .chat-reply-chip .rc-text { font-size: 12px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-reply-chip .rc-x { flex: none; border: none; background: #f3e6d8; color: var(--primary-dark); width: 26px; height: 26px; border-radius: 50%; font-size: 16px; line-height: 1; }
+        .msg .mreply { display: block; border-right: 3px solid rgba(255,255,255,.65); background: rgba(0,0,0,.07); border-radius: 8px; padding: 4px 8px; margin-bottom: 4px; font-size: 11.5px; }
+        .msg.them .mreply { border-right-color: var(--primary); background: #f6efe6; }
+        .msg .mreply b { display: block; font-size: 11px; opacity: .85; margin-bottom: 1px; }
         .msg .mdeleted { font-style: italic; opacity: .75; }
         .msg.deleted { background: #f3efe9 !important; color: #8a7f74 !important; }
         .msg { -webkit-touch-callout: none; user-select: none; }
@@ -547,6 +556,8 @@
         .empty-state { text-align: center; padding: 60px 20px; color: var(--gray); }
         .empty-feed i { font-size: 40px; color: var(--secondary); margin-bottom: 10px; display: block; }
         .empty-feed p { font-size: 14px; line-height: 1.8; }
+        .new-posts-pill { display: none; position: fixed; top: 66px; left: 50%; transform: translateX(-50%) translateY(-14px); z-index: 95; background: var(--primary); color: #fff; font-family: 'Cairo', sans-serif; font-size: 12.5px; font-weight: 700; padding: 9px 18px; border-radius: 999px; box-shadow: 0 8px 20px rgba(139,69,19,.3); cursor: pointer; transition: opacity .18s ease, transform .18s ease; opacity: 0; }
+        .new-posts-pill.show { display: block; opacity: 1; transform: translateX(-50%) translateY(0); }
         .post-skeleton { background: #fff; border-radius: var(--radius-lg); padding: 18px; margin-bottom: 18px; box-shadow: var(--shadow-sm); animation: skpulse 1.2s ease-in-out infinite; }
         .post-skeleton .sk-head { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
         .post-skeleton .sk-av { width: 42px; height: 42px; border-radius: 50%; background: #efe7dd; display: block; }
@@ -750,6 +761,7 @@
 
 <!-- ============ HOME PAGE ============ -->
 <div class="page" id="page-home">
+    <div class="new-posts-pill" id="newPostsPill" onclick="app.showNewPosts()"></div>
     <div style="padding: 0 12px;"><div id="mostRead"></div></div>
     <main class="posts-container" id="postsContainer">
         <div class="loading-spinner"><i class="fas fa-circle-notch fa-spin"></i><p>جاري تحميل القصائد والمشاركات...</p></div>
@@ -825,6 +837,10 @@
             <input class="search-input" id="friendSearchInput" placeholder="اكتب اسم الشاعر اللي تعرفه...">
             <button class="search-btn" onclick="app.searchFriends()"><i class="fas fa-magnifying-glass"></i> دوّر</button>
         </div>
+        <div id="friendsPostsWrap" style="display:none;">
+            <h3 class="friends-title">منشورات أصدقائي</h3>
+            <div id="friendsPosts"></div>
+        </div>
         <div id="friendSearchResults"></div>
         <div id="friendRequests"></div>
         <div id="friendsList"></div>
@@ -837,7 +853,7 @@
         <div class="profile-img-container">
             <img class="profile-img" id="poetImg" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==">
         </div>
-        <div class="profile-name"><span id="poetName"></span><span class="verified-badge lg" id="poetBadge" style="display:none;" title="موثّق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <div class="profile-name"><span id="poetName"></span><span class="verified-badge lg" id="poetBadge" style="display:none;" title="موثّق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 12.4l3.6 3.6 8-8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
         <div class="profile-stats">
             <div class="stat"><div class="num" id="poetPostsCount">0</div><div class="label">قصيدة</div></div>
             <div class="stat"><div class="num" id="poetLikes">0</div><div class="label">تفاعل وإعجاب</div></div>
@@ -880,6 +896,7 @@
     </div>
     <div class="chat-blocked" id="chatBlocked"></div>
         <div class="chat-msgs" id="chatMsgs"><div class="chat-inner" id="chatInner"></div></div>
+        <div class="chat-reply-chip" id="chatReplyChip"></div>
         <div class="chat-foot">
         <div class="chat-rec" id="chatRec">
             <span class="dot"></span><span id="chatRecTime">0:00</span>
@@ -935,7 +952,7 @@
             <img class="profile-img" id="profileImg" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==">
             <button class="change-photo" onclick="app.changePhoto()"><i class="fas fa-camera"></i></button>
         </div>
-        <div class="profile-name"><span id="profileName"></span><span class="verified-badge lg" id="profileBadge" style="display:none;" title="موثّق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <div class="profile-name"><span id="profileName"></span><span class="verified-badge lg" id="profileBadge" style="display:none;" title="موثّق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 12.4l3.6 3.6 8-8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
         <div class="profile-email" id="profileEmail"></div>
         <div class="profile-stats">
             <div class="stat"><div class="num" id="postsCount">0</div><div class="label">قصيدة</div></div>
@@ -961,7 +978,7 @@
 <div class="page" id="page-verification">
     <div class="container">
         <div class="verif-card" id="verifForm">
-            <div class="icon-circle"><span class="verified-badge lg" style="width:34px;height:34px;margin:0;box-shadow:none;"><svg viewBox="0 0 24 24" style="width:20px;height:20px;"><path d="M4.5 12.5l4.6 4.6L19.5 6.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+            <div class="icon-circle"><span class="verified-badge lg" style="width:34px;height:34px;margin:0;box-shadow:none;"><svg viewBox="0 0 24 24" style="width:20px;height:20px;"><path d="M6.2 12.4l3.6 3.6 8-8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
             <h2 style="font-family:Amiri; color:var(--primary-dark); font-weight:700;">توثيق الحساب</h2>
             <p style="color:var(--gray); font-size:13px; margin-bottom:16px;">التوثيق معناه إن اسمك يبان ومعاه العلامة الزرقاء في حسابك وقصايدك وتعليقاتك وردودك، وده بيساعد الناس تعرف إنك الشاعر الحقيقي صاحب القصيدة.</p>
             <div class="verif-steps">
@@ -1463,7 +1480,7 @@ const app = {
         if (page === 'home') app.loadPosts();
         if (page === 'profile') app.loadProfile();
         if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); }
-        if (page === 'friends') app.loadFriends();
+        if (page === 'friends') { app.loadFriends(); app.loadFriendsPosts(); }
         if (page === 'chats') app.loadChats();
         if (page === 'favs') app.loadFavs();
         if (page === 'poet') app.loadPoet();
@@ -1588,6 +1605,7 @@ const app = {
         document.getElementById('mainTopBar').style.display = 'flex';
         document.getElementById('bottomNav').style.display = 'flex';
         app.startGlobalPresence();
+        app.startFeedWatch();
     },
 
     async logout() {
@@ -1612,6 +1630,8 @@ const app = {
             skel.innerHTML = [1, 2, 3].map(() => '<div class="post-skeleton"><div class="sk-head"><span class="sk-av"></span><span class="sk-lines"><span class="sk-l1"></span><span class="sk-l2"></span></span></div><div class="sk-body"></div><div class="sk-body short"></div></div>').join('');
         }
         db.ref('posts').orderByChild('timestamp').limitToLast(60).on('value', (snap) => {
+            const prevIds = (app.allPosts || []).map(p => p.id);
+            const prevTop = app._renderedTop || 0;
             app.allPosts = [];
             if (snap.exists()) {
                 const postsList = [];
@@ -1619,6 +1639,15 @@ const app = {
                 app.allPosts = postsList;
                 app.allPosts.reverse();
             }
+            const newTop = Number((app.allPosts[0] || {}).timestamp || 0);
+            const onlyAddedOnTop = prevTop && newTop > prevTop && prevIds.length && prevIds.every(id => app.allPosts.some(p => p.id === id));
+            if (onlyAddedOnTop && app._currentPage === 'home' && document.getElementById('postsContainer').querySelector('.post-card')) {
+                // قصايد جديدة وصلت: منقفزش في وش القارئ، بنطلع شريط زي فيسبوك
+                app.showNewPill(app.allPosts.filter(p => Number(p.timestamp || 0) > prevTop).length);
+                return;
+            }
+            app._renderedTop = newTop;
+            app.hideNewPill();
             app.renderPosts();
         }, (err) => {
             const container = document.getElementById('postsContainer');
@@ -1626,6 +1655,32 @@ const app = {
         });
     },
 
+    showNewPill(n) {
+        const pill = document.getElementById('newPostsPill');
+        if (!pill) return;
+        pill.textContent = n > 1 ? ('فيه ' + n + ' قصايد جديدة — اضغط للعرض') : 'فيه قصيدة جديدة — اضغط للعرض';
+        pill.classList.add('show');
+    },
+    hideNewPill() {
+        const pill = document.getElementById('newPostsPill');
+        if (pill) pill.classList.remove('show');
+    },
+    showNewPosts() {
+        app.hideNewPill();
+        app._renderedTop = Number(((app.allPosts || [])[0] || {}).timestamp || 0);
+        app.renderPosts();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    startFeedWatch() {
+        if (app._feedWatch) clearInterval(app._feedWatch);
+        app._feedWatch = setInterval(() => {
+            if (app._currentPage !== 'home' || document.visibilityState !== 'visible' || !app._renderedTop) return;
+            db.ref('posts').orderByChild('timestamp').startAt(app._renderedTop + 1).once('value').then(snap => {
+                const n = snap.numChildren();
+                if (n > 0) app.showNewPill(n); else app.hideNewPill();
+            }).catch(() => {});
+        }, 5000);
+    },
     getReactionDetails(post) {
         if (!app.currentUser) return { activeClass: '', btnText: 'تفاعل', iconClass: 'far fa-heart' };
         const userReact = post.likes && post.likes[app.currentUser.uid];
@@ -2485,7 +2540,7 @@ const app = {
         const known = app._verifiedByUid || {};
         const on = uid ? (known[uid] === true) : !!fallback;
         if (!on) return '';
-        return ' <span class="verified-badge" title="موثّق">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '</span>';
+        return ' <span class="verified-badge" title="موثّق">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 12.4l3.6 3.6 8-8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '</span>';
     },
     ensureVerifiedMap() {
         if (app._verifiedByUid) return;
@@ -2784,6 +2839,29 @@ const app = {
             { name: r.fromName, image: r.fromImage, sub: 'عايز يضيفك كصديق' },
             '<button class="friend-btn" onclick="app.acceptFriend(\'' + r.uid + '\')">قبول</button>' +
             '<button class="friend-btn ghost" onclick="app.declineFriend(\'' + r.uid + '\')">رفض</button>')).join('');
+    },
+    async loadFriendsPosts() {
+        const wrap = document.getElementById('friendsPosts');
+        const holder = document.getElementById('friendsPostsWrap');
+        if (!wrap || !holder) return;
+        const friends = Object.keys(app._friends || {});
+        if (!friends.length) { holder.style.display = 'none'; return; }
+        try {
+            const snap = await db.ref('posts').orderByChild('timestamp').limitToLast(60).once('value');
+            const list = [];
+            snap.forEach(c => {
+                const v = c.val() || {};
+                if (friends.indexOf(v.userId) !== -1) list.push(Object.assign({ id: c.key }, v));
+            });
+            list.sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+            if (!list.length) {
+                holder.style.display = 'block';
+                wrap.innerHTML = '<div class="empty-mini">أصدقاؤك لسه منشروش قصايد.</div>';
+                return;
+            }
+            holder.style.display = 'block';
+            wrap.innerHTML = list.slice(0, 5).map(p => app.postCardHtml(p, 'friends')).join('');
+        } catch (e) { holder.style.display = 'none'; }
     },
     async searchFriends() {
         const input = document.getElementById('friendSearchInput');
@@ -3465,6 +3543,7 @@ const app = {
     },
     openChat(cid) {
         if (!cid || !app.currentUser) return;
+        if (app._chatCid !== cid) app.clearChatReply();
         app._chatCid = cid;
         const idx = (app._chatIndex || {})[cid] || {};
         app._chatMeta = Object.assign({}, idx);
@@ -3817,6 +3896,8 @@ const app = {
         const fresh = app.msgWithinEditWindow(m);
         const hasText = !!String(m.text || '').trim() && !m.imageUrl && !m.fileUrl && !m.audioUrl && m.lat === undefined;
         const items = [];
+        if (!m.deletedForAll) items.push({ k: 'reply', icon: 'fa-comment', text: 'رد' });
+        if (hasText && !m.deletedForAll) items.push({ k: 'copy', icon: 'fa-copy', text: 'نسخ' });
         if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
         if (mine && fresh && !m.deletedForAll) items.push({ k: 'all', icon: 'fa-trash-can', text: 'حذف عند الجميع', danger: true });
         items.push({ k: 'me', icon: 'fa-circle-xmark', text: 'حذف عندي', danger: !mine });
@@ -3831,9 +3912,43 @@ const app = {
     msgAction(kind, id) {
         const menu = document.getElementById('msgMenu');
         if (menu) menu.classList.remove('show');
+        if (kind === 'reply') return app.setChatReply(id);
+        if (kind === 'copy') return app.copyMsgText(id);
         if (kind === 'edit') return app.openMsgEdit(id);
         if (kind === 'all') return app.deleteMsgForAll(id);
         return app.hideMsgForMe(id);
+    },
+    setChatReply(id) {
+        const m = (app._chatRows || {})[id];
+        if (!m) return;
+        const mine = m.senderId === app.currentUser.uid;
+        app._chatReply = { id: id, name: mine ? 'إنت' : ((app._chatMeta || {}).title || 'الطرف التاني'), text: String(m.text || (m.imageUrl ? 'صورة' : m.fileUrl ? 'ملف' : m.audioUrl ? 'رسالة صوتية' : '')).slice(0, 90) };
+        const chip = document.getElementById('chatReplyChip');
+        if (chip) {
+            chip.innerHTML = '<div class="rc-body"><span class="rc-name">' + app.escapeHtml(app._chatReply.name) + '</span><span class="rc-text">' + app.escapeHtml(app._chatReply.text) + '</span></div><button class="rc-x" onclick="app.clearChatReply()" aria-label="إلغاء">×</button>';
+            chip.classList.add('show');
+        }
+        const input = document.getElementById('chatInput');
+        if (input) input.focus();
+    },
+    clearChatReply() {
+        app._chatReply = null;
+        const chip = document.getElementById('chatReplyChip');
+        if (chip) { chip.classList.remove('show'); chip.innerHTML = ''; }
+    },
+    copyMsgText(id) {
+        const m = (app._chatRows || {})[id];
+        if (!m) return;
+        const text = String(m.text || '');
+        const done = () => app.showCustomPopup('success', 'اتنسخت', 'نص الرسالة بقى في الحافظة.');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(() => app.showCustomPopup('error', 'النسخ ماحصلش', 'جرّب تضغط مطول تاني.'));
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = text; document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) { app.showCustomPopup('error', 'النسخ ماحصلش', 'جرّب تاني.'); }
+            document.body.removeChild(ta);
+        }
     },
     async hideMsgForMe(id) {
         const cid = app._chatCid, me = app.currentUser && app.currentUser.uid;
@@ -4020,6 +4135,9 @@ const app = {
                 body = app.escapeHtml(m.text || '');
             }
             if (m.deletedForAll) { who = ''; body = '<span class="mdeleted">تم حذف هذه الرسالة</span>'; }
+            if (m.replyTo && !m.deletedForAll) {
+                body = '<span class="mreply"><b>' + app.escapeHtml(m.replyTo.name || '') + '</b>' + app.escapeHtml(String(m.replyTo.text || '').slice(0, 90)) + '</span>' + body;
+            }
             return '<div class="msg ' + (mine ? 'me' : 'them') + (m.deletedForAll ? ' deleted' : '') + '" data-mid="' + m.id + '">' + who + body +
                 '<span class="mt">' + (m.editedAt ? '<span class="medited">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span></div>';
         }).join('');
@@ -4321,6 +4439,7 @@ const app = {
         if (input) input.value = '';
         app.chatInputChanged();
         const msg = { senderId: me.uid, senderName: me.username || '', text: clean, createdAt: now };
+        if (app._chatReply) msg.replyTo = { id: app._chatReply.id, name: app._chatReply.name, text: app._chatReply.text };
         if (extra) Object.assign(msg, extra);
         try {
             await db.ref('messages/' + cid).push(msg);
@@ -4329,6 +4448,7 @@ const app = {
             app.showCustomPopup('error', 'الرسالة ماوصلتش', 'حاول تاني بعد لحظة.');
             return;
         }
+        app.clearChatReply();
         const members = Object.keys(await app.chatMembers(cid));
         const upd = {};
         upd['conversations/' + cid + '/meta/updatedAt'] = now;
@@ -4602,7 +4722,7 @@ const app = {
             const form = document.getElementById('verifForm');
             const statusWrap = document.getElementById('verifStatus');
             if (!form || !statusWrap) return;
-            const badge = '<span class="verified-badge lg" style="margin:0">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '</span>';
+            const badge = '<span class="verified-badge lg" style="margin:0">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 12.4l3.6 3.6 8-8.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '</span>';
             const name = app.escapeHtml(app.currentUser.username || 'اسمك');
             if (!snap.exists()) {
                 if (app.currentUser.verified) {
@@ -4666,7 +4786,7 @@ const app = {
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                     <strong>الشاعر: ${req.username}</strong><span style="font-size:12px; font-weight:700;">${lbls[req.status]}</span>
                 </div>
-                <p style="font-size:12px; color:var(--gray); margin-bottom:8px;">إيميل: ${req.email} • تاريخ: ${new Date(req.createdAt).toLocaleDateString('ar-EG')}</p>
+                <p style="font-size:12px; color:var(--gray); margin-bottom:8px;">${req.email ? 'إيميل: ' + app.escapeHtml(req.email) + ' • ' : ''}تاريخ: ${app.adminDate(req.createdAt)}</p>
                 ${req.notes ? `<p style="font-size:13px; background:#f9f9f9; padding:8px; border-radius:6px; margin-bottom:10px;">نبذة: ${req.notes}</p>`:''}
                 <img src="${req.idCardImage}" style="width:100%; max-height:160px; object-fit:contain; border-radius:6px; background:#fafafa; margin-bottom:12px; cursor:pointer;" onclick="window.open(this.src)">
                 
@@ -4675,9 +4795,30 @@ const app = {
                         <button class="btn btn-danger" style="padding:6px 14px; font-size:11px;" onclick="app.actionAdmin('${req.userId}', 'rejected')">رفض الطلب</button>
                         <button class="btn btn-approve" style="padding:6px 14px; font-size:11px;" onclick="app.actionAdmin('${req.userId}', 'approved')">قبول وتوثيق</button>
                     </div>
-                `:''}
+                ` : `
+                    <div style="display:flex; justify-content:flex-end;">
+                        <button class="btn btn-secondary" style="padding:6px 14px; font-size:11px;" onclick="app.deleteVerifRequest('${req.userId}', '${app.escapeHtml(req.username || '')}')"><i class="fas fa-trash-can"></i> حذف الطلب من اللوحة</button>
+                    </div>
+                `}
             </div>
         `).join('');
+    },
+    adminDate(v) {
+        if (v === undefined || v === null || v === '') return '—';
+        let d = new Date(v);
+        if (isNaN(d.getTime())) d = new Date(Number(v));
+        if (isNaN(d.getTime())) return '—';
+        try { return d.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }); }
+        catch (e) { return d.toISOString().slice(0, 10); }
+    },
+    deleteVerifRequest(uid, name) {
+        if (!uid) return;
+        app.showCustomPopup('confirm', 'حذف الطلب من اللوحة', 'الطلب هيتشال من اللوحة نهائياً' + (name ? ' (' + name + ')' : '') + '. علامة التوثيق على حساب الشاعر مش هتتغير، وهو مش هيحتاج يبعت تاني.', async () => {
+            try { await db.ref('verifications/' + uid).remove(); }
+            catch (e) { app.showCustomPopup('error', 'الحذف ماحصلش', 'جرّب تاني بعد لحظة.'); return; }
+            app.adminRequests = (app.adminRequests || []).filter(r => r.userId !== uid);
+            app.renderAdminRequests();
+        });
     },
     async actionAdmin(targetUid, nextStatus) {
         try {
