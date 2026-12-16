@@ -3320,7 +3320,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a53',
+    BUILD: '2026-12-17 a54',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -5031,7 +5031,15 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         };
         paint();
         app._chatEntryFrom = app._currentPage;
+        app._chatStick = true;
         app._chatForceBottomUntil = Date.now() + 2600;
+        // الصفحة اللي جاي منها لازم يكون ليها خطوة في السجل، والمحادثة تضيف خطوة فوقها،
+        // وإلا أول ضغطة رجوع من المحادثة بتخرج من الموقع
+        try {
+            const from = app._currentPage || 'chats';
+            history.replaceState({ page: from }, '', '#' + from);
+        } catch (e) {}
+        app._firstNav = false;
         app.navigate('chat');
         app.ensureChatHistory();
         app.scrollChatBottom();
@@ -5157,15 +5165,31 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         return Object.keys((app._chatMeta || {}).members || {}).filter(u => u !== me);
     },
     // ننزل لآخر رسالة، ونفضل ننزل تاني لحد ما الصور والوسايط تخلص تحميل
-    scrollChatBottom() {
+    scrollChatBottom(force) {
         const apply = () => {
             const s = document.getElementById('chatMsgs');
             if (!s) return;
+            const forced = force || Date.now() < (app._chatForceBottomUntil || 0);
+            // لو المستخدم طالع يقرا فوق، مفيش سحب لتحت خالص
+            if (!forced && app._chatStick === false) return;
             const near = (s.scrollHeight - s.scrollTop - s.clientHeight) < 220;
-            if (near || Date.now() < (app._chatForceBottomUntil || 0)) s.scrollTop = s.scrollHeight;
+            if (forced || near) s.scrollTop = s.scrollHeight;
         };
         apply();
         [50, 150, 350, 700, 1200, 2000].forEach(t => setTimeout(apply, t));
+    },
+    // بنتابع مكان المستخدم: قريب من آخر الرسايل = ملزوق فيهم، طالع فوق = بنسيبه في حاله
+    trackChatScroll() {
+        if (app._chatScrollTick) return;
+        app._chatScrollTick = true;
+        requestAnimationFrame(() => {
+            app._chatScrollTick = false;
+            const s = document.getElementById('chatMsgs');
+            if (!s) return;
+            const near = (s.scrollHeight - s.scrollTop - s.clientHeight) < 140;
+            app._chatStick = near;
+            if (!near) app._chatForceBottomUntil = 0;
+        });
     },
     layoutChat() {
         const el = document.getElementById('page-chat');
@@ -5179,6 +5203,8 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         // الكيبورد مفتوح: الحقل يلزق فيه من غير فراغ
         const kbOpen = (window.innerHeight - h) > 120;
         el.classList.toggle('kb-open', kbOpen);
+        // مش بنسحب لآخر الشات هنا: الدالة دي بتتنادى مع كل حركة في الشاشة (شريط العنوان بيفتح ويقفل)،
+        // وكانت بترجّع المستخدم لتحت كل ما يطلع يقرا الرسايل القديمة
         app.scrollChatBottom();
     },
     positionAttachSheet(sheet, anchor) {
@@ -5548,7 +5574,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         box.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.msg')) e.preventDefault(); });
         // الشريط العائم يفضل ملزوق بالرسالة لو المستخدم سكرول أو لف الموبايل
         const scroller = document.getElementById('chatMsgs');
-        if (scroller) scroller.addEventListener('scroll', () => { if (app._selMsg) app.positionReactBar(); }, { passive: true });
+        if (scroller) scroller.addEventListener('scroll', () => { if (app._selMsg) app.positionReactBar(); app.trackChatScroll(); }, { passive: true });
         window.addEventListener('resize', () => { if (app._selMsg) app.positionReactBar(); });
         // مفيش تحديد نص من المتصفح جوه الرسايل، ولا سحب للصور، على أندرويد وآيفون
         if (!app._msgNoSelBound) {
@@ -5608,7 +5634,10 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     ensureChatHistory() {
         try {
             const from = app._chatEntryFrom;
-            if (from === 'chats' || from === 'chat') return;
+            if (from === 'chats' || from === 'chat') {
+                if (location.hash !== '#chat') history.pushState({ page: 'chat' }, '', '#chat');
+                return;
+            }
             history.replaceState({ page: 'chats' }, '', '#chats');
             history.pushState({ page: 'chat' }, '', '#chat');
         } catch (e) {}
@@ -6101,7 +6130,8 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if (!box) return;
         // لو المستخدم راجع فوق يقرا، مفيش داعي نرجّعه لتحت مع كل تحديث
         const forced = Date.now() < (app._chatForceBottomUntil || 0);
-        const nearBottom = forced || !scroller || (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight) < 120;
+        const nearBottom = app._chatStick === false ? false
+            : (forced || !scroller || (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight) < 120);
         const keepTop = scroller ? scroller.scrollTop : 0;
         if (!rows.length) { box.innerHTML = '<div class="chat-empty">لسه مفيش رسائل هنا. اكتب أول رسالة.</div>'; return; }
         const me = app.currentUser.uid;
@@ -6480,6 +6510,9 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         }
     },
     async onChatAction() {
+        // اللي بيبعت رسالة عايز يشوفها، فنرجعه لآخر الشات
+        app._chatStick = true;
+        app._chatForceBottomUntil = Date.now() + 1500;
         const state = await app.chatBlockState();
         if (state) {
             app.showCustomPopup('error', state === 'me' ? 'إنت حاظره' : 'مش قادر تبعت', state === 'me' ? 'لغي الحظر من الثلاث نقاط فوق عشان تكلمه.' : 'المستخدم ده حاظرك، فمش هتقدر تبعتله رسايل.');
