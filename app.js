@@ -2844,7 +2844,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a9',
+    BUILD: '2026-12-16 a10',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -6568,7 +6568,10 @@ const app = {
             try {
                 const vs = await db.ref('views').once('value');
                 const jobs = [];
-                vs.forEach(post => { post.child('u').forEach(u => { if (s.testUids.indexOf(u.key) !== -1) jobs.push((async () => { try { await db.ref('views/' + post.key + '/u/' + u.key).remove(); viewsDone++; } catch (e) { viewsRefused++; } })()); }); });
+                // سطر قراءة يتشال لو صاحبه حساب تجريبي، أو حسابه مش موجود في users خالص
+                // (حساب اتمسح من زمان). حساباتك الحقيقية مستثناة.
+                const rowDeletable = (uid) => app.PROTECTED_UIDS.indexOf(uid) === -1 && (s.testUids.indexOf(uid) !== -1 || !s.users[uid]);
+                vs.forEach(post => { post.child('u').forEach(u => { if (rowDeletable(u.key)) jobs.push((async () => { try { await db.ref('views/' + post.key + '/u/' + u.key).remove(); viewsDone++; } catch (e) { viewsRefused++; } })()); }); });
                 await Promise.all(jobs);
             } catch (e) {}
             for (const pid of s.testPosts) { if (await del('posts/' + pid)) donePosts++; }
