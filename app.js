@@ -841,7 +841,7 @@ const app = {
                     <div class="ph-id">
                         <img src="${app.escapeHtml(p.userImage || dImg)}" loading="lazy" decoding="async" onerror="this.src='${dImg}'" role="button" tabindex="0" aria-label="ملف الشاعر" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">
                         <div class="info">
-                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}"><span class="pname">${app.escapeHtml(p.username)}</span>${app.verifiedBadgeHtml(p.userId, p.verified)}${app.taggedLineHtml(p)}</div>${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button class="follow-btn" data-follow-uid="${p.userId}" data-follow-name="${app.escapeHtml(p.username)}" onclick="event.stopPropagation();app.followFromCard(this)">متابعة</button>` : ''}
+                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}"><span class="pname">${app.escapeHtml(p.username)}</span>${app.verifiedBadgeHtml(p.userId, p.verified)}${app.taggedLineHtml(p)}${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button class="follow-btn" data-follow-uid="${p.userId}" data-follow-name="${app.escapeHtml(p.username)}" onclick="event.stopPropagation();app.followFromCard(this)">متابعة</button>` : ''}</div>
                             <div class="pmeta"><span>${app.postDateText(p.timestamp)}</span><svg class="meta-globe" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.4a15.6 15.6 0 0 0-1.3-3.4A8 8 0 0 1 18.9 8zM12 4c.8 1 1.5 2.4 1.9 4h-3.8C10.5 6.4 11.2 5 12 4zM4.3 14a8 8 0 0 1 0-4h2.6a17 17 0 0 0 0 4H4.3zm.8 2h2.4c.3 1.2.7 2.4 1.3 3.4A8 8 0 0 1 5.1 16zm2.4-8H5.1a8 8 0 0 1 3.7-3.4A15.6 15.6 0 0 0 7.5 8zM12 20c-.8-1-1.5-2.4-1.9-4h3.8c-.4 1.6-1.1 3-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.9 5.4c.6-1 1-2.2 1.3-3.4h2.4a8 8 0 0 1-3.7 3.4zm1.6-5.4a17 17 0 0 0 0-4h2.6a8 8 0 0 1 0 4h-2.6z"/></svg><span class="ptype">${app.escapeHtml(p.type || '')}</span></div>
                         </div>
                     </div>
@@ -3187,7 +3187,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a37',
+    BUILD: '2026-12-16 a38',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
