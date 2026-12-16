@@ -590,20 +590,21 @@ const app = {
         });
     },
 
+    // العدد بقى شارة على زرار الرئيسية في البار السفلي، زي فيسبوك
     showNewPill(n) {
-        const pill = document.getElementById('newPostsPill');
-        if (!pill) return;
         const num = Number(n) || 0;
+        const badge = document.getElementById('navNewBadge');
         if (!num) { app.hideNewPill(); return; }
-        // العدد نفسه بيظهر في الشارة، والدوسة بتحدّث الفيد
-        pill.innerHTML = '<span class="np-num">' + num + '</span><span class="np-label">' + (num === 1 ? 'منشور جديد' : 'منشورات جديدة') + '</span>';
-        // مكانها تحت الشريط العلوي بالظبط، لأن ارتفاعه بيتغير مع الخط وحافة الشاشة
-        const bar = document.getElementById('mainTopBar');
-        const h = bar && bar.offsetParent !== null ? bar.getBoundingClientRect().bottom : 64;
-        pill.style.top = Math.max(64, Math.round(h) + 8) + 'px';
-        pill.classList.add('show');
+        if (badge) {
+            badge.textContent = num > 99 ? '99+' : String(num);
+            badge.classList.add('show');
+        }
+        const pill = document.getElementById('newPostsPill');
+        if (pill) pill.classList.remove('show');
     },
     hideNewPill() {
+        const badge = document.getElementById('navNewBadge');
+        if (badge) { badge.classList.remove('show'); badge.textContent = '0'; }
         const pill = document.getElementById('newPostsPill');
         if (pill) pill.classList.remove('show');
     },
@@ -616,7 +617,7 @@ const app = {
     startFeedWatch() {
         if (app._feedWatch) clearInterval(app._feedWatch);
         app._feedWatch = setInterval(() => {
-            if (app._currentPage !== 'home' || document.visibilityState !== 'visible' || !app._renderedTop) return;
+            if (document.visibilityState !== 'visible' || !app._renderedTop) return;
             // لو الطلب اللي فات لسه مرجعش (نت ضعيف) منبعتش واحد تاني فوقه
             if (app._feedWatchBusy) return;
             app._feedWatchBusy = true;
@@ -2788,7 +2789,7 @@ const app = {
     // ============ الحالات (تختفي بعد 24 ساعة) ============
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
-    BUILD: '2026-12-16 l',
+    BUILD: '2026-12-16 m',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
