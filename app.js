@@ -2987,12 +2987,15 @@ const app = {
                 } else {
                     // الأساسي: بنقص على الموبايل، واللي بيترفع هو الجزء المختار بس
                     let seg = null;
+                    app.statusDiag('', '', '');
                     if (app.statusCanCutLocally()) {
                         try {
                             seg = await app.statusCutLocally(media, tr.start, tr.end, (p) => {
                                 app.statusSetProgress(3 + Math.round(p * 0.5), 'جاري قص المقطع... ' + p + '%');
                             });
                         } catch (e) { seg = null; }
+                    } else {
+                        app.statusDiag('القص', 'nocut', 'المتصفح مش بيدعم قص الفيديو');
                     }
                     let up = null;
                     if (seg && seg.size > 0) {
@@ -3001,21 +3004,34 @@ const app = {
                             up = await app.uploadVideoWithProgress(seg, (p) => {
                                 app.statusSetProgress(53 + Math.round(p * 0.45), 'جاري رفع الحالة... ' + p + '%');
                             });
+                            if (up && up.error) app.statusDiag('الرفع', up.error.status, up.error.message);
                         }
                         if (up && up.url) { videoUrl = app.statusVideoUrl(up.url); duration = len; }
+                    } else if (!seg) {
+                        app.statusDiag(app._stDiag && app._stDiag.stage ? app._stDiag.stage : 'القص', (app._stDiag || {}).code, (app._stDiag || {}).msg);
                     }
                     if (!videoUrl) {
                         // لو القص على الموبايل فشل: بنرفع المقطع كله ونقصه على كلاوديناري (خطة احتياطية)
                         const blob = await fetch(media.dataUrl).then(r => r.blob()).catch(() => null);
-                        up = blob ? await app.uploadVideoWithProgress(blob, (p) => {
-                            app.statusSetProgress(3 + Math.round(p * 0.92), 'جاري رفع الفيديو كله... ' + p + '%');
-                        }) : null;
+                        if (blob && blob.size) {
+                            up = await app.uploadVideoWithProgress(blob, (p) => {
+                                app.statusSetProgress(3 + Math.round(p * 0.92), 'جاري رفع الفيديو كله... ' + p + '%');
+                            });
+                            if (up && up.error) app.statusDiag('رفع الفيديو كله', up.error.status, up.error.message);
+                        } else {
+                            app.statusDiag('قراءة الفيديو', 'nofile', 'مقدرناش نقرا الملف من الجهاز');
+                        }
                         if (up && up.url) { videoUrl = app.statusTrimUrl(up.url, tr.start, tr.end); duration = len; }
                     }
                 }
                 if (!videoUrl) {
                     app.statusSetProgress(null);
-                    app.showCustomPopup('error', 'الفيديو ماترفعش', 'جرّب تنشر تاني بعد لحظة.');
+                    const d = app._stDiag || {};
+                    const parts = [];
+                    if (d.stage) parts.push('المرحلة: ' + d.stage);
+                    if (d.code) parts.push('الكود: ' + d.code);
+                    if (d.msg) parts.push(d.msg);
+                    app.showCustomPopup('error', 'الفيديو ماترفعش', parts.length ? parts.join(' · ') : 'جرّب تنشر تاني بعد لحظة.');
                     return;
                 }
                 kind = 'video';
@@ -3357,8 +3373,12 @@ const app = {
     // لوحده: بعض المتصفحات بتقول أيوه وبعدين ترفض تعمل MediaRecorder، فبنجرب واحدة ورا التانية.
     statusRecorderMimes() {
         if (!window.MediaRecorder) return [];
-        const list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus',
-            'video/webm;codecs=vp8,opus', 'video/webm'];
+        // على أندرويد مسجّل mp4 في كروم بيسجّل ملفات ناقصة، فبنبدأ بـ webm هناك
+        const android = /Android/i.test(navigator.userAgent || '');
+        const list = android
+            ? ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2']
+            : ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus',
+                'video/webm;codecs=vp8,opus', 'video/webm'];
         const ok = [];
         for (let i = 0; i < list.length; i++) {
             try { if (MediaRecorder.isTypeSupported(list[i])) ok.push(list[i]); } catch (e) {}
@@ -3368,6 +3388,10 @@ const app = {
     statusRecorderMime() {
         const ok = app.statusRecorderMimes();
         return ok.length ? ok[0] : '';
+    },
+    // بيحفظ آخر سبب فشل عشان يظهر في الرسالة للمستخدم بدل كلام عام
+    statusDiag(stage, code, msg) {
+        app._stDiag = { stage: stage || '', code: String(code || '').slice(0, 140), msg: String(msg || '').slice(0, 140) };
     },
     statusCanCutLocally() {
         try {
@@ -3380,7 +3404,11 @@ const app = {
     statusCutLocally(media, start, end, onProgress) {
         return new Promise((resolve, reject) => {
             const cands = app.statusRecorderMimes();
-            if (!cands.length || !window.MediaRecorder) { reject(new Error('norecorder')); return; }
+            if (!cands.length || !window.MediaRecorder) {
+                app.statusDiag('القص', 'norecorder', 'المتصفح مش بيدعم تسجيل الفيديو');
+                reject(new Error('norecorder'));
+                return;
+            }
             const v = document.createElement('video');
             v.src = media.dataUrl;
             v.playsInline = true;
@@ -3407,17 +3435,20 @@ const app = {
                 try { v.currentTime = t; } catch (e) { fin(); }
                 setTimeout(fin, 6000);
             });
-            const run = async () => {
-                if (v.readyState < 2) {
-                    await new Promise((res) => { v.onloadeddata = res; setTimeout(res, 6000); });
-                }
-                if (!v.videoWidth) throw new Error('nodims');
-                await seekTo(Math.max(0, start));
-                const realStart = Number(v.currentTime) || 0;
-                const span = Math.max(0.2, end - start);
-                // الأساسي: بنسجّل من ستريم الفيديو نفسه، من غير كانفس ولا رسم فريمات.
-                // الكانفس كان بيستهلك المعالج لدرجة إن الفيديو بيتقدّم أبطأ من الوقت الحقيقي،
-                // فالمقطع المسجّل يطلع أقصر من المدة المختارة.
+            // بنتأكد إن الملف اللي طلع بيتشغل فعلاً وبمدة معقولة قبل ما نعتبره ناجح
+            const probeBlob = (blob) => new Promise((res) => {
+                let u = '';
+                try { u = URL.createObjectURL(blob); } catch (e) { res(0); return; }
+                const el = document.createElement('video');
+                el.preload = 'metadata';
+                let d = false;
+                const fin = (val) => { if (d) return; d = true; try { URL.revokeObjectURL(u); } catch (e) {} res(Number(val) || 0); };
+                el.onloadedmetadata = () => fin(el.duration);
+                el.onerror = () => fin(0);
+                setTimeout(() => fin(el.duration), 5000);
+                el.src = u;
+            });
+            const recordOnce = async (mime, realStart, span) => {
                 try {
                     elemStream = v.captureStream ? v.captureStream() : (v.mozCaptureStream ? v.mozCaptureStream() : null);
                 } catch (e) { elemStream = null; }
@@ -3425,7 +3456,6 @@ const app = {
                 let recStream = elemStream;
                 let canvas = null, ctx = null;
                 if (!useElement) {
-                    // خطة تانية: نرسم الفريمات على كانفس وناخد الصوت من الإيفيه
                     const scale = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
                     canvas = document.createElement('canvas');
                     canvas.width = Math.max(2, Math.round(v.videoWidth * scale / 2) * 2);
@@ -3437,13 +3467,9 @@ const app = {
                     try { audio = elemStream ? elemStream.getAudioTracks() : []; } catch (e) {}
                     recStream = new MediaStream([].concat(canvasStream.getVideoTracks(), audio));
                 }
-                let chosen = '';
-                for (let i = 0; i < cands.length && !rec; i++) {
-                    try { rec = new MediaRecorder(recStream, { mimeType: cands[i], videoBitsPerSecond: 1600000 }); chosen = cands[i]; } catch (e) { rec = null; }
-                }
-                if (!rec) {
-                    try { rec = new MediaRecorder(recStream, { videoBitsPerSecond: 1600000 }); chosen = rec.mimeType || 'video/webm'; } catch (e) { throw new Error('norecorder'); }
-                }
+                rec = null;
+                try { rec = new MediaRecorder(recStream, { mimeType: mime, videoBitsPerSecond: 1600000 }); } catch (e) { rec = null; }
+                if (!rec) { try { rec = new MediaRecorder(recStream, { videoBitsPerSecond: 1600000 }); } catch (e) { throw new Error('norecorder'); } }
                 const chunks = [];
                 rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
                 const stopped = new Promise((r) => { rec.onstop = r; });
@@ -3466,10 +3492,36 @@ const app = {
                 await new Promise((r) => setTimeout(r, 150));
                 try { rec.stop(); } catch (e) {}
                 await stopped;
-                const type = String(rec.mimeType || chosen || 'video/webm').split(';')[0];
-                const blob = new Blob(chunks, { type: type });
-                if (!blob.size || blob.size < 2048) throw new Error('empty');
-                done(blob);
+                try { if (elemStream) elemStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+                try { if (canvasStream) canvasStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+                elemStream = null;
+                canvasStream = null;
+                const type = String(rec.mimeType || mime || 'video/webm').split(';')[0];
+                return new Blob(chunks, { type: type });
+            };
+            const run = async () => {
+                if (v.readyState < 2) {
+                    await new Promise((res) => { v.onloadeddata = res; setTimeout(res, 6000); });
+                }
+                if (!v.videoWidth) throw new Error('nodims');
+                const span = Math.max(0.2, end - start);
+                const tries = cands.slice(0, 2);
+                let last = '';
+                for (let i = 0; i < tries.length; i++) {
+                    await seekTo(Math.max(0, start));
+                    const realStart = Number(v.currentTime) || 0;
+                    try {
+                        const blob = await recordOnce(tries[i], realStart, span);
+                        const dur = await probeBlob(blob);
+                        if (blob.size > 2048 && dur > Math.min(1, span * 0.4)) { done(blob); return; }
+                        last = 'ملف ناقص: ' + blob.size + ' بايت / ' + (Math.round(dur * 10) / 10) + ' ث';
+                    } catch (e) {
+                        last = String((e && e.message) || e) + ' / ' + tries[i];
+                    }
+                    if (finished) return;
+                }
+                app.statusDiag('القص', last || 'cut', 'التسجيل فشل على الجهاز');
+                throw new Error(last || 'cut');
             };
             run().catch((e) => fail(e && e.message));
         });
@@ -3484,7 +3536,7 @@ const app = {
                     method: 'POST',
                     headers: { Authorization: 'Bearer ' + idToken }
                 });
-                if (!signRes.ok) return null;
+                if (!signRes.ok) return { error: { status: signRes.status, message: 'توقيع الرفع رجع ' + signRes.status } };
                 const sign = await signRes.json();
                 const form = new FormData();
                 form.append('file', blob, 'status.' + (String(blob.type || '').indexOf('mp4') >= 0 ? 'mp4' : 'webm'));
@@ -3502,11 +3554,14 @@ const app = {
                         try {
                             const out = JSON.parse(xhr.responseText);
                             if (xhr.status >= 200 && xhr.status < 300 && out && out.secure_url) resolve({ url: out.secure_url, publicId: out.public_id });
-                            else resolve(null);
-                        } catch (e) { resolve(null); }
+                            else {
+                                const m = (out && out.error && (out.error.message || out.error)) || '';
+                                resolve({ error: { status: xhr.status, message: String(m).slice(0, 120) } });
+                            }
+                        } catch (e) { resolve({ error: { status: xhr.status, message: 'رد غير مقروء من كلاوديناري' } }); }
                     };
-                    xhr.onerror = () => resolve(null);
-                    xhr.ontimeout = () => resolve(null);
+                    xhr.onerror = () => resolve({ error: { status: 0, message: 'الشبكة قطعت الرفع' } });
+                    xhr.ontimeout = () => resolve({ error: { status: 0, message: 'الرفع خد وقت أطول من المسموح' } });
                     xhr.send(form);
                 });
             } catch (e) { return null; }
