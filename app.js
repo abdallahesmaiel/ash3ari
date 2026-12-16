@@ -31,6 +31,29 @@ const app = {
         const poetMatch = (location.search || '').match(/[?&]poet=([^&]+)/);
         if (poetMatch) app._poetUid = decodeURIComponent(poetMatch[1]);
 
+        // الجلسة بتفضل محفوظة على الجهاز: Firebase بيخزّنها في المتصفح ويفتح الموقع
+        // على الفيد زي فيسبوك. الاختيار هنا قبل أي تسجيل دخول، عشان الجلسة المحفوظة
+        // تترجع من التخزين الدائم مش من جلسة التاب.
+        app._persistReady = (function () {
+            try { return auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {}); }
+            catch (e) { return Promise.resolve(); }
+        })();
+        // شاشة تحميل قصيرة لحد ما نعرف فيه جلسة محفوظة ولا لأ، عشان شاشة الدخول
+        // ما تظهرش لحظة وتختفي
+        app.bootSplash(true);
+        setTimeout(() => {
+            if (!app.currentUser) {
+                app.bootSplash(false);
+                const lp = document.getElementById('page-login');
+                if (lp) lp.classList.add('active');
+            }
+        }, 6000);
+        // تحديث التوكن في الخلفية من غير ما نلمس الجلسة: الشبكة لما تقطع مش معناها خروج
+        const quietRefresh = () => { try { if (auth.currentUser) auth.currentUser.getIdToken().catch(() => {}); } catch (e) {} };
+        setInterval(quietRefresh, 20 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') quietRefresh(); });
+        window.addEventListener('online', quietRefresh);
+
         // قائمة الإشارة اللي بتفتح مع @
         document.addEventListener('input', app.onCommentInput);
         document.addEventListener('keydown', app.onCommentKeydown);
@@ -95,14 +118,18 @@ const app = {
                 const wanted = (location.hash || '').replace('#', '');
                 app.navigate(app._poetUid ? 'poet' : (app._deepLinkPost ? 'home' : (document.getElementById('page-' + wanted) ? wanted : 'home')));
                 
-                // رسالة الترحيب المنبثقة عند تسجيل الدخول بنجاح (تظهر مرة واحدة فقط في الجلسة)
-                if(!app.hasShownWelcome) {
+                app.bootSplash(false);
+                // رسالة الترحيب تظهر بعد تسجيل دخول حقيقي بس، مش كل ما يفتح الموقع
+                // وهو داخل أصلاً، عشان يفتح على الفيد مباشرة
+                if (app._freshLogin && !app.hasShownWelcome) {
                     app.showCustomPopup('welcome', 'مرحباً بك', `مرحبا بك في منصة أشعاري ${app.currentUser.username}`);
                     app.hasShownWelcome = true;
                     setTimeout(() => { app.closeCustomPopup(); }, 3000);
                 }
             } else {
                 app.currentUser = null;
+                app._freshLogin = false;
+                app.bootSplash(false);
                 app.hasShownWelcome = false;
                 document.getElementById('mainTopBar').style.display = 'none';
                 document.getElementById('bottomNav').style.display = 'none';
@@ -380,14 +407,21 @@ const app = {
     showSuccess(msg) { document.getElementById('successText').textContent = msg; document.getElementById('alertSuccess').classList.add('show'); },
     hideAlerts() { document.getElementById('alertError').classList.remove('show'); document.getElementById('alertSuccess').classList.remove('show'); },
 
+    bootSplash(on) {
+        const el = document.getElementById('bootSplash');
+        if (el) el.style.display = on ? 'flex' : 'none';
+    },
     async login() {
         const email = document.getElementById('loginEmail').value.trim();
         const password = document.getElementById('loginPassword').value;
-        const rememberMe = document.getElementById('rememberMe').checked;
+        // الجلسة بتتحفظ على الجهاز دايماً، زي فيسبوك وواتساب: مفيش خيار جلسة مؤقتة
+        const rememberMe = true;
         if (!email || !password) return app.showError('يرجى إدخال جميع البيانات المطلوبة');
         const btn = document.getElementById('loginBtn'); btn.disabled = true;
         try {
-            await auth.setPersistence(rememberMe ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION);
+            if (app._persistReady) await app._persistReady;
+            try { await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch (e) {}
+            app._freshLogin = true;
             const result = await auth.signInWithEmailAndPassword(email, password);
             // لا نخزّن كلمة المرور في الجهاز — Firebase يحفظ الجلسة بنفسه عند اختيار "تذكرني"
             if (!rememberMe) localStorage.removeItem('savedCredentials');
@@ -2748,7 +2782,7 @@ const app = {
     // ============ الحالات (تختفي بعد 24 ساعة) ============
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
-    BUILD: '2026-12-16 i',
+    BUILD: '2026-12-16 j',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {

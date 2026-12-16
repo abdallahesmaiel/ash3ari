@@ -1062,7 +1062,12 @@
 
 <!-- ============ LOGIN/REGISTER PAGE ============ -->
 <div class="notif-toast" id="notifToast"></div>
-<div class="page active" id="page-login">
+<!-- شاشة تحميل قصيرة لحد ما نعرف فيه جلسة محفوظة، عشان شاشة الدخول ما تلمعش -->
+<div id="bootSplash" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#f7f2ea;">
+    <img src="logo.png" alt="أشعاري" width="96" height="96">
+    <div style="font-family:'Cairo',sans-serif;color:#8a6d4a;font-size:14px;">جاري التحميل...</div>
+</div>
+<div class="page" id="page-login">
     <div class="login-container">
         <div class="login-box">
             <div class="logo-section">
@@ -1079,7 +1084,7 @@
             <form id="loginForm" onsubmit="return false;">
                 <div class="input-group"><label>البريد الإلكتروني</label><div class="input-wrapper"><i class="fas fa-envelope input-icon"></i><input type="email" id="loginEmail" placeholder="example@email.com" autocomplete="username" required></div></div>
                 <div class="input-group"><label>كلمة المرور</label><div class="input-wrapper"><i class="fas fa-lock input-icon"></i><input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password" required><button type="button" class="password-toggle" onclick="app.togglePass('loginPassword',this)"><i class="fas fa-eye"></i></button></div></div>
-                <div class="remember-me"><input type="checkbox" id="rememberMe"><label for="rememberMe">تذكرني في هذا الجهاز</label></div>
+                <div class="remember-me"><input type="checkbox" id="rememberMe" checked><label for="rememberMe">تذكرني في هذا الجهاز</label></div>
                 <div class="forgot-row"><button type="button" class="forgot-link" onclick="app.openResetModal()">نسيت كلمة المرور؟</button></div>
                 <button type="button" class="submit-btn" id="loginBtn" onclick="app.login()"><i class="fas fa-right-to-bracket"></i> <span>تسجيل الدخول</span></button>
             </form>
@@ -1649,6 +1654,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216i" defer></script>
+<script src="app.js?v=20261216j" defer></script>
 </body>
 </html>
