@@ -156,8 +156,26 @@ const app = {
             });
         }
 
+        // مفيش جلسة محفوظة على الجهاز: شاشة الدخول تظهر على طول، مش بعد ما فايربيز يرد
+        try {
+            if (!localStorage.getItem('currentUser')) {
+                document.getElementById('page-login').classList.add('active');
+                app.bootSplash(false);
+            }
+        } catch (e) {}
         auth.onAuthStateChanged(async (user) => {
             if (user) {
+                // الهيكل يظهر من الكاش فوراً، وسجل الحساب يتحمّل بعده في الخلفية
+                try {
+                    const cached = JSON.parse(localStorage.getItem('currentUser') || 'null');
+                    if (cached && cached.uid === user.uid && !app.currentUser) {
+                        app.currentUser = Object.assign({ uid: user.uid, email: user.email, username: 'شاعر', profileImage: '', verified: false }, cached);
+                        app.showMainUI();
+                        app._firstNav = true;
+                        app.navigate('home');
+                        app.bootSplash(false);
+                    }
+                } catch (e) {}
                 await app.loadCurrentUser(user);
                 app.showMainUI();
                 app.listenToUnreadNotificationsCount();
@@ -891,6 +909,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     },
 
     renderPosts() {
+        app.watchUsers((app.allPosts || []).map(p => p.userId));
         const container = document.getElementById('postsContainer');
         const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDIiIGhlaWdodD0iNDIiIHZpZXdCb3g9IjAgMCA0MiA0MiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMSIgY3k9IjIxIiByPSIyMSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
         if (!app.allPosts.length) {
@@ -2108,7 +2127,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     },
     async loadPeople() {
         try {
-            const snap = await db.ref('users').once('value');
+            const snap = { val: await app.usersOnce() };
             const users = snap.val() || {};
             const byName = {};
             const verified = {};
@@ -2137,8 +2156,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if (app._verifiedByUid) return;
         if (app._verifiedMapLoading) return;
         app._verifiedMapLoading = true;
-        db.ref('users').once('value').then(snap => {
-            const users = snap.val() || {};
+        app.usersOnce().then(users => {
             const verified = {};
             Object.keys(users).forEach(uid => { if ((users[uid] || {}).verified === true) verified[uid] = true; });
             app._verifiedByUid = verified;
@@ -2153,7 +2171,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     async resolveMentions(text) {
         const ids = []; const names = [];
         try {
-            const snap = await db.ref('users').once('value');
+            const snap = { val: await app.usersOnce() };
             const users = snap.val() || {};
             const list = [];
             const testUids2 = app.TEST_UIDS || [];
@@ -2419,7 +2437,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     // قراءة كل المستخدمين مرة واحدة (المتابعين بيتحسبوا منها)
     async refreshUsersAll() {
         try {
-            const snap = await db.ref('users').once('value');
+            const snap = { val: await app.usersOnce() };
             app._usersAll = snap.val() || {};
         } catch (e) { app._usersAll = app._usersAll || {}; }
         return app._usersAll;
@@ -2554,7 +2572,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if (!wrap || !app.currentUser) return;
         wrap.innerHTML = '<div class="loading-spinner"><i class="fas fa-circle-notch fa-spin"></i></div>';
         try {
-            const [fSnap, uSnap] = await Promise.all([db.ref('friends').once('value'), db.ref('users').once('value')]);
+            const [fSnap, uSnap] = await Promise.all([db.ref('friends').once('value'), app.usersOnce().then(u => ({ val: () => u }))]);
             const allFriends = fSnap.val() || {};
             const users = uSnap.val() || {};
             app._usersAll = users;
@@ -2656,6 +2674,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if (!wrap) return;
         const list = Object.keys(app._friends || {}).map(uid => Object.assign({ uid: uid }, app._friends[uid] || {}));
         if (!list.length) { wrap.innerHTML = '<p class="friends-hint">لسه مفيش أصدقاء. دوّر على اسم شاعر فوق وابعتله طلب صداقة.</p>'; return; }
+        app.watchUsers(list.map(f => f.uid));
         wrap.innerHTML = '<h3 class="friends-title">أصدقائي (' + list.length + ')</h3>' + list.map(f => app.friendRow(
             { uid: f.uid, name: f.name, image: f.image, sub: f.since ? 'صديق من ' + app.notifTime(f.since) : 'صديق' },
             '<button class="friend-btn ghost" onclick="app.openDirectChat(\'' + f.uid + '\')"><i class="fas fa-comment"></i></button>' +
@@ -2702,7 +2721,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if (q.length < 2) { box.innerHTML = '<p class="friends-hint">اكتب حرفين على الأقل من اسمه.</p>'; return; }
         box.innerHTML = '<p class="friends-hint">بيدوّر...</p>';
         let users = {};
-        try { const snap = await db.ref('users').once('value'); users = snap.val() || {}; } catch(e) {}
+        try { const snap = { val: await app.usersOnce() }; users = snap.val() || {}; } catch(e) {}
         const mine = app._friends || {}, reqs = app._friendReqs || {}, sent = app._friendSent || {};
         const results = [];
         const testUids = app.TEST_UIDS || [];
@@ -3356,7 +3375,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a64',
+    BUILD: '2026-12-17 a65',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4870,9 +4889,12 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         } else if (app.searchMode === 'user') {
             const val = document.getElementById('usernameSearch').value.trim().toLowerCase();
             if(!val) { app.showCustomPopup('error', 'حقل فارغ', 'يرجى كتابة اسم الشاعر أو المستخدم المراد البحث عنه أولاً.'); resWrap.innerHTML=''; return; }
-            const uSnap = await db.ref('users').once('value');
+            const usersMap = await app.usersOnce();
             const matches = [];
-            if(uSnap.exists()) { uSnap.forEach(c => { const u = c.val(); if(((u.username||'') + ' ' + (u.email||'')).toLowerCase().includes(val)) matches.push(u); }); }
+            Object.keys(usersMap || {}).forEach(k => {
+                const u = usersMap[k] || {};
+                if ((((u.username || '') + ' ' + (u.email || '')).toLowerCase()).indexOf(val) !== -1) matches.push(Object.assign({ uid: k }, u));
+            });
             info.style.display = 'block'; info.textContent = `تم العثور على (${matches.length}) حساب أدبي مطابق.`;
             if(!matches.length) { resWrap.innerHTML = '<div class="empty-state"><i class="fas fa-user-slash"></i><p>لم نجد أي شاعر مسجل بهذا الاسم.</p></div>'; return; }
             const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDQiIGhlaWdodD0iNDQiIHZpZXdCb3g9IjAgMCA0MiA0MiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMSIgY3k9IjIxIiByPSIyMSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
@@ -4935,24 +4957,42 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const u = (app._usersAll || {})[uid];
         return (u && u.profileImage) || fallback || '';
     },
+    // عقدة المستخدمين كانت بتتنزّل كاملة مع كل كتابة اتصال (ومعاها صور الحسابات)، وده اللي كان
+    // بيخلّي أول فتح بطيء. دلوقتي بنقراها مرة واحدة ونحتفظ بالنتيجة، وبنعمل مستمع صغير
+    // لكل مستخدم ظاهر على الشاشة بس.
+    usersOnce() {
+        if (!app._usersPromise) {
+            app._usersPromise = db.ref('users').once('value').then(s => (s.val() || {})).catch(() => ({}));
+        }
+        return app._usersPromise;
+    },
+    usersCached(uid) { return (app._usersAll || {})[uid] || {}; },
+    watchUsers(uids) {
+        app._userWatch = app._userWatch || {};
+        (uids || []).forEach(uid => {
+            if (!uid || app._userWatch[uid]) return;
+            if (Object.keys(app._userWatch).length >= 150) return;
+            const ref = db.ref('users/' + uid);
+            const cb = (snap) => {
+                const v = snap.val() || {};
+                app._usersAll = app._usersAll || {};
+                const old = app._usersAll[uid] || {};
+                app._usersAll[uid] = v;
+                if ((old.username || '') !== (v.username || '') || (old.profileImage || '') !== (v.profileImage || '')) {
+                    clearTimeout(app._usersTimer);
+                    app._usersTimer = setTimeout(() => { try { app.onUsersChanged(); } catch (e) {} }, 150);
+                }
+            };
+            try { ref.on('value', cb); } catch (e) { return; }
+            app._userWatch[uid] = true;
+        });
+    },
     listenUsersLive() {
-        if (!app.currentUser || app._usersLiveRef) return;
-        app._usersLiveRef = db.ref('users');
-        app._usersLiveRef.on('value', (snap) => {
-            app._usersAll = snap.val() || {};
-            // بنعيد الرسم بس لما اسم حد أو صورته تتغير فعلاً.
-            // الـ presence (متصل / آخر ظهور) بيتكتب في نفس العقدة كل شوية، وكان بيعيد رسم
-            // المحادثة كلها من الأول مع كل كتابة، فالرسايل بتتقل وانت بتنزل وتطلع فيها.
-            let sig = '';
-            const all = app._usersAll;
-            Object.keys(all).sort().forEach(k => {
-                const u = all[k] || {};
-                sig += k + '|' + String(u.username || '') + '|' + String(u.profileImage || '') + ';';
-            });
-            if (sig === app._usersSig) return;
-            app._usersSig = sig;
-            clearTimeout(app._usersTimer);
-            app._usersTimer = setTimeout(() => { try { app.onUsersChanged(); } catch (e) {} }, 150);
+        if (!app.currentUser) return;
+        // مفيش مستمع على العقدة كلها خلاص — بناخد نسخة مرة واحدة عشان الأسماء تبان فوراً
+        app.usersOnce().then(all => {
+            app._usersAll = Object.assign({}, all, app._usersAll || {});
+            if (app._currentPage === 'chats') app.renderChatList();
         });
     },
     // أي تغيير في الأسماء: نعيد رسم اللي ظاهر قدام المستخدم على طول
@@ -5026,6 +5066,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const list = app._chatIndex || {};
         const rows = Object.keys(list).map(cid => Object.assign({ cid: cid }, list[cid] || {})).filter(c => !c.hidden);
         rows.sort((a, b) => (Number(b.previewAt) || 0) - (Number(a.previewAt) || 0));
+        app.watchUsers(rows.map(c => c.type === 'group' ? '' : (Object.keys(c.members || {}).find(u => u !== app.currentUser.uid) || '')));
         if (!rows.length) {
             wrap.innerHTML = '<div class="chat-empty"><i class="fas fa-comment-slash" style="font-size:26px;color:var(--secondary);"></i><br>لسه مفيش رسائل.<br>افتح صفحة شاعر أو صاحبك من قائمة الأصدقاء وابدأ من زرار «مراسلة».</div>';
             return;
@@ -5073,6 +5114,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             app.paintChatTitle();
         };
         paint();
+        app.watchUsers(Object.keys((app._chatMeta || {}).members || {}));
         app._chatEntryFrom = app._currentPage;
         app._chatStick = true;
         app._chatForceBottomUntil = Date.now() + 2600;
@@ -7481,7 +7523,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     },
     // الأرقام الحقيقية من قاعدة البيانات
     async adminDataSnapshot() {
-        const usersSnap = await db.ref('users').once('value');
+        const usersSnap = await db.ref('users').once('value'); /* الأدمن محتاج أرقام حية */
         const users = usersSnap.val() || {};
         const testUids = Object.keys(users).filter(u => app.isTestAccount(u, users[u]));
         const postsSnap = await db.ref('posts').once('value');
