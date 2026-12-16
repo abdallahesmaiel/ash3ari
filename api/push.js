@@ -50,7 +50,8 @@ module.exports = async (req, res) => {
   const toUid = typeof body.toUid === 'string' ? body.toUid : '';
   const notificationId = typeof body.notificationId === 'string' ? body.notificationId : '';
   if (!toUid || !notificationId) return res.status(400).json({ error: 'missing_fields' });
-  if (toUid === caller) return res.status(200).json({ sent: 0, reason: 'self' });
+  // إشعار تجريبي للجهاز نفسه: المستخدم بيبعت لنفسه عشان يتأكد إن الإشعارات شغالة
+  if (toUid === caller && body.self !== true) return res.status(200).json({ sent: 0, reason: 'self' });
 
   const raw = Array.isArray(body.subscriptions) ? body.subscriptions : [];
   const subs = raw

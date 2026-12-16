@@ -473,7 +473,7 @@ const app = {
 
         if (page === 'home') { app.loadPosts(true); app.loadStatuses(); }
         if (page === 'profile') app.loadProfile();
-        if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); }
+        if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); app.ensurePushFresh(); }
         if (page === 'friends') { app.loadFriends(); app.loadFriendsPosts(); if (app._friendsTab === 'suggest') app.renderFriendSuggestions(); }
         if (page === 'chats') app.loadChats();
         if (page === 'favs') app.loadFavs();
@@ -3145,6 +3145,36 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             app.showCustomPopup('error', 'تعذر التفعيل', 'جرّب تفتح الموقع من كروم وتضغط تفعيل تاني.');
         }
     },
+    // الاشتراك ممكن يموت من غير ما حد يعرف (تحديث كروم، مسح بيانات الموقع، انتهاء صلاحية).
+    // بنتأكد كل ما يفتح صفحة الإشعارات: لو الإذن مفتوح ومفيش اشتراك، بنعمل واحد، ولو فيه بنحدّثه في الداتابيز.
+    async ensurePushFresh() {
+        try {
+            if (!app.pushSupported() || Notification.permission !== 'granted') return;
+            const reg = await navigator.serviceWorker.ready;
+            let sub = await reg.pushManager.getSubscription();
+            if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: app.pushKeyToBytes(PUSH_PUBLIC_KEY) });
+            if (sub) await app.savePushSubscription(sub);
+        } catch (e) {}
+    },
+    // إشعار تجريبي للجهاز ده نفسه — بيبعت لنفس اشتراكه ويقول النتيجة بصراحة
+    async testPush() {
+        try {
+            const reg = await navigator.serviceWorker.ready;
+            const sub = await reg.pushManager.getSubscription();
+            if (!sub) { app.showCustomPopup('error', 'مفيش اشتراك', 'فعّل إشعارات الموبايل الأول.'); return; }
+            const token = await auth.currentUser.getIdToken();
+            const r = await fetch('https://ash3ari.vercel.app/api/push', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ toUid: app.currentUser.uid, notificationId: 'test-' + Date.now(), self: true, title: 'أشعاري', body: 'إشعار تجريبي — لو وصلك، إشعارات الموبايل شغالة.', subscriptions: [sub.toJSON()] })
+            });
+            const j = await r.json().catch(() => ({}));
+            if (j && j.sent > 0) app.showCustomPopup('success', 'اتبعت', 'لو مظهرش على الشاشة خلال ثواني، الإشعارات مقفولة من إعدادات كروم أو النظام.');
+            else app.showCustomPopup('error', 'مابعتش', 'السيرفر رد بـ ' + r.status + (j && j.error ? ' (' + j.error + ')' : '') + '. ابعتلي الرسالة دي.');
+        } catch (e) {
+            app.showCustomPopup('error', 'مابعتش', 'حصل خطأ في الاتصال بالسيرفر.');
+        }
+    },
     async disablePush() {
         try {
             const reg = await navigator.serviceWorker.getRegistration();
@@ -3159,7 +3189,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const state = await app.pushState();
         if (state === 'unsupported') { box.innerHTML = ''; return; }
         if (state === 'on') {
-            box.innerHTML = '<div class="push-card on"><i class="fas fa-bell"></i><div><strong>إشعارات الموبايل مفعّلة</strong><span>هيوصلك إشعار على الجهاز ده لما حد يتفاعل مع قصايدك.</span></div><button onclick="app.disablePush()">إيقاف</button></div>';
+            box.innerHTML = '<div class="push-card on"><i class="fas fa-bell"></i><div><strong>إشعارات الموبايل مفعّلة</strong><span>هيوصلك إشعار على الجهاز ده لما حد يتفاعل مع قصايدك.</span></div><button onclick="app.testPush()">جرّب</button><button onclick="app.disablePush()">إيقاف</button></div>';
         } else if (state === 'denied') {
             box.innerHTML = '<div class="push-card"><i class="fas fa-bell-slash"></i><div><strong>الإشعارات متوقفة من إعدادات المتصفح</strong><span>افتح إعدادات الموقع في كروم واسمح بالإشعارات، وبعدها ارجع هنا.</span></div></div>';
         } else {
@@ -3326,7 +3356,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a63',
+    BUILD: '2026-12-17 a64',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
