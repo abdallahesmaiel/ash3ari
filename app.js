@@ -3003,13 +3003,10 @@ const app = {
                     app.statusDiag('', '', '');
                     {
                         const hintEl = document.querySelector('.st-trim-max');
-                        if (hintEl) hintEl.textContent = 'بيترفع مرة واحدة، والقص بيتم على السيرفر';
+                        if (hintEl) hintEl.textContent = 'الفيديو بيترفع مرة واحدة، والقص بيتم على السيرفر';
                     }
                     if (!videoUrl) {
                         // لو القص على الموبايل فشل: بنرفع المقطع كله ونقصه على كلاوديناري (خطة احتياطية)
-                        // بنقول للمستخدم بصراحة إن الصيغة دي بتترفع كاملة ليه
-                        const hintEl = document.querySelector('.st-trim-max');
-                        if (hintEl) hintEl.textContent = 'الصيغة دي مش بتتقري على الجهاز، فالفيديو بيرفع كله والقص بيتم على السيرفر';
                         const blob = await app.statusRecoverFile(media);
                         if (blob && blob.size) {
                             for (let attempt = 0; attempt < 3 && !(up && up.url); attempt++) {
