@@ -2845,6 +2845,7 @@ const app = {
         const vid = document.getElementById('stAddVideo');
         if (vid) { try { vid.pause(); } catch (e) {} vid.removeAttribute('src'); }
         app._stTrim = null;
+        app._stUploaded = null;
         const trim = document.getElementById('stTrim');
         if (trim) trim.classList.remove('show');
         const strip = document.getElementById('stTrimStrip');
@@ -2924,9 +2925,7 @@ const app = {
         whenReady((dur) => {
             if (!dur) {
                 URL.revokeObjectURL(url);
-                input.value = '';
-                app._stMedia = null;
-                app.showCustomPopup('error', 'مدة الفيديو مش معروفة', 'مش قادرين نقرأ مدة المقطع ده. جرّب مقطع تاني أو صورة.');
+                app.statusPrepareOnServer(f);
                 return;
             }
             app._stMedia = { kind: 'video', dataUrl: url, duration: Math.round(dur * 10) / 10 };
@@ -2936,9 +2935,10 @@ const app = {
             app.statusOpenTrimmer(app._stMedia);
         });
         probe.onerror = () => {
+            // الموبايل مش قادر يقرأ المقطع (مثلاً HEVC من كاميرا سامسونج): بنرفعه زي ما هو
+            // وكلاوديناري يحوّله mp4 ويقولنا مدته، وبعدها التقطيع بيشتغل على النسخة المحوّلة
             URL.revokeObjectURL(url);
-            input.value = '';
-            app.showCustomPopup('error', 'الفيديو مش مقروء', 'جرّب مقطع تاني أو صورة.');
+            app.statusPrepareOnServer(f);
         };
         probe.src = url;
     },
@@ -2961,8 +2961,11 @@ const app = {
                 const up = blob ? await app.uploadPhoto(blob) : null;
                 if (up && up.url) { kind = 'image'; imageUrl = app.cdnUrl(up.url, 1000); }
             } else if (media && media.kind === 'video') {
-                const blob = await fetch(media.dataUrl).then(r => r.blob()).catch(() => null);
-                const up = blob ? await app.uploadAudio(blob) : null;
+                let up = app._stUploaded;
+                if (!up) {
+                    const blob = await fetch(media.dataUrl).then(r => r.blob()).catch(() => null);
+                    up = blob ? await app.uploadAudio(blob) : null;
+                }
                 if (!up || !up.url) {
                     if (btn) { btn.disabled = false; btn.textContent = 'نشر الحالة'; }
                     app.showCustomPopup('error', 'الفيديو ماترفعش', 'جرّب تاني بعد لحظة، أو اختار صورة.');
@@ -2991,6 +2994,7 @@ const app = {
             app._stImage = null;
             app._stMedia = null;
             app._stTrim = null;
+            app._stUploaded = null;
             app.closeStatusAdd();
             await app.loadStatuses();
             app.openStatusViewer(me.uid);
@@ -3053,6 +3057,9 @@ const app = {
                             else v.pause();
                         } catch (e) {}
                     };
+                    v.onerror = () => {
+                        body.innerHTML = '<div class="stv-hint" style="text-align:center;padding:0 24px;line-height:1.8;">الفيديو مش بيتشغل على الجهاز ده.<br>جرّب تفتح الحالة من متصفح تاني.</div>';
+                    };
                     const p = v.play();
                     if (p && p.catch) p.catch(() => { v.muted = true; const q = v.play(); if (q && q.catch) q.catch(() => {}); });
                 }
@@ -3084,6 +3091,50 @@ const app = {
     },
     // وقت عرض الحالة بيتحسب على قد كلامها: 2.5 ثانية + 60 مللي لكل حرف،
     // وأقل حاجة 3 ثواني للنص و5 ثواني للصورة، وأكتر حاجة 15 ثانية.
+    // رفع المقطع لكلاوديناري وقراءة مدته من النسخة المحوّلة، لما الموبايل نفسه ميقدرش يقراه
+    async statusPrepareOnServer(file) {
+        const btn = document.getElementById('stAddPickBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'جاري تجهيز الفيديو...'; }
+        try {
+            const up = await app.uploadAudio(file);
+            if (!up || !up.url) {
+                app.showCustomPopup('error', 'الفيديو ماترفعش', 'جرّب تاني بعد لحظة، أو اختار صورة.');
+                return;
+            }
+            const playUrl = up.url.replace('/upload/', '/upload/f_mp4,q_auto,w_720/');
+            const dur = await app.videoDurationFromUrl(playUrl);
+            if (!dur) {
+                app.showCustomPopup('error', 'مدة الفيديو مش معروفة', 'جرّب مقطع تاني أو صورة.');
+                return;
+            }
+            app._stUploaded = up;
+            app._stMedia = { kind: 'video', dataUrl: playUrl, duration: Math.round(dur * 10) / 10, remote: true };
+            const vidEl = document.getElementById('stAddVideo');
+            if (vidEl) { vidEl.src = playUrl; vidEl.load(); }
+            const imgEl = document.getElementById('stAddImg');
+            if (imgEl) imgEl.removeAttribute('src');
+            const prev = document.getElementById('stAddPreview');
+            if (prev) { prev.classList.add('has-video'); prev.classList.remove('has-img'); }
+            app.statusOpenTrimmer(app._stMedia);
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = 'اختر من المعرض'; }
+        }
+    },
+    videoDurationFromUrl(url) {
+        return new Promise((resolve) => {
+            const v = document.createElement('video');
+            v.preload = 'metadata';
+            v.muted = true;
+            v.playsInline = true;
+            let done = false;
+            const fin = (val) => { if (done) return; done = true; resolve(val); };
+            v.onloadedmetadata = () => fin(isFinite(v.duration) && v.duration > 0 ? v.duration : 0);
+            v.ondurationchange = () => { if (isFinite(v.duration) && v.duration > 0) fin(v.duration); };
+            v.onerror = () => fin(0);
+            setTimeout(() => fin(0), 9000);
+            v.src = url;
+        });
+    },
     // ===== قص الفيديو زي واتساب: شريط فريمات ومقابض ونافذة 15 ثانية =====
     async statusOpenTrimmer(media) {
         app._stTrim = { start: 0, end: Math.min(15, media.duration), total: media.duration };
