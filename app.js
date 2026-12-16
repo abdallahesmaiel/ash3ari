@@ -2177,8 +2177,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     },
     async loadPeople() {
         try {
-            const snap = { val: await app.usersOnce() };
-            const users = snap.val() || {};
+            const users = (await app.usersOnce()) || {};
             const byName = {};
             const verified = {};
             const testUids = app.TEST_UIDS || [];
@@ -2221,8 +2220,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     async resolveMentions(text) {
         const ids = []; const names = [];
         try {
-            const snap = { val: await app.usersOnce() };
-            const users = snap.val() || {};
+            const users = (await app.usersOnce()) || {};
             const list = [];
             const testUids2 = app.TEST_UIDS || [];
             Object.keys(users).forEach(uid => { if (testUids2.indexOf(uid) !== -1) return; const n = ((users[uid] || {}).username || '').trim(); if (n) list.push({ uid, name: n }); });
@@ -2487,8 +2485,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     // قراءة كل المستخدمين مرة واحدة (المتابعين بيتحسبوا منها)
     async refreshUsersAll() {
         try {
-            const snap = { val: await app.usersOnce() };
-            app._usersAll = snap.val() || {};
+            app._usersAll = Object.assign({}, app._usersAll || {}, (await app.usersOnce()) || {});
         } catch (e) { app._usersAll = app._usersAll || {}; }
         return app._usersAll;
     },
@@ -2807,7 +2804,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if (q.length < 2) { box.innerHTML = '<p class="friends-hint">اكتب حرفين على الأقل من اسمه.</p>'; return; }
         box.innerHTML = '<p class="friends-hint">بيدوّر...</p>';
         let users = {};
-        try { const snap = { val: await app.usersOnce() }; users = snap.val() || {}; } catch(e) {}
+        try { users = (await app.usersOnce()) || {}; } catch(e) {}
         const mine = app._friends || {}, reqs = app._friendReqs || {}, sent = app._friendSent || {};
         const results = [];
         const testUids = app.TEST_UIDS || [];
@@ -3461,7 +3458,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a73',
+    BUILD: '2026-12-17 a74',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -3474,13 +3471,21 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const h = Math.floor(m / 60);
         return 'من ' + h + ' ساعة';
     },
+    // «شفت الحالة» بقت محفوظة في سجل الحساب نفسه، مش على الجهاز،
+    // عشان تفضل موجودة بعد الخروج والدخول ومن أي جهاز تاني
     statusSeenMap() {
-        try { return JSON.parse(localStorage.getItem('ash3ari_seen_status') || '{}') || {}; } catch (e) { return {}; }
+        const fromUser = (app.currentUser && app.currentUser.statusSeen) || {};
+        let local = {};
+        try { local = JSON.parse(localStorage.getItem('ash3ari_seen_status') || '{}') || {}; } catch (e) {}
+        return Object.assign({}, local, fromUser);
     },
     statusMarkSeen(sid) {
-        const m = app.statusSeenMap();
-        m[sid] = 1;
-        try { localStorage.setItem('ash3ari_seen_status', JSON.stringify(m)); } catch (e) {}
+        if (!sid || !app.currentUser) return;
+        app.currentUser.statusSeen = app.currentUser.statusSeen || {};
+        if (app.currentUser.statusSeen[sid]) return;
+        app.currentUser.statusSeen[sid] = true;
+        try { localStorage.setItem('ash3ari_seen_status', JSON.stringify(app.currentUser.statusSeen)); } catch (e) {}
+        try { db.ref('users/' + app.currentUser.uid + '/statusSeen/' + sid).set(true).catch(() => {}); } catch (e) {}
     },
 
     // ===== خصوصية الحالة =====
@@ -4839,11 +4844,16 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if (!app.currentUser || !ownerUid || ownerUid === app.currentUser.uid) return;
         app.statusMarkSeen(sid);
         try {
-            await db.ref('statusViews/' + ownerUid + '/' + sid + '/' + app.currentUser.uid).set({
-                at: Date.now(),
-                name: app.currentUser.username || '',
-                image: app.currentUser.profileImage || ''
-            });
+            // لو هو شافها قبل كده، منكتبش الوقت من جديد — أول مشاهدة بس هي اللي بتتسجل
+            const ref = db.ref('statusViews/' + ownerUid + '/' + sid + '/' + app.currentUser.uid);
+            const ex = await ref.once('value');
+            if (!ex.exists()) {
+                await ref.set({
+                    at: Date.now(),
+                    name: app.currentUser.username || '',
+                    image: app.currentUser.profileImage || ''
+                });
+            }
         } catch (e) {}
         app.renderStatusBar();
     },
