@@ -2999,18 +2999,13 @@ const app = {
                     // الأساسي: بنقص على الموبايل، واللي بيترفع هو الجزء المختار بس
                     let seg = null;
                     app.statusDiag('', '', '');
+                    // لو الجهاز مش بيدعم التسجيل من الأصل، مش بنحاول ومش بنعرض فشل قص
                     if (app.statusCanCutLocally()) {
                         try {
                             seg = await app.statusCutLocally(media, tr.start, tr.end, (p) => {
                                 app.statusSetProgress(3 + Math.round(p * 0.5), 'جاري قص المقطع... ' + p + '%');
                             });
-                        } catch (e) {
-                            seg = null;
-                            const why = String((e && e.message) || e || '').slice(0, 90);
-                            app.statusDiag('القص', why || 'cut', 'التسجيل فشل على الجهاز');
-                        }
-                    } else {
-                        app.statusDiag('القص', 'nocut', 'المتصفح مش بيدعم قص الفيديو');
+                        } catch (e) { seg = null; }
                     }
                     let up = null;
                     if (seg && seg.size > 0) {
@@ -3022,8 +3017,6 @@ const app = {
                             if (up && up.error) app.statusDiag('الرفع', up.error.status, up.error.message);
                         }
                         if (up && up.url) { videoUrl = app.statusVideoUrl(up.url); duration = len; }
-                    } else if (!seg) {
-                        app.statusDiag(app._stDiag && app._stDiag.stage ? app._stDiag.stage : 'القص', (app._stDiag || {}).code, (app._stDiag || {}).msg);
                     }
                     if (!videoUrl) {
                         // لو القص على الموبايل فشل: بنرفع المقطع كله ونقصه على كلاوديناري (خطة احتياطية)
@@ -3578,28 +3571,38 @@ const app = {
                 reject(new Error('norecorder'));
                 return;
             }
-            const v = document.createElement('video');
+            // بنسجّل من فيديو المحرر الظاهر نفسه لو بيشغّل نفس المقطع، لأن عنصر مخفي
+            // على أندرويد ممكن مايفكّش الفريمات خالص (videoWidth = 0) والتسجيل يفشل.
+            const ved = document.getElementById('vedVideo');
+            const visibleSrc = ved ? String(ved.currentSrc || ved.src || '') : '';
+            const useVisible = !!(ved && visibleSrc && media.dataUrl && visibleSrc.indexOf(media.dataUrl) === 0);
             let srcUrl = media.dataUrl;
             let ownUrl = false;
-            if (/^https?:/i.test(srcUrl)) v.crossOrigin = 'anonymous';
-            if (media.blob && media.blob.size) {
-                try { srcUrl = URL.createObjectURL(media.blob); ownUrl = true; } catch (e) { srcUrl = media.dataUrl; }
+            const v = useVisible ? ved : document.createElement('video');
+            if (!useVisible) {
+                if (/^https?:/i.test(srcUrl)) v.crossOrigin = 'anonymous';
+                if (media.blob && media.blob.size) {
+                    try { srcUrl = URL.createObjectURL(media.blob); ownUrl = true; } catch (e) { srcUrl = media.dataUrl; }
+                }
+                v.src = srcUrl;
+                v.playsInline = true;
+                v.setAttribute('playsinline', '');
+                v.setAttribute('webkit-playsinline', '');
+                v.preload = 'auto';
+                v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1';
+                document.body.appendChild(v);
             }
-            v.src = srcUrl;
-            v.playsInline = true;
-            v.setAttribute('playsinline', '');
-            v.setAttribute('webkit-playsinline', '');
-            v.preload = 'auto';
             v.muted = true;
-            v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
-            document.body.appendChild(v);
+            try { v.pause(); } catch (e) {}
             let finished = false, rec = null, elemStream = null, canvasStream = null;
             const cleanup = () => {
                 try { v.pause(); } catch (e) {}
                 try { if (elemStream) elemStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
                 try { if (canvasStream) canvasStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
-                try { v.removeAttribute('src'); v.load(); } catch (e) {}
-                try { v.remove(); } catch (e) {}
+                if (!useVisible) {
+                    try { v.removeAttribute('src'); v.load(); } catch (e) {}
+                    try { v.remove(); } catch (e) {}
+                }
                 if (ownUrl) { try { URL.revokeObjectURL(srcUrl); } catch (e) {} }
             };
             const fail = (why) => { if (finished) return; finished = true; cleanup(); reject(new Error(why || 'cut')); };
