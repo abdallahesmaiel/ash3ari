@@ -1807,6 +1807,19 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261217a64" defer></script>
+<script src="app.js?v=20261217a66" defer></script>
+<script>
+/* شاشة الدخول تظهر فوراً لو مفيش جلسة محفوظة، من غير ما نستنى تحميل app.js */
+(function () {
+  try {
+    if (localStorage.getItem('currentUser')) { document.documentElement.setAttribute('data-early-login', '0'); return; }
+    var login = document.getElementById('page-login');
+    var sp = document.getElementById('bootSplash');
+    if (login) login.classList.add('active');
+    if (sp) sp.style.display = 'none';
+    document.documentElement.setAttribute('data-early-login', '1');
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>

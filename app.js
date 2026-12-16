@@ -46,14 +46,18 @@ const app = {
         })();
         // شاشة تحميل قصيرة لحد ما نعرف فيه جلسة محفوظة ولا لأ، عشان شاشة الدخول
         // ما تظهرش لحظة وتختفي
-        app.bootSplash(true);
-        setTimeout(() => {
-            if (!app.currentUser) {
-                app.bootSplash(false);
-                const lp = document.getElementById('page-login');
-                if (lp) lp.classList.add('active');
-            }
-        }, 6000);
+        // لو شاشة الدخول ظهرت خلاص من الـ HTML، مش محتاجين شاشة التحميل ولا المؤقت الاحتياطي
+        const earlyLogin = document.documentElement.getAttribute('data-early-login') === '1';
+        if (!earlyLogin) {
+            app.bootSplash(true);
+            setTimeout(() => {
+                if (!app.currentUser) {
+                    app.bootSplash(false);
+                    const lp = document.getElementById('page-login');
+                    if (lp) lp.classList.add('active');
+                }
+            }, 2500);
+        }
         // تحديث التوكن في الخلفية من غير ما نلمس الجلسة: الشبكة لما تقطع مش معناها خروج
         const quietRefresh = () => { try { if (auth.currentUser) auth.currentUser.getIdToken().catch(() => {}); } catch (e) {} };
         setInterval(quietRefresh, 20 * 60 * 1000);
@@ -3375,7 +3379,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a65',
+    BUILD: '2026-12-17 a66',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
