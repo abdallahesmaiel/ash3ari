@@ -2700,7 +2700,7 @@ const app = {
     // ============ الحالات (تختفي بعد 24 ساعة) ============
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
-    BUILD: '2026-12-16 e',
+    BUILD: '2026-12-16 f',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -2939,6 +2939,7 @@ const app = {
         app._stFileBlob = blob;
         app._stFileName = name || ('clip.' + (/webm/i.test(type) ? 'webm' : 'mp4'));
         app._stFileKey = 'st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        app._upState = null;
         app.statusStoreFile(app._stFileKey, blob);
         const url = URL.createObjectURL(blob);
         // أداة القص تظهر فوراً، والفريمات والمقابض تتملي لما نعرف مدة الفيديو
@@ -3070,7 +3071,10 @@ const app = {
                     if (d.stage) parts.push('المرحلة: ' + d.stage);
                     if (d.code) parts.push('الكود: ' + d.code);
                     if (d.msg) parts.push(d.msg);
-                    app.showCustomPopup('error', 'الفيديو ماترفعش', parts.length ? parts.join(' · ') : 'جرّب تنشر تاني بعد لحظة.');
+                    const us = app._upState;
+                    if (us && us.total && us.offset > 0) parts.push('اترفع ' + Math.round((us.offset / us.total) * 100) + '٪ ومحفوظ، هيكمل من نفس المكان');
+                    parts.push('دوس نشر تاني');
+                    app.showCustomPopup('error', 'الفيديو ماترفعش', parts.join(' · '));
                     return;
                 }
                 kind = 'video';
@@ -3095,6 +3099,7 @@ const app = {
             app._stMedia = null;
             app._stTrim = null;
             app._stUploaded = null;
+            app._upState = null;
             app.statusDropFile(app._stFileKey);
             app._stFileKey = null;
             app.closeStatusAdd();
@@ -3216,7 +3221,9 @@ const app = {
                 if (d.stage) parts.push('المرحلة: ' + d.stage);
                 if (d.code) parts.push('الكود: ' + d.code);
                 if (d.msg) parts.push(d.msg);
-                app.showCustomPopup('error', 'الفيديو ماترفعش', parts.join(' · ') || 'جرّب تنشر تاني بعد لحظة.');
+                const us2 = app._upState;
+                if (us2 && us2.total && us2.offset > 0) parts.push('اترفع ' + Math.round((us2.offset / us2.total) * 100) + '٪ ومحفوظ، هيكمل من نفس المكان');
+                app.showCustomPopup('error', 'الفيديو ماترفعش', parts.join(' · '));
                 return;
             }
             app.statusSetProgress(90, 'جاري تحويل الفيديو...');
@@ -3756,53 +3763,112 @@ const app = {
             run().catch((e) => fail(e && e.message));
         });
     },
-    // رفع الفيديو مع نسبة تقدم حقيقية من XHR (fetch مش بيقول نسبة الرفع)
-    uploadVideoWithProgress(blob, onProgress) {
-        return (async () => {
-            if (!blob || !auth.currentUser) return null;
-            try {
-                const idToken = await auth.currentUser.getIdToken();
-                const signRes = await fetch('https://ash3ari.vercel.app/api/sign-upload', {
-                    method: 'POST',
-                    headers: { Authorization: 'Bearer ' + idToken }
-                });
-                if (!signRes.ok) return { error: { status: signRes.status, message: 'توقيع الرفع رجع ' + signRes.status } };
-                const sign = await signRes.json();
-                const base = 'https://api.cloudinary.com/v1_1/' + sign.cloud_name + '/video/upload';
-                const qs = 'api_key=' + encodeURIComponent(sign.api_key)
-                    + '&timestamp=' + encodeURIComponent(sign.timestamp)
-                    + '&folder=' + encodeURIComponent(sign.folder)
-                    + '&signature=' + encodeURIComponent(sign.signature);
-                const form = new FormData();
-                form.append('file', blob, app.videoFileName(blob));
-                form.append('api_key', sign.api_key);
-                form.append('timestamp', sign.timestamp);
-                form.append('folder', sign.folder);
-                form.append('signature', sign.signature);
-                return await new Promise((resolve) => {
-                    const xhr = new XMLHttpRequest();
-                    xhr.open('POST', 'https://api.cloudinary.com/v1_1/' + sign.cloud_name + '/video/upload');
-                    xhr.upload.onprogress = (e) => {
-                        if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
-                    };
-                    xhr.onload = () => {
-                        try {
-                            const out = JSON.parse(xhr.responseText);
-                            if (xhr.status >= 200 && xhr.status < 300 && out && out.secure_url) resolve({ url: out.secure_url, publicId: out.public_id });
-                            else {
-                                const m = (out && out.error && (out.error.message || out.error)) || '';
-                                resolve({ error: { status: xhr.status, message: String(m).slice(0, 120) } });
-                            }
-                        } catch (e) { resolve({ error: { status: xhr.status, message: 'رد غير مقروء من كلاوديناري' } }); }
-                    };
-                    xhr.onerror = () => resolve({ error: { status: 0, message: 'الشبكة قطعت الرفع' } });
-                    xhr.ontimeout = () => resolve({ error: { status: 0, message: 'الرفع خد وقت أطول من المسموح' } });
-                    xhr.send(form);
-                });
-            } catch (e) { return null; }
-        })();
+    // الرفع على أجزاء مع استكمال من آخر جزء وصل.
+    // كلاوديناري بيرفض أي جزء مش أخير لو حجمه 5 ميجا أو أقل، فبنبعت 6.25 ميجا.
+    // كل جزء بيتعاد لوحده، ولو الشبكة قطعت بنكمل من آخر جزء اتأكد عند كلاوديناري،
+    // مش من أول الملف. الجلسة بتتحدد بـ X-Unique-Upload-Id، وكل جزء بيتبعت
+    // بـ Content-Range، والمتصفح مسموح له يبعت الهيدرين دول مباشرة.
+    statusUpChunkSize() { return 6 * 1024 * 1024 + 262144; },
+    async statusUploadSign() {
+        try {
+            const idToken = await auth.currentUser.getIdToken();
+            const r = await fetch('https://ash3ari.vercel.app/api/sign-upload', {
+                method: 'POST',
+                headers: { Authorization: 'Bearer ' + idToken }
+            });
+            if (!r.ok) return null;
+            const j = await r.json();
+            return j && j.signature ? j : null;
+        } catch (e) { return null; }
     },
-    // رفع مجزّأ: كل جزء بيتعاد لوحده لو الشبكة قطعت، مش الرفع كله من الأول
+    // حالة الرفع بتتحفظ في الذاكرة طول ما الصفحة مفتوحة، فإعادة المحاولة
+    // (سواء لوحدها أو لما يدوس نشر تاني) بتكمل من نفس البايت
+    statusUpState(key, total) {
+        const cur = app._upState;
+        if (cur && cur.key === key && cur.total === total && cur.offset < total) return cur;
+        const st = { key: key, total: total, offset: 0, fail: 0, upId: 'st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9) };
+        app._upState = st;
+        return st;
+    },
+    statusSendChunk(blob, st, sign, onProgress) {
+        const CH = app.statusUpChunkSize();
+        const total = st.total;
+        const start = st.offset;
+        const end = Math.min(start + CH, total);
+        const form = new FormData();
+        form.append('file', blob.slice(start, end), app.videoFileName(blob));
+        form.append('api_key', sign.api_key);
+        form.append('timestamp', String(sign.timestamp));
+        form.append('folder', sign.folder);
+        form.append('signature', sign.signature);
+        return new Promise((resolve) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', 'https://api.cloudinary.com/v1_1/' + sign.cloud_name + '/video/upload');
+            try {
+                xhr.setRequestHeader('X-Unique-Upload-Id', st.upId);
+                xhr.setRequestHeader('Content-Range', 'bytes ' + start + '-' + (end - 1) + '/' + total);
+            } catch (e) {}
+            xhr.timeout = 120000;
+            xhr.upload.onprogress = (e) => {
+                if (e.lengthComputable && onProgress) onProgress(Math.min(99, Math.round(((start + e.loaded) / total) * 100)));
+            };
+            xhr.onload = () => {
+                let out = null;
+                try { out = JSON.parse(xhr.responseText); } catch (e) {}
+                if (xhr.status >= 200 && xhr.status < 300 && out) { resolve({ ok: true, out: out }); return; }
+                const m = (out && out.error && (out.error.message || out.error)) || ('كود ' + xhr.status);
+                resolve({ ok: false, status: xhr.status, message: String(m).slice(0, 140) });
+            };
+            xhr.onerror = () => resolve({ ok: false, status: 0, message: 'الشبكة قطعت الرفع' });
+            xhr.ontimeout = () => resolve({ ok: false, status: 0, message: 'الجزء خد وقت أطول من المسموح' });
+            xhr.onabort = () => resolve({ ok: false, status: 0, message: 'الرفع اتوقف' });
+            xhr.send(form);
+        });
+    },
+    async uploadVideoWithProgress(blob, onProgress) {
+        if (!blob || !auth.currentUser) return null;
+        const CH = app.statusUpChunkSize();
+        const total = blob.size;
+        const st = app.statusUpState(app._stFileKey || ('st-' + total), total);
+        let sign = await app.statusUploadSign();
+        if (!sign) return { error: { status: 0, message: 'توقيع الرفع مارجعش من السيرفر' } };
+        let signAt = Date.now();
+        let restarted = 0;
+        while (st.offset < total) {
+            if (Date.now() - signAt > 45 * 60000) {
+                const s2 = await app.statusUploadSign();
+                if (s2) { sign = s2; signAt = Date.now(); }
+            }
+            const r = await app.statusSendChunk(blob, st, sign, onProgress);
+            if (r.ok) {
+                st.offset = Math.min(st.offset + CH, total);
+                st.fail = 0;
+                if (r.out && r.out.secure_url) {
+                    app._upState = null;
+                    return { url: r.out.secure_url, publicId: r.out.public_id };
+                }
+                continue;
+            }
+            st.fail = (st.fail || 0) + 1;
+            app.statusDiag('الرفع', r.status || '', r.message || 'الشبكة قطعت الرفع');
+            if (r.status === 401 || r.status === 403) {
+                const s2 = await app.statusUploadSign();
+                if (s2) { sign = s2; signAt = Date.now(); }
+            }
+            if ((r.status === 400 || r.status === 413) && restarted < 1) {
+                // الجلسة نفسها اترفضت: نبدأ جلسة جديدة من الأول مرة واحدة بس
+                restarted++;
+                st.offset = 0;
+                st.fail = 0;
+                st.upId = 'st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+                continue;
+            }
+            if (st.fail > 7) return { error: { status: r.status || 0, message: r.message || 'الشبكة قطعت الرفع' }, resumeAt: st.offset, total: total };
+            if (onProgress) onProgress(Math.min(99, Math.round((st.offset / total) * 100)));
+            await new Promise((res) => setTimeout(res, Math.min(12000, Math.round(800 * Math.pow(1.9, st.fail)))));
+        }
+        return { error: { status: 0, message: 'الرفع خلص من غير رابط' } };
+    },
     videoFileName(blob) {
         const src = String((blob && blob.name) || app._stFileName || '');
         const m = src.match(/\.([a-z0-9]{2,5})$/i);
