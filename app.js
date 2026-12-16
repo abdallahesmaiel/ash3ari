@@ -341,6 +341,9 @@ const app = {
         if (el) el.classList.add('active');
         const nav = document.getElementById('bottomNav');
         if (nav) nav.style.display = (page === 'chat' || page === 'comments') ? 'none' : 'flex';
+        // الدردشة فل سكرين زي واتساب: شريط الموقع بيختفي ويفضل هيدر المحادثة بس
+        const topBar = document.getElementById('mainTopBar');
+        if (topBar) topBar.style.display = (page === 'chat' || !app.currentUser) ? 'none' : 'flex';
         if (page === 'chat') { app.layoutChat(); setTimeout(app.layoutChat, 120); }
         else document.body.style.overflow = '';
         
@@ -2796,7 +2799,8 @@ const app = {
     // ============ الحالات (تختفي بعد 24 ساعة) ============
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
-    BUILD: '2026-12-16 o',
+    MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
+    BUILD: '2026-12-16 p',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4919,40 +4923,110 @@ const app = {
         box.addEventListener('mouseleave', clear);
         box.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.msg')) e.preventDefault(); });
     },
+    // قائمة الرسالة زي واتساب: شيت من تحت فيه رد ونسخ وتثبيت وحذف وتحويل ومعلومات
     openMsgActions(el, id) {
         if (!app.currentUser || !id) return;
         const m = (app._chatRows || {})[id];
         if (!m) return;
-        const menu = document.getElementById('msgMenu');
+        const sheet = document.getElementById('msgSheet');
+        const ov = document.getElementById('msgSheetOv');
+        if (!sheet || !ov) return;
+        app._msgSheetId = id;
         const mine = m.senderId === app.currentUser.uid;
-        const fresh = app.msgWithinEditWindow(m);
         const hasText = !!String(m.text || '').trim() && !m.imageUrl && !m.fileUrl && !m.audioUrl && m.lat === undefined;
+        const pinned = !!(m.pinnedBy && m.pinnedBy[app.currentUser.uid]);
         const items = [];
-        if (!m.deletedForAll) items.push({ k: 'reply', icon: 'fa-comment', text: 'رد' });
-        if (!m.deletedForAll) items.push({ k: 'fwd', icon: 'fa-share', text: 'إعادة توجيه' });
+        if (!m.deletedForAll) items.push({ k: 'reply', icon: 'fa-reply', text: 'رد' });
         if (hasText && !m.deletedForAll) items.push({ k: 'copy', icon: 'fa-copy', text: 'نسخ' });
-        if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
-        if (mine && fresh && !m.deletedForAll) items.push({ k: 'all', icon: 'fa-trash-can', text: 'حذف عند الجميع', danger: true });
-        items.push({ k: 'me', icon: 'fa-circle-xmark', text: 'حذف عندي', danger: !mine });
-        menu.innerHTML = items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
+        if (!m.deletedForAll) items.push({ k: 'pin', icon: 'fa-thumbtack', text: pinned ? 'إلغاء التثبيت' : 'تثبيت' });
+        items.push({ k: 'del', icon: 'fa-trash-can', text: 'حذف', danger: true });
+        if (!m.deletedForAll) items.push({ k: 'fwd', icon: 'fa-share', text: 'تحويل' });
+        items.push({ k: 'info', icon: 'fa-circle-info', text: 'معلومات' });
+        sheet.innerHTML = app.msgReactRowHtml(id) + items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
+        ov.classList.add('show');
         app.ovPush('msgmenu');
-        const r = el.getBoundingClientRect();
-        menu.style.left = Math.max(8, Math.min(window.innerWidth - 160, r.left)) + 'px';
-        menu.style.top = Math.max(8, Math.min(window.innerHeight - 190, r.top - 6)) + 'px';
-        menu.classList.add('show');
-        const close = (e) => { if (!menu.contains(e.target)) { menu.classList.remove('show'); document.removeEventListener('click', close, true); } };
-        setTimeout(() => document.addEventListener('click', close, true), 400);
+    },
+    // تفاعل على رسالة: كل حساب له تفاعل واحد، والدوسة على نفس التفاعل بتشيله
+    async reactToMsg(id, emoji) {
+        const m = (app._chatRows || {})[id];
+        const cid = app._chatCid, me = app.currentUser && app.currentUser.uid;
+        if (!m || !cid || !me || !emoji) return;
+        m.reactions = m.reactions || {};
+        const same = m.reactions[me] === emoji;
+        if (same) delete m.reactions[me]; else m.reactions[me] = emoji;
+        app.closeMsgSheet();
+        try {
+            await db.ref('messages/' + cid + '/' + id + '/reactions/' + me).set(same ? null : emoji);
+        } catch (e) {}
+        app.renderChatMessages(Object.keys(app._chatRows || {}).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
+    },
+    closeMsgSheet() {
+        const ov = document.getElementById('msgSheetOv');
+        if (ov) ov.classList.remove('show');
+        app._msgSheetId = null;
+        app.ovPop('msgmenu');
+    },
+    msgReactRowHtml(id) {
+        const m = (app._chatRows || {})[id] || {};
+        const mineReaction = (m.reactions || {})[app.currentUser.uid] || '';
+        const list = app.MSG_REACTIONS || ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+        return '<div class="ms-react">' + list.map(e => '<button class="ms-emo' + (mineReaction === e ? ' on' : '') + '" onclick="app.reactToMsg(\'' + id + '\', \'' + e + '\')">' + e + '</button>').join('') + '</div>';
     },
     msgAction(kind, id) {
+        app.closeMsgSheet();
         const menu = document.getElementById('msgMenu');
         if (menu) menu.classList.remove('show');
-        app.ovPop('msgmenu');
         if (kind === 'reply') return app.setChatReply(id);
         if (kind === 'fwd') return app.openForward(id);
         if (kind === 'copy') return app.copyMsgText(id);
         if (kind === 'edit') return app.openMsgEdit(id);
+        if (kind === 'pin') return app.toggleMsgPin(id);
+        if (kind === 'info') return app.showMsgInfo(id);
+        if (kind === 'del') return app.askDeleteMsg(id);
         if (kind === 'all') return app.deleteMsgForAll(id);
         return app.hideMsgForMe(id);
+    },
+    // تثبيت الرسالة: بيتحفظ على حساب اللي ثبّتها، زي واتساب
+    async toggleMsgPin(id) {
+        const m = (app._chatRows || {})[id];
+        const cid = app._chatCid, me = app.currentUser && app.currentUser.uid;
+        if (!m || !cid || !me) return;
+        const on = !!(m.pinnedBy && m.pinnedBy[me]);
+        m.pinnedBy = m.pinnedBy || {};
+        if (on) delete m.pinnedBy[me]; else m.pinnedBy[me] = true;
+        try {
+            await db.ref('messages/' + cid + '/' + id + '/pinnedBy/' + me).set(on ? null : true);
+        } catch (e) {}
+        app.renderChatMessages(Object.keys(app._chatRows || {}).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
+    },
+    // معلومات الرسالة: مين بعتها وإمتى ووصلت ولا اتقرت
+    showMsgInfo(id) {
+        const m = (app._chatRows || {})[id];
+        if (!m) return;
+        const me = app.currentUser && app.currentUser.uid;
+        const mine = m.senderId === me;
+        const d = new Date(Number(m.createdAt) || 0);
+        const when = isNaN(d.getTime()) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+        const who = mine ? 'إنت' : ((app._chatMeta || {}).title || 'الطرف التاني');
+        const ticks = app.chatTickHtml(m);
+        const state = ticks.indexOf('read') !== -1 ? 'اتقرت' : (ticks.indexOf('✓✓') !== -1 ? 'وصلت' : 'اتبعتت');
+        const lines = ['من: ' + who, 'التاريخ: ' + when, 'الحالة: ' + state];
+        if (m.editedAt) lines.push('اتعدلت');
+        app.showCustomPopup('success', 'معلومات الرسالة', lines.join('\n'));
+    },
+    // حذف: واتساب بيسأل عندي ولا عند الجميع
+    askDeleteMsg(id) {
+        const m = (app._chatRows || {})[id];
+        if (!m) return;
+        const mine = m.senderId === (app.currentUser || {}).uid;
+        const fresh = app.msgWithinEditWindow(m);
+        const sheet = document.getElementById('msgSheet');
+        const ov = document.getElementById('msgSheetOv');
+        if (!sheet || !ov) return;
+        sheet.innerHTML = '<div class="ms-head">حذف الرسالة</div>' +
+            (mine && fresh ? '<button class="danger" onclick="app.msgAction(\'all\', \'' + id + '\')"><i class="fas fa-trash-can"></i> حذف عند الجميع</button>' : '') +
+            '<button class="danger" onclick="app.msgAction(\'me\', \'' + id + '\')"><i class="fas fa-circle-xmark"></i> حذف عندي</button>';
+        ov.classList.add('show');
     },
     setChatReply(id) {
         const m = (app._chatRows || {})[id];
@@ -5222,6 +5296,13 @@ const app = {
             }
             if (m.deletedForAll) { who = ''; body = '<span class="mdeleted">تم حذف هذه الرسالة</span>'; }
             if (m.forwarded && !m.deletedForAll) body = '<span class="mfwd"><i class="fas fa-share"></i> محوّلة</span>' + body;
+            if (m.reactions && !m.deletedForAll) {
+                const emo = {};
+                Object.keys(m.reactions).forEach(k => { const e = m.reactions[k]; if (e) emo[e] = (emo[e] || 0) + 1; });
+                const keys = Object.keys(emo);
+                if (keys.length) body += '<span class="mreact">' + keys.slice(0, 4).map(e => '<span>' + e + (emo[e] > 1 ? '<b>' + emo[e] + '</b>' : '') + '</span>').join('') + '</span>';
+            }
+            if (m.pinnedBy && Object.keys(m.pinnedBy).length && !m.deletedForAll) body = '<span class="mpin" title="مثبتة"><i class="fas fa-thumbtack"></i></span>' + body;
             if (m.replyTo && !m.deletedForAll) {
                 // الدوسة على الرد بتوديك للرسالة الأصلية، زي واتساب
                 const rid = String(m.replyTo.id || '').replace(/[^A-Za-z0-9_\-]/g, '');
@@ -5244,6 +5325,19 @@ const app = {
                 '<span class="mt">' + (m.editedAt ? '<span class="medited">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span><i class="mtail"></i></div>';
         }).join('');
         if (scroller) scroller.scrollTop = nearBottom ? scroller.scrollHeight : keepTop;
+        app.paintChatPin(rows);
+    },
+    // شريط الرسالة المثبتة فوق الشات، زي واتساب
+    paintChatPin(rows) {
+        const box = document.getElementById('chatPin');
+        if (!box) return;
+        const me = app.currentUser && app.currentUser.uid;
+        const pinned = (rows || []).filter(r => r.pinnedBy && r.pinnedBy[me] && !r.deletedForAll);
+        if (!pinned.length) { box.classList.remove('show'); box.innerHTML = ''; return; }
+        const m = pinned[pinned.length - 1];
+        const txt = String(m.text || (m.imageUrl ? 'صورة' : m.fileUrl ? 'ملف' : m.audioUrl ? 'رسالة صوتية' : '')).slice(0, 80);
+        box.innerHTML = '<i class="fas fa-thumbtack"></i><div class="cp-body"><span class="cp-t">رسالة مثبتة</span><span class="cp-x">' + app.escapeHtml(txt) + '</span></div><button onclick="app.toggleMsgPin(\'' + m.id + '\')" aria-label="إلغاء التثبيت">×</button>';
+        box.classList.add('show');
     },
     humanSize(bytes) {
         const n = Number(bytes) || 0;

@@ -503,7 +503,7 @@
         .chat-row .cside { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: 0 0 auto; }
         .chat-row .ctime { font-size: 10px; color: var(--gray); }
         .chat-row .cdot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); display: block; }
-        #page-chat { position: fixed; left: 0; right: 0; top: 64px; bottom: 0; z-index: 90; background: #f7f4f0; padding: 8px 10px 0; }
+        #page-chat { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 90; background: #f7f4f0; padding: 8px 10px 0; }
         #page-chat.active { display: flex; flex-direction: column; }
         .chat-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border-radius: 14px; box-shadow: var(--shadow-sm); margin-bottom: 8px; }
         .chat-foot { flex: 0 0 auto; padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: #f7f4f0; }
@@ -593,6 +593,30 @@
         .empty-state { text-align: center; padding: 60px 20px; color: var(--gray); }
         .empty-feed i { font-size: 40px; color: var(--secondary); margin-bottom: 10px; display: block; }
         .empty-feed p { font-size: 14px; line-height: 1.8; }
+        /* قائمة الرسالة زي واتساب، بألوان الموقع */
+        .msg-sheet-ov { position: fixed; inset: 0; z-index: 405; background: rgba(46,30,16,.38); display: none; align-items: flex-end; justify-content: center; }
+        .msg-sheet-ov.show { display: flex; }
+        .msg-sheet { width: 100%; max-width: 460px; background: #fff; border-radius: 18px 18px 0 0; padding: 8px 0 12px; box-shadow: 0 -12px 34px rgba(0,0,0,.2); animation: sheetUp .18s ease-out; max-height: 76vh; overflow-y: auto; }
+        @keyframes sheetUp { from { transform: translateY(26px); opacity: .5; } to { transform: none; opacity: 1; } }
+        .msg-sheet .ms-head { padding: 10px 20px 4px; font-family: 'Cairo', sans-serif; font-size: 12.5px; font-weight: 700; color: var(--gray); }
+        .msg-sheet button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 20px; background: none; border: 0; font-family: 'Cairo', sans-serif; font-size: 15px; font-weight: 600; color: var(--dark); text-align: right; cursor: pointer; }
+        .msg-sheet button:active { background: #f7f1ea; }
+        .msg-sheet button i { width: 20px; text-align: center; color: var(--primary); font-size: 15px; }
+        .msg-sheet button.danger, .msg-sheet button.danger i { color: var(--red); }
+        .msg-sheet .ms-react { display: flex; justify-content: space-between; gap: 4px; padding: 8px 14px 12px; border-bottom: 1px solid #f0e7dc; margin-bottom: 4px; }
+        .msg-sheet .ms-emo { width: auto; padding: 6px 8px; font-size: 22px; line-height: 1; border-radius: 50%; justify-content: center; }
+        .msg-sheet .ms-emo.on { background: #f3e6d6; }
+        .mreact { display: inline-flex; gap: 3px; margin-inline-start: 6px; vertical-align: middle; }
+        .mreact span { background: #fff; border: 1px solid #ece2d6; border-radius: 999px; padding: 0 5px; font-size: 12px; line-height: 18px; }
+        .mreact b { font-size: 10px; margin-inline-start: 2px; color: var(--primary-dark); }
+        .mpin { display: inline-block; margin-inline-end: 6px; color: var(--primary); font-size: 10px; }
+        .chat-pin { display: none; align-items: center; gap: 10px; margin: 6px 10px 0; padding: 8px 12px; background: #fdf6ee; border: 1px solid #eddfcd; border-radius: 12px; }
+        .chat-pin.show { display: flex; }
+        .chat-pin i { color: var(--primary); font-size: 13px; }
+        .chat-pin .cp-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+        .chat-pin .cp-t { font-family: 'Cairo', sans-serif; font-size: 11px; font-weight: 700; color: var(--primary-dark); }
+        .chat-pin .cp-x { font-family: 'Cairo', sans-serif; font-size: 12px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-pin button { background: none; border: 0; color: var(--gray); font-size: 18px; line-height: 1; cursor: pointer; }
         .new-posts-pill { display: none; position: fixed; top: 72px; left: 50%; transform: translateX(-50%) translateY(-14px); z-index: 130; background: var(--primary); color: #fff; font-family: 'Cairo', sans-serif; font-size: 12.5px; font-weight: 700; padding: 9px 18px; border-radius: 999px; box-shadow: 0 8px 20px rgba(139,69,19,.3); cursor: pointer; transition: opacity .18s ease, transform .18s ease; opacity: 0; }
         .new-posts-pill.show { display: block; opacity: 1; transform: translateX(-50%) translateY(0); }
         .new-posts-pill .np-num { display: inline-flex; align-items: center; justify-content: center; min-width: 21px; height: 21px; padding: 0 6px; margin-inline-end: 7px; border-radius: 999px; background: #fff; color: var(--primary); font-size: 12.5px; font-weight: 800; line-height: 1; vertical-align: middle; }
@@ -1238,6 +1262,7 @@
             <button class="chat-more" onclick="app.chatMenu(event)" title="خيارات">⋮</button>
     </div>
     <div class="chat-blocked" id="chatBlocked"></div>
+        <div class="chat-pin" id="chatPin"></div>
         <div class="chat-msgs" id="chatMsgs"><div class="chat-inner" id="chatInner"></div></div>
         <div class="chat-reply-chip" id="chatReplyChip"></div>
         <div class="chat-foot">
@@ -1260,6 +1285,9 @@
         <input type="file" id="chatFileInput" style="display:none" onchange="app.sendChatFile(this)">
         <input type="file" id="chatVideoInput" accept="video/*" style="display:none" onchange="app.sendChatVideo(this)">
         <div class="msg-menu" id="msgMenu"></div>
+        <div class="msg-sheet-ov" id="msgSheetOv" onclick="app.closeMsgSheet()">
+            <div class="msg-sheet" id="msgSheet" onclick="event.stopPropagation()"></div>
+        </div>
         <div class="msg-edit" id="msgEdit">
             <div class="msg-edit-box">
                 <textarea id="msgEditText"></textarea>
@@ -1654,6 +1682,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216o" defer></script>
+<script src="app.js?v=20261216p" defer></script>
 </body>
 </html>
