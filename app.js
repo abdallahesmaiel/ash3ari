@@ -3238,7 +3238,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a46',
+    BUILD: '2026-12-16 a47',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4744,7 +4744,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 <div class="result-card" onclick="app.navigate('home'); setTimeout(()=>{document.getElementById('post-card-'+'${p.id}').scrollIntoView({behavior:'smooth'});},300)">
                     <div class="search-wrapper-fields">
                         <strong style="color:var(--primary-dark); font-size:15px; font-family:Amiri;">${app.escapeHtml(p.title)}</strong>
-                        <span style="font-size:12px; color:var(--gray); margin-top:2px;">الشاعر: ${app.escapeHtml(p.username)} • غرض: ${app.escapeHtml(p.type || '')}</span>
+                        <span style="font-size:12px; color:var(--gray); margin-top:2px;">الشاعر: ${app.escapeHtml(app.liveName(p.userId, p.username))} • غرض: ${app.escapeHtml(p.type || '')}</span>
                     </div>
                     <i class="fas fa-angle-left" style="color:var(--secondary);"></i>
                 </div>
@@ -4794,7 +4794,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 <div class="result-card" onclick="app.goToPoemFromSearch('${h.p.id}')">
                     <div class="search-wrapper-fields">
                         <strong style="color:var(--primary-dark); font-size:15px; font-family:Amiri;">${app.escapeHtml(h.p.title || '')}</strong>
-                        <span style="font-size:12px; color:var(--gray); margin-top:2px;">${app.escapeHtml(h.p.username || '')}</span>
+                        <span style="font-size:12px; color:var(--gray); margin-top:2px;">${app.escapeHtml(app.liveName(h.p.userId, h.p.username))}</span>
                         <span style="font-size:12.5px; color:var(--dark); margin-top:6px; font-family:Amiri;">${app.escapeHtml(h.line)}</span>
                     </div>
                     <i class="fas fa-angle-left" style="color:var(--secondary);"></i>
@@ -4835,6 +4835,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 if (app._chatRows) app.renderChatMessages(Object.keys(app._chatRows).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
             } else if (page === 'home') app.renderPosts();
             else if (page === 'profile') { app.renderFollowLists(); }
+            else if (page === 'search') { const r = document.getElementById('searchResults'); if (r && r.innerHTML.trim()) app.performSearch(); }
             else if (page === 'poet' && app._poetUid) app.loadPoet();
         } catch (e) {}
     },
