@@ -178,11 +178,14 @@ const app = {
         else if (type === 'error') iconWrap.innerHTML = '<i class="fas fa-circle-xmark"></i>';
         else if (type === 'confirm') iconWrap.innerHTML = '<i class="fas fa-triangle-exclamation"></i>';
         else if (type === 'welcome') iconWrap.innerHTML = '<i class="fas fa-hand-holding-hand"></i>';
+        else if (type === 'progress') iconWrap.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
         titleEl.textContent = title;
         descEl.textContent = desc;
 
-        if (type === 'confirm' && onConfirm) {
+        if (type === 'progress') {
+            btnsWrap.innerHTML = '';
+        } else if (type === 'confirm' && onConfirm) {
             btnsWrap.innerHTML = `
                 <button class="btn btn-secondary" onclick="app.closeCustomPopup()">إلغاء</button>
                 <button class="btn btn-danger" id="popupConfirmBtn">تأكيد الحذف</button>
@@ -410,7 +413,7 @@ const app = {
         if (page === 'favs') app.loadFavs();
         if (page === 'poet') app.loadPoet();
         if (page === 'verification') app.checkVerifStatus();
-        if (page === 'admin') { app.loadAdminRequests(); app.markAdminAlertsRead(); }
+        if (page === 'admin') { app.loadAdminRequests(); app.markAdminAlertsRead(); app.refreshAdminCounts(); }
         if (page === 'search') app.loadAllPostsForSearch();
     },
 
@@ -2841,7 +2844,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a5',
+    BUILD: '2026-12-16 a6',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -6488,51 +6491,92 @@ const app = {
         `).join('');
     },
     // حسابات التجربة اللي اتعملت أثناء بناء الموقع (مش حسابات حقيقية)
-    TEST_UIDS: ["0ZcJfjM1RSOwqADvLEWW6YEtBxI2", "3jCAbdwPK6VVRGpd4fV4dnI6N0X2", "4c1Sv0FRpgWIzLHYH1ejmDO4xGH2", "AHvqGNNHuoWAKSsJsvJT1J7pKs43", "GXpa6uHklkfLQ43ZLpkV94Yjp7i2", "PbKxRuexfcbBPE6sq4HxhwQrYLz2", "TdjV76oHUAZh8mykcjxoIeWOQIi1", "dRBm9QuzGRNX4CqZPKaWA9etcy93", "g7qfL6LC6ZVWeIBLMMqZBv5e9kV2", "iIBCAyL0ZPgDW7WXh6v2lHmyuL12", "iYYhbrmjUkMIx61Ty5cclzQJSBe2", "jgiF2ddijFOGRLpWxyzE7VSjEy03", "pMOy1c5oytbW4wJIPMULo3V5sEe2", "uALv5QDFSAX4ZNK4IqHBxl5AjW12", "wUN0qR6kfQSovFW7lhnrzmR7MiG3", "xfV6smdFT8hYhOHh08C1B2qeNes2", "nWMZjEgtEedNO5esHivaI8eC8N02", "VqdZBxVSsKQHXRnQv3lrSwX5odc2", "xRDoBXQ80ST1wbR3L03poihdXC42", "gRqpn55khjR023Dl6xgPdLCNRsQ2", "jVB985gWYOXoLjBvtDI1yREDhoq2", "U6i66tMWpUPpjYp3CDlb4uU6SMh1", "V87IAHLDySS5j99ryDAdxlNwdHl2", "LmwYsuKmWMerXMW1NoJhJUoAo1B3", "rbreV5q6OgOn7cBRHtgVUrLbR6A3", "5pR8fSpqR8ggOb5Mt7zOqjW801O2", "JYAcOHiPS6VKuyfkbAx8TojRyko2", "HE12m2OUZkgIaIU5qzkKFw8RIMO2", "jDNThVFngBY4csWOFUYbX1RXmo03", "d65Ae4tUK0O6ho6sZV2mWmT61YW2", "q4X7bABNzBUdUXVlNtgzEhcG5S82", "cMTS5reLYCgI06JWKNr2GypstR12", "PzFVFhidejUAHQ46A6XTR51TTfy1", "8tmPP9zramSNf64l8pKqOv5EMv43", "zFeSOmbW4cU1VcEzlin71UoIYJ12", "cv710LOB69Rvqa5tIGeLqXgcnID3", "3TsKmeMdUNREuPKVIKitKewAvKF2", "NgExUUS4X4Pkjv3f6tloXOq4Xxz1", "8s7F4Ou6hDSD8fYYcLlbYaSaYQH3", "y3XV7jyrQIQdT7WduBCKOj02VTn2", "L2YtXpv4q5ebiRdbqxtixwPBDKb2", "oMaxJzSwFZPmrVBr42cNHqKq2wv2", "YEOw3w5UZxZ0JyP3Knepc4cuwCf1", "AcmaPGjZUfXBoeCvv0GVCaP97sO2", "RHIVlVxrE0ddV5CVEXX5VMje1qY2", "JdOYTyMYOlTS3NLbcQbGNT1bo3E2", "sjTeTDgjnTW28rVjwmP2MqLIqrT2", "LblYXVhBcVTrzvX7MieINFFU4EE2", "s32DeC6vyCh5ycO6nwgeD8ayflg2", "lU5B1V1caKVokGnHEFfTiGnzbSo2", "mUvScje9FAbOQNjqnrhIJC5Vc442", "YNp1TJwqtQYUsoXV8ayEv1GpRJp1", "HS7cksW5waUZ94Uqd4yfZdySZ9B2", "6BQXmicVMRdXtFbaLl7VfreFcYA2", "6x5tTk2q4qZZaUJrXtcjyCtRD172", "89FV31kH7JOrJClkUhp6aUhUQ9n1", "8XDxyihxrNMjx4Ss9EGj1eCWiVF3", "8aymfQ9OYIMqvNRkLigDA55yLj62", "AvZmyYJiiRZOR7F6MwB0OXyTqDB2", "AwWBPL5lwnhPc6WxIj0fQpHGBBE3", "DwOImOEWrNbSIpbVMt6HUWe4BV92", "E6o881xObNRKdRjqcL2yztXCYjl2", "IThoTpfwEZbbWusVU6erdem4B3Z2", "KQR2x4XmmJNgqdbvVNDercsrCLx2", "RGWMpmGwqJcFiqur3BEv5rut6Gk2", "RbN2iEI6BHhpEsLhhVXBR1jukMM2", "RtY128Gzx7ZUTbxKZ1yEPxQ6KtE3", "T17D12aee2hZS0yUOCt6geWS7L53", "TVzJA6TCFvWzZe3fve9WK5AWRX72", "TsoTtwomOAcWxshYHaIll7xFNpD2", "Wn9SD2PqjSYtZpSN1GGrcO1PV6v2", "XdVEQ0VsRHgq7q2zg2u6bfoo8EE3", "ZueqPXehCAYlch5Yie4sIJ54jZ03", "bvCLgFLSGVcVCwHRSc1FuBiV9X52", "ejYE3OBR6zZkCuFtS12qaZxgY7I2", "hqqHWxQrbAR4qgALTIJMuJfoflj2", "ipMXi7HlJzdZ3N06qoLAcMwHhSh1", "iyq5XrXJZZcRIfphS3WpR3fAU3d2", "jhjM99xy1IXnKXiyfoZwmHJSeN43", "knXbtlNQ0HRz9XhVM6TOiF2G1G43", "lqY4onDan2cPhnQGxLsqU5zUvp93", "m0Q2o1xpcbQ2NkOrnwogyUI6aLz1", "ncVKZU17T2PfCt5MBBnfchmrnwA2", "qRUqxOWbqxcQtP2B4r1dN9P1OfF2", "r1jHzH98S9ZFgDnqzJBmECBrm0b2", "wKBDdyAnKBQNB2UMdO2uFMfQkhn2", "x9vu0vLGDWYkJrm0UH1QzVXcPA63", "xkLaiElND6O1mIErqtfI3jbJ5i33", "yH4QpLWAoiPUTMKnM2HQ8vN5Ydj1", "z55GXGIS7oTl1VPzn6s9o9nazpL2", "0xjBE1o2DwTCPMuul6W0pFVRpiD2", "UnPz48OFfMWGyw2Bfhk3qS1zs3u1", "fVJH2eqmZDQww40tEUnv1DrYevl2"],
+    TEST_UIDS: ["0ZcJfjM1RSOwqADvLEWW6YEtBxI2", "3jCAbdwPK6VVRGpd4fV4dnI6N0X2", "4c1Sv0FRpgWIzLHYH1ejmDO4xGH2", "AHvqGNNHuoWAKSsJsvJT1J7pKs43", "GXpa6uHklkfLQ43ZLpkV94Yjp7i2", "PbKxRuexfcbBPE6sq4HxhwQrYLz2", "TdjV76oHUAZh8mykcjxoIeWOQIi1", "dRBm9QuzGRNX4CqZPKaWA9etcy93", "g7qfL6LC6ZVWeIBLMMqZBv5e9kV2", "iIBCAyL0ZPgDW7WXh6v2lHmyuL12", "iYYhbrmjUkMIx61Ty5cclzQJSBe2", "jgiF2ddijFOGRLpWxyzE7VSjEy03", "pMOy1c5oytbW4wJIPMULo3V5sEe2", "uALv5QDFSAX4ZNK4IqHBxl5AjW12", "wUN0qR6kfQSovFW7lhnrzmR7MiG3", "xfV6smdFT8hYhOHh08C1B2qeNes2", "nWMZjEgtEedNO5esHivaI8eC8N02", "VqdZBxVSsKQHXRnQv3lrSwX5odc2", "xRDoBXQ80ST1wbR3L03poihdXC42", "gRqpn55khjR023Dl6xgPdLCNRsQ2", "jVB985gWYOXoLjBvtDI1yREDhoq2", "U6i66tMWpUPpjYp3CDlb4uU6SMh1", "V87IAHLDySS5j99ryDAdxlNwdHl2", "LmwYsuKmWMerXMW1NoJhJUoAo1B3", "rbreV5q6OgOn7cBRHtgVUrLbR6A3", "5pR8fSpqR8ggOb5Mt7zOqjW801O2", "JYAcOHiPS6VKuyfkbAx8TojRyko2", "HE12m2OUZkgIaIU5qzkKFw8RIMO2", "jDNThVFngBY4csWOFUYbX1RXmo03", "d65Ae4tUK0O6ho6sZV2mWmT61YW2", "q4X7bABNzBUdUXVlNtgzEhcG5S82", "cMTS5reLYCgI06JWKNr2GypstR12", "PzFVFhidejUAHQ46A6XTR51TTfy1", "8tmPP9zramSNf64l8pKqOv5EMv43", "zFeSOmbW4cU1VcEzlin71UoIYJ12", "cv710LOB69Rvqa5tIGeLqXgcnID3", "3TsKmeMdUNREuPKVIKitKewAvKF2", "NgExUUS4X4Pkjv3f6tloXOq4Xxz1", "8s7F4Ou6hDSD8fYYcLlbYaSaYQH3", "y3XV7jyrQIQdT7WduBCKOj02VTn2", "L2YtXpv4q5ebiRdbqxtixwPBDKb2", "oMaxJzSwFZPmrVBr42cNHqKq2wv2", "YEOw3w5UZxZ0JyP3Knepc4cuwCf1", "AcmaPGjZUfXBoeCvv0GVCaP97sO2", "RHIVlVxrE0ddV5CVEXX5VMje1qY2", "JdOYTyMYOlTS3NLbcQbGNT1bo3E2", "sjTeTDgjnTW28rVjwmP2MqLIqrT2", "LblYXVhBcVTrzvX7MieINFFU4EE2", "s32DeC6vyCh5ycO6nwgeD8ayflg2", "lU5B1V1caKVokGnHEFfTiGnzbSo2", "mUvScje9FAbOQNjqnrhIJC5Vc442", "YNp1TJwqtQYUsoXV8ayEv1GpRJp1", "HS7cksW5waUZ94Uqd4yfZdySZ9B2", "6BQXmicVMRdXtFbaLl7VfreFcYA2", "6x5tTk2q4qZZaUJrXtcjyCtRD172", "89FV31kH7JOrJClkUhp6aUhUQ9n1", "8XDxyihxrNMjx4Ss9EGj1eCWiVF3", "8aymfQ9OYIMqvNRkLigDA55yLj62", "AvZmyYJiiRZOR7F6MwB0OXyTqDB2", "AwWBPL5lwnhPc6WxIj0fQpHGBBE3", "DwOImOEWrNbSIpbVMt6HUWe4BV92", "E6o881xObNRKdRjqcL2yztXCYjl2", "IThoTpfwEZbbWusVU6erdem4B3Z2", "KQR2x4XmmJNgqdbvVNDercsrCLx2", "RGWMpmGwqJcFiqur3BEv5rut6Gk2", "RbN2iEI6BHhpEsLhhVXBR1jukMM2", "RtY128Gzx7ZUTbxKZ1yEPxQ6KtE3", "T17D12aee2hZS0yUOCt6geWS7L53", "TVzJA6TCFvWzZe3fve9WK5AWRX72", "TsoTtwomOAcWxshYHaIll7xFNpD2", "Wn9SD2PqjSYtZpSN1GGrcO1PV6v2", "XdVEQ0VsRHgq7q2zg2u6bfoo8EE3", "ZueqPXehCAYlch5Yie4sIJ54jZ03", "bvCLgFLSGVcVCwHRSc1FuBiV9X52", "ejYE3OBR6zZkCuFtS12qaZxgY7I2", "hqqHWxQrbAR4qgALTIJMuJfoflj2", "ipMXi7HlJzdZ3N06qoLAcMwHhSh1", "iyq5XrXJZZcRIfphS3WpR3fAU3d2", "jhjM99xy1IXnKXiyfoZwmHJSeN43", "knXbtlNQ0HRz9XhVM6TOiF2G1G43", "lqY4onDan2cPhnQGxLsqU5zUvp93", "m0Q2o1xpcbQ2NkOrnwogyUI6aLz1", "ncVKZU17T2PfCt5MBBnfchmrnwA2", "qRUqxOWbqxcQtP2B4r1dN9P1OfF2", "r1jHzH98S9ZFgDnqzJBmECBrm0b2", "wKBDdyAnKBQNB2UMdO2uFMfQkhn2", "x9vu0vLGDWYkJrm0UH1QzVXcPA63", "xkLaiElND6O1mIErqtfI3jbJ5i33", "yH4QpLWAoiPUTMKnM2HQ8vN5Ydj1", "z55GXGIS7oTl1VPzn6s9o9nazpL2", "0xjBE1o2DwTCPMuul6W0pFVRpiD2", "UnPz48OFfMWGyw2Bfhk3qS1zs3u1", "fVJH2eqmZDQww40tEUnv1DrYevl2", "0WzAQ9GqDkXxFXjZPzMs915r00A2", "441ey8Vq3DM4SrAur211JJquQKm2", "4xBAry1W0YYT0nPFzK6hgniRF0h2", "9DGvvSHGkBNlSj4UDfZl5vjKG4J2", "AMUx3cTFM5bTBQlcQIH6gsJnbaC2", "MVE3vZvtMsSzQVLbMNibdnFwk1t1", "QFRFYgIIvnSXMKsNPsW7nXbG3bu2", "sXyR1NAs5XRoVlj215N2bRakrux1", "3XLTy24CEHZYh4gZCUdj4KFSwFI3"],
     TEST_POST_IDS: ["-P8qxomVWGPXZbJvPOuS", "bta1797314779347", "btnew1797314810180", "bdg1797315850552", "bdg21797315875425", "bshape1797315822393"],
+    // الحسابات الحقيقية اللي مش هيلمسها التنظيف أبداً
+    PROTECTED_UIDS: ["V3w3LuhP4RNKwMkgBrFX7J3CBRx2", "hcqolqYWtuc5DWKmeqDkalAED6I3", "OzSdqhFOXdXKtGmR0CwS4EFZSQ02"],
+    // حساب تجريبي: uid في القايمة، أو سجل حضور يتيمه لحساب اتحذف (مفيهوش اسم ولا تاريخ إنشاء)
+    isTestAccount(uid, v) {
+        if (app.PROTECTED_UIDS.indexOf(uid) !== -1) return false;
+        if (v && v.isAdmin === true) return false;
+        if ((app.TEST_UIDS || []).indexOf(uid) !== -1) return true;
+        const keys = v ? Object.keys(v) : [];
+        return keys.length === 1 && keys[0] === 'presence';
+    },
+    // الأرقام الحقيقية من قاعدة البيانات
+    async adminDataSnapshot() {
+        const usersSnap = await db.ref('users').once('value');
+        const users = usersSnap.val() || {};
+        const testUids = Object.keys(users).filter(u => app.isTestAccount(u, users[u]));
+        const postsSnap = await db.ref('posts').once('value');
+        const posts = postsSnap.val() || {};
+        const testPosts = Object.keys(posts).filter(pid => (app.TEST_POST_IDS || []).indexOf(pid) !== -1 || testUids.indexOf((posts[pid] || {}).userId) !== -1);
+        return { users: users, testUids: testUids, posts: posts, testPosts: testPosts };
+    },
+    async refreshAdminCounts() {
+        const el = document.getElementById('adminDataCounts');
+        if (!el) return;
+        el.textContent = 'بقرا الأرقام من قاعدة البيانات...';
+        try {
+            const s = await app.adminDataSnapshot();
+            const total = Object.keys(s.users).length;
+            const real = total - s.testUids.length;
+            const ptotal = Object.keys(s.posts).length;
+            el.innerHTML = '<i class="fas fa-database"></i> الحسابات: <b>' + total + '</b> — منها <b>' + real + '</b> حقيقية و<b>' + s.testUids.length + '</b> تجربة · القصايد: <b>' + ptotal + '</b> — منها <b>' + (ptotal - s.testPosts.length) + '</b> حقيقية و<b>' + s.testPosts.length + '</b> تجربة';
+        } catch (e) {
+            el.innerHTML = '<i class="fas fa-triangle-exclamation"></i> مش قادر أقرا الحسابات من قاعدة البيانات (' + (e.code || e.message) + ')';
+        }
+    },
     async cleanTestData() {
-        const uids = app.TEST_UIDS || [];
-        const posts = app.TEST_POST_IDS || [];
-        app.showCustomPopup('confirm', 'تنظيف بيانات التجربة', 'هيتشال ' + uids.length + ' حساب تجريبي و' + posts.length + ' قصيدة تجريبية. حساباتك الحقيقية مش هتتأثر. متأكد؟', async () => {
-            const res = { users: 0, presenceOnly: 0, verifications: 0, posts: 0, friends: 0, notifications: 0, conversations: 0, favorites: 0, friendRequests: 0, friendRequestsSent: 0, pushSubscriptions: 0, failed: 0 };
-            const kill = async (path, bucket) => {
-                try { await db.ref(path).remove(); res[bucket]++; }
-                catch (e) { res.failed++; }
+        // الأرقام اللي هتظهر في التأكيد بتتقرا من قاعدة البيانات، مش من قايمة مكتوبة في الكود
+        let s;
+        try { s = await app.adminDataSnapshot(); }
+        catch (e) {
+            app.showCustomPopup('error', 'مش قادر أقرا قاعدة البيانات', 'القراءة اترفضت (' + (e.code || e.message) + '). مفيش أي حاجة اتغيرت، ومش هعدك بحذف مش متأكد منه.');
+            return;
+        }
+        const total = Object.keys(s.users).length;
+        const testCount = s.testUids.length;
+        const realCount = total - testCount;
+        if (!testCount && !s.testPosts.length) {
+            app.showCustomPopup('success', 'مفيش حاجة تتنضف', 'قاعدة البيانات فيها ' + total + ' حساب كلهم حقيقيين، ومفيش قصايد تجريبية.');
+            return;
+        }
+        app.showCustomPopup('confirm', 'تنظيف بيانات التجربة', 'هيتشال ' + testCount + ' حساب تجريبي و' + s.testPosts.length + ' قصيدة تجريبية. هيفضل ' + realCount + ' حساب حقيقي زي ما هو. متأكد؟', async () => {
+            const failed = [];
+            let doneUsers = 0, donePosts = 0;
+            const del = async (path) => {
+                try { await db.ref(path).remove(); return true; }
+                catch (e) { failed.push(path + ' ← ' + (e.code || e.message)); return false; }
             };
-            // بنمسح بس اللي موجود فعلاً، عشان العدد اللي بيظهر في الآخر يبقى حقيقي
-            const killIfExists = async (path, bucket) => {
-                try { const s = await db.ref(path).once('value'); if (!s.exists()) return; } catch (e) { return; }
-                await kill(path, bucket);
-            };
-            for (const uid of uids) {
-                try {
-                    const uSnap = await db.ref('users/' + uid).once('value');
-                    const uv = uSnap.val();
-                    if (uv && Object.keys(uv).length === 1 && uv.presence) res.presenceOnly++;
-                } catch (e) {}
-                await killIfExists('users/' + uid, 'users');
-                await killIfExists('verifications/' + uid, 'verifications');
-                await killIfExists('friends/' + uid, 'friends');
-                await killIfExists('notifications/' + uid, 'notifications');
-                await killIfExists('userConversations/' + uid, 'conversations');
-                await killIfExists('favorites/' + uid, 'favorites');
-                await killIfExists('friendRequests/' + uid, 'friendRequests');
-                await killIfExists('friendRequestsSent/' + uid, 'friendRequestsSent');
-                await killIfExists('pushSubscriptions/' + uid, 'pushSubscriptions');
-                // حالات حسابات التجربة ومشاهداتها
-                await killIfExists('statuses/' + uid, 'users');
-                await killIfExists('statusViews/' + uid, 'users');
+            const children = ['verifications', 'friends', 'notifications', 'userConversations', 'favorites', 'friendRequests', 'friendRequestsSent', 'pushSubscriptions', 'statuses', 'statusViews'];
+            app.showCustomPopup('progress', 'بننضف', 'بنمسح 0 من ' + testCount + ' حساب...');
+            const chunk = 5;
+            for (let i = 0; i < s.testUids.length; i += chunk) {
+                const batch = s.testUids.slice(i, i + chunk);
+                await Promise.all(batch.map(async (uid) => {
+                    await Promise.all(children.map(async (c) => {
+                        try { const r = await db.ref(c + '/' + uid).once('value'); if (r.exists()) await del(c + '/' + uid); } catch (e) {}
+                    }));
+                    if (await del('users/' + uid)) doneUsers++;
+                }));
+                const desc = document.getElementById('popupDesc');
+                if (desc) desc.textContent = 'بنمسح ' + Math.min(i + chunk, testCount) + ' من ' + testCount + ' حساب...';
             }
-            for (const pid of posts) await kill('posts/' + pid, 'posts');
-            // أي قصيدة تانية لسه متبقية من حساب تجريبي (من غير استعلام محتاج فهرس)
-            try {
-                const snap = await db.ref('posts').once('value');
-                const jobs = [];
-                snap.forEach(c => { const v = c.val() || {}; if (uids.indexOf(v.userId) !== -1) jobs.push(kill('posts/' + c.key, 'posts')); });
-                await Promise.all(jobs);
-            } catch (e) {}
+            for (const pid of s.testPosts) { if (await del('posts/' + pid)) donePosts++; }
+            // بعد الحذف: الأرقام بتتقرا من قاعدة البيانات تاني، مش من نتيجة العملية
+            let after = null;
+            try { after = await app.adminDataSnapshot(); } catch (e) { failed.push('إعادة القراءة ← ' + (e.code || e.message)); }
+            app.refreshAdminCounts();
             app.loadAdminRequests();
-            app.showCustomPopup('success', 'اتنضف', 'اتشال: ' + res.users + ' حساب (منهم ' + res.presenceOnly + ' سجل حضور بدون أي بيانات)، ' + res.verifications + ' طلب توثيق، ' + res.posts + ' قصيدة. ' + (res.failed ? ('فيه ' + res.failed + ' عنصر القواعد منعت مسحه.') : ''));
+            let msg = 'اتشال ' + doneUsers + ' حساب و' + donePosts + ' قصيدة.';
+            if (after) {
+                const left = Object.keys(after.users).length;
+                msg += ' باقي في قاعدة البيانات ' + left + ' حساب: ' + (left - after.testUids.length) + ' حقيقي و' + after.testUids.length + ' تجربة.';
+                if (after.testUids.length) msg += ' اللي فاضل القواعد منعت مسحه، والسبب مكتوب تحت.';
+            }
+            if (failed.length) msg += ' فشل ' + failed.length + ' عنصر. أول 3: ' + failed.slice(0, 3).join(' | ');
+            app.showCustomPopup((failed.length || (after && after.testUids.length)) ? 'error' : 'success', 'خلص التنظيف', msg);
         });
     },
     adminDate(v) {
