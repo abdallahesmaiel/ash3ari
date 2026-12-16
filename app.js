@@ -459,7 +459,7 @@ const app = {
             app.showMainUI();
             app.navigate('home');
         } catch (e) {
-            const msgs = { 'auth/user-not-found': 'البريد الإلكتروني غير مسجل مسبقاً', 'auth/wrong-password': 'كلمة المرور المدخلة غير صحيحة', 'auth/invalid-credential': 'بيانات الاعتماد غير صالحة' };
+            const msgs = { 'auth/user-not-found': 'البريد الإلكتروني غير مسجل مسبقاً', 'auth/wrong-password': 'كلمة المرور المدخلة غير صحيحة', 'auth/invalid-credential': 'بيانات الاعتماد غير صالحة', 'auth/too-many-requests': 'محاولات كتير غلط. استنى دقيقة وجرّب تاني', 'auth/network-request-failed': 'النت واقع. اتأكد من الاتصال وجرّب تاني', 'auth/user-disabled': 'الحساب ده متوقف. كلّم الإدارة' };
             app.showError(msgs[e.code] || 'حدث خطأ أثناء تسجيل الدخول، يرجى المحاولة لاحقاً');
         }
         btn.disabled = false;
@@ -489,11 +489,26 @@ const app = {
 
     async loadCurrentUser(user) {
         app.currentUser = { uid: user.uid, email: user.email, username: 'شاعر', profileImage: '', verified: false };
-        try { const snap = await db.ref('users/' + user.uid).once('value'); if (snap.exists()) Object.assign(app.currentUser, snap.val()); } catch (e) {}
+        let recExists = false;
+        try { const snap = await db.ref('users/' + user.uid).once('value'); recExists = snap.exists(); if (recExists) Object.assign(app.currentUser, snap.val()); } catch (e) {}
+        // حساب اتمسح سجله (أو لسه ما اتعملش): منسيبوش يلف في الموقع باسم «شاعر» من غير حساب حقيقي
+        if (!recExists) {
+            const base = String(user.email || '').split('@')[0].replace(/[^A-Za-z0-9\u0600-\u06FF]/g, '').slice(0, 20) || 'شاعر';
+            try {
+                await db.ref('users/' + user.uid).set({ uid: user.uid, username: base, profileImage: '', verified: false, createdAt: new Date().toISOString() });
+                app.currentUser.username = base;
+                setTimeout(() => app.toast('كمّل اسمك من صفحة حسابي'), 1600);
+            } catch (e) {
+                app.currentUser = null;
+                try { await auth.signOut(); } catch (err) {}
+                setTimeout(() => app.showCustomPopup('error', 'حسابك مش مكتمل', 'سجل حسابك مش موجود ومقدرناش نعمله من جديد. جرّب تسجل تاني أو كلّم الإدارة.'), 700);
+                return;
+            }
+        }
         localStorage.setItem('currentUser', JSON.stringify({ uid: app.currentUser.uid, email: app.currentUser.email, username: app.currentUser.username, verified: app.currentUser.verified }));
         
         const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxOCIgY3k9IjE4IiByPSIxOCIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
-        document.getElementById('userMini').innerHTML = `<img src="${app.currentUser.profileImage || dImg}" onerror="this.src='${dImg}'"><span>${app.currentUser.username}</span>`;
+        document.getElementById('userMini').innerHTML = `<img src="${app.escapeHtml(app.currentUser.profileImage || dImg)}" onerror="this.src='${dImg}'"><span>${app.escapeHtml(app.currentUser.username)}</span>`;
         document.getElementById('adminMenuLink').style.display = (app.currentUser.email === ADMIN_EMAIL) ? 'flex' : 'none';
         if (app.currentUser.email === ADMIN_EMAIL) app.claimAdminRecord();
     },
@@ -720,11 +735,12 @@ const app = {
                 '</div>' +
             '</div>';
     },
-    togglePostText(postId) {
-        const el = document.getElementById('pcontent-' + postId);
+    togglePostText(postId, scope) {
+        scope = scope || 'feed';
+        const el = document.getElementById('pcontent-' + scope + '-' + postId);
         if (!el) return;
         const clamped = el.classList.toggle('clamped');
-        const btn = document.querySelector('[data-more="' + postId + '"]');
+        const btn = document.querySelector('[data-more="' + scope + '-' + postId + '"]');
         if (btn) btn.textContent = clamped ? 'شاهد المزيد' : 'عرض أقل';
     },
     quickCommentHtml(p) {
@@ -761,18 +777,18 @@ const app = {
         return `<div class="post-card${(p.image || p.imageUrl) ? ' has-image' : ''}" id="${cardId}">
                 <div class="post-header">
                     <div class="ph-id">
-                        <img src="${p.userImage || dImg}" loading="lazy" decoding="async" onerror="this.src='${dImg}'" role="button" tabindex="0" aria-label="ملف الشاعر" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">
+                        <img src="${app.escapeHtml(p.userImage || dImg)}" loading="lazy" decoding="async" onerror="this.src='${dImg}'" role="button" tabindex="0" aria-label="ملف الشاعر" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">
                         <div class="info">
-                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}"><span class="pname">${p.username}</span>${app.verifiedBadgeHtml(p.userId, p.verified)}${app.taggedLineHtml(p)}</div>
+                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}"><span class="pname">${app.escapeHtml(p.username)}</span>${app.verifiedBadgeHtml(p.userId, p.verified)}${app.taggedLineHtml(p)}</div>
                             <div class="pmeta"><span>${app.postDateText(p.timestamp)}</span><svg class="meta-globe" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.4a15.6 15.6 0 0 0-1.3-3.4A8 8 0 0 1 18.9 8zM12 4c.8 1 1.5 2.4 1.9 4h-3.8C10.5 6.4 11.2 5 12 4zM4.3 14a8 8 0 0 1 0-4h2.6a17 17 0 0 0 0 4H4.3zm.8 2h2.4c.3 1.2.7 2.4 1.3 3.4A8 8 0 0 1 5.1 16zm2.4-8H5.1a8 8 0 0 1 3.7-3.4A15.6 15.6 0 0 0 7.5 8zM12 20c-.8-1-1.5-2.4-1.9-4h3.8c-.4 1.6-1.1 3-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.9 5.4c.6-1 1-2.2 1.3-3.4h2.4a8 8 0 0 1-3.7 3.4zm1.6-5.4a17 17 0 0 0 0-4h2.6a8 8 0 0 1 0 4h-2.6z"/></svg><span class="ptype">${app.escapeHtml(p.type || '')}</span></div>
                         </div>
                     </div>
                     ${mine ? `<button class="poem-menu-btn" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>` : ''}
                 </div>
-                <h3 class="post-title">${p.title}</h3>
-                <div class="post-content${String(p.content || '').length > 420 ? ' clamped' : ''}" id="pcontent-${p.id}">${app.postContentHtml(p)}</div>
-                ${String(p.content || '').length > 420 ? `<button class="post-more" data-more="${p.id}" onclick="app.togglePostText('${p.id}')">شاهد المزيد</button>` : ''}
-                ${(p.image || p.imageUrl) ? `<img src="${p.image || p.imageUrl}" class="post-image" alt="${p.title || 'قصيدة'}" loading="lazy" decoding="async">` : ''}
+                <h3 class="post-title">${app.escapeHtml(p.title)}</h3>
+                <div class="post-content${String(p.content || '').length > 420 ? ' clamped' : ''}" id="pcontent-${scope}-${p.id}">${app.postContentHtml(p)}</div>
+                ${String(p.content || '').length > 420 ? `<button class="post-more" data-more="${scope}-${p.id}" onclick="app.togglePostText('${p.id}','${scope}')">شاهد المزيد</button>` : ''}
+                ${(p.image || p.imageUrl) ? `<img src="${app.escapeHtml(p.image || p.imageUrl)}" class="post-image" alt="${app.escapeHtml(p.title || 'قصيدة')}" loading="lazy" decoding="async">` : ''}
 
                 <div class="post-stats">
                     <div class="rx-cluster">${uniqueReactions.length ? '<span class="rx-icons">' + uniqueReactions.slice(0, 3).join('') + '</span>' : ''}<span class="rx-count">${likesCount ? likesCount + ' تفاعل' : 'لسه مفيش تفاعل'}</span></div>
@@ -1563,7 +1579,7 @@ const app = {
         if (!c) return;
         const likes = Object.assign({}, c.likes || {});
         if (likes[me] === type) delete likes[me]; else likes[me] = type;
-        try { await ref.update({ likes: likes, likesCount: Object.keys(likes).length }); } catch(e) { return; }
+        try { await ref.update({ likes: likes, likesCount: Object.keys(likes).length }); } catch(e) { app.failAction('التفاعل ماتسجّلش', e); return; }
         if (likes[me] && c.userId && c.userId !== me) app.notifyCommentReaction(postId, c, commentId);
     },
     async notifyCommentReaction(postId, c, commentId) {
@@ -1963,7 +1979,7 @@ const app = {
                 replyToName: rec.replyTo ? rec.replyTo.name : null,
                 mentions: mentions.ids
             });
-        } catch(e){}
+        } catch(e){ app.failAction('التعليق ماتبعتش', e, 'النص اللي كتبته لسه في الخانة.'); }
     },
 
     // ============ صور وأصدقاء صفحة الشاعر ============
@@ -2254,7 +2270,7 @@ const app = {
         updates['friendRequests/' + uid + '/' + me.uid] = { from: me.uid, fromName: me.username || '', fromImage: me.profileImage || '', at: now };
         updates['friendRequestsSent/' + me.uid + '/' + uid] = { at: now };
         updates['notifications/' + uid + '/' + nid] = { type: 'friend_request', fromUser: me.username || '', read: false, createdAt: now };
-        try { await db.ref().update(updates); } catch(e) { return; }
+        try { await db.ref().update(updates); } catch(e) { app.failAction('طلب الصداقة ماتبعتش', e); return; }
         app.pushNotify(uid, { notificationId: nid, body: (me.username || '') + ' بعتلك طلب صداقة' });
         app.showCustomPopup('success', 'تم إرسال الطلب', 'هيوصله إشعار بطلبك، ولما يقبل هتلاقيه في قائمة أصدقائك.');
         app.searchFriends();
@@ -2271,7 +2287,7 @@ const app = {
         updates['friendRequests/' + me.uid + '/' + fromUid] = null;
         updates['friendRequestsSent/' + fromUid + '/' + me.uid] = null;
         updates['notifications/' + fromUid + '/' + nid] = { type: 'friend_accept', fromUser: me.username || '', read: false, createdAt: now };
-        try { await db.ref().update(updates); } catch(e) { return; }
+        try { await db.ref().update(updates); } catch(e) { app.failAction('القبول ماحصلش', e); return; }
         app.pushNotify(fromUid, { notificationId: nid, body: (me.username || '') + ' قبل طلب صداقتك' });
         app.showCustomPopup('success', 'بقتوا أصدقاء', 'اتضاف في قائمة أصدقائك.');
         if (document.getElementById('friendSearchResults')) app.searchFriends();
@@ -2282,7 +2298,7 @@ const app = {
         const updates = {};
         updates['friendRequests/' + me.uid + '/' + fromUid] = null;
         updates['friendRequestsSent/' + fromUid + '/' + me.uid] = null;
-        try { await db.ref().update(updates); } catch(e) {}
+        try { await db.ref().update(updates); } catch(e) { app.failAction('الرفض ماحصلش', e); }
     },
     async removeFriend(uid) {
         const me = app.currentUser;
@@ -2290,7 +2306,7 @@ const app = {
         const updates = {};
         updates['friends/' + me.uid + '/' + uid] = null;
         updates['friends/' + uid + '/' + me.uid] = null;
-        try { await db.ref().update(updates); } catch(e) {}
+        try { await db.ref().update(updates); } catch(e) { app.failAction('الحذف من الأصدقاء ماحصلش', e); }
         if (app._currentPage === 'profile') app.loadProfile();
     },
 
@@ -4349,8 +4365,8 @@ const app = {
             resWrap.innerHTML = filtered.map(p => `
                 <div class="result-card" onclick="app.navigate('home'); setTimeout(()=>{document.getElementById('post-card-'+'${p.id}').scrollIntoView({behavior:'smooth'});},300)">
                     <div class="search-wrapper-fields">
-                        <strong style="color:var(--primary-dark); font-size:15px; font-family:Amiri;">${p.title}</strong>
-                        <span style="font-size:12px; color:var(--gray); margin-top:2px;">الشاعر: ${p.username} • غرض: ${p.type}</span>
+                        <strong style="color:var(--primary-dark); font-size:15px; font-family:Amiri;">${app.escapeHtml(p.title)}</strong>
+                        <span style="font-size:12px; color:var(--gray); margin-top:2px;">الشاعر: ${app.escapeHtml(p.username)} • غرض: ${app.escapeHtml(p.type || '')}</span>
                     </div>
                     <i class="fas fa-angle-left" style="color:var(--secondary);"></i>
                 </div>
@@ -4368,7 +4384,7 @@ const app = {
                 <div class="search-user-item" style="cursor:pointer;" onclick="app.openPoet('${u.uid || u.userId || ''}')">
                     <img src="${u.profileImage || dImg}" onerror="this.src='${dImg}'">
                     <div class="u-details">
-                        <div class="u-name">${u.username} ${app.verifiedBadgeHtml(u.uid, u.verified)}</div>
+                        <div class="u-name">${app.escapeHtml(u.username)} ${app.verifiedBadgeHtml(u.uid, u.verified)}</div>
                     </div>
                 </div>
             `).join('');
@@ -5116,7 +5132,7 @@ const app = {
         app.closeMsgSheet();
         try {
             await db.ref('messages/' + cid + '/' + id + '/reactions/' + me).set(same ? null : emoji);
-        } catch (e) {}
+        } catch (e) { app.failAction('التفاعل ماتسجّلش', e); }
         app.renderChatMessages(Object.keys(app._chatRows || {}).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
     },
     // الشيت بيتنقل لآخر body، عشان ما يتربطش بأي أصل متحوّل جوه صفحة الشات
@@ -5166,7 +5182,7 @@ const app = {
         if (on) delete m.pinnedBy[me]; else m.pinnedBy[me] = true;
         try {
             await db.ref('messages/' + cid + '/' + id + '/pinnedBy/' + me).set(on ? null : true);
-        } catch (e) {}
+        } catch (e) { app.failAction('التثبيت ماحصلش', e); }
         app.renderChatMessages(Object.keys(app._chatRows || {}).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
     },
     // معلومات الرسالة: مين بعتها وإمتى ووصلت ولا اتقرت
@@ -6056,6 +6072,15 @@ const app = {
         clearTimeout(app._toastT);
         app._toastT = setTimeout(() => el.classList.remove('show'), 1900);
     },
+    // لما حاجة المستخدم دوسها تفشل: نقول له السبب، مش نسكت
+    failAction(title, e, hint) {
+        const code = String((e && (e.code || e.message)) || '');
+        const denied = /PERMISSION_DENIED|permission|unauthorized/i.test(code);
+        let msg = denied ? 'الصلاحيات رفضت العملية فماحصلتش.' : 'العملية ماحصلتش. جرّب تاني بعد لحظة.';
+        if (hint) msg += ' ' + hint;
+        if (code) msg += ' (' + code.replace(/^Error: /, '').slice(0, 60) + ')';
+        app.showCustomPopup('error', title, msg);
+    },
     messagePoet() {
         if (app._poetUid) app.openDirectChat(app._poetUid);
     },
@@ -6322,7 +6347,7 @@ const app = {
                 <div class="notif-card${n.read ? '':' unread'}" onclick="app.readNotif('${n.id}', '${n.postId || ''}', '${n.commentId || ''}', '${n.type || ''}', '${n.conversationId || ''}')">
                     <div class="notif-icon ${n.type}"><i class="${app.notifIconClass(n.type)}"></i></div>
                     <div class="notif-body">
-                        <div class="text"><strong>${n.fromUser || 'الإدارة'}</strong> ${txts[n.type] || 'أرسل تنبيهاً جديداً.'}${n.postTitle ? ' <span class="notif-post">«' + n.postTitle + '»</span>' : ''}</div>
+                        <div class="text"><strong>${app.escapeHtml(n.fromUser || 'الإدارة')}</strong> ${txts[n.type] || 'أرسل تنبيهاً جديداً.'}${n.postTitle ? ' <span class="notif-post">«' + app.escapeHtml(n.postTitle) + '»</span>' : ''}</div>
                         <div class="time">${app.notifTime(n.createdAt)}</div>
                     </div>
                 </div>
@@ -6401,7 +6426,7 @@ const app = {
             });
             app.checkVerifStatus();
             app.showCustomPopup('success', 'تم الإرسال', 'تم إرسال مستنداتك للإدارة بنجاح، جاري فحص طلب التوثيق.');
-        } catch(err){}
+        } catch(err){ app.failAction('الطلب ماتبعتش', err, 'جرّب ترفع الصورة تاني.'); }
     },
     checkVerifStatus() {
         if (!app.currentUser) return;
@@ -6471,7 +6496,7 @@ const app = {
         wrap.innerHTML = filtered.map(req => `
             <div class="request-card ${req.status}">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                    <strong>الشاعر: ${req.username}</strong><span style="font-size:12px; font-weight:700;">${lbls[req.status]}</span>
+                    <strong>الشاعر: ${app.escapeHtml(req.username)}</strong><span style="font-size:12px; font-weight:700;">${lbls[req.status]}</span>
                 </div>
                 <p style="font-size:12px; color:var(--gray); margin-bottom:8px;">${req.email ? 'إيميل: ' + app.escapeHtml(req.email) + ' • ' : ''}تاريخ: ${app.adminDate(req.createdAt)}</p>
                 ${req.notes ? `<p style="font-size:13px; background:#f9f9f9; padding:8px; border-radius:6px; margin-bottom:10px;">نبذة: ${req.notes}</p>`:''}
@@ -6628,7 +6653,7 @@ const app = {
             app.pushNotify(targetUid, { notificationId: adminNotifId, body: nextStatus === 'approved' ? 'تم قبول توثيق ديوانك 🎉' : 'تم رفض طلب التوثيق' });
             app.loadAdminRequests();
             app.showCustomPopup('success', 'اكتمل الإجراء', 'تم تحديث حالة طلب التوثيق وإرسال إشعار فوري للشاعر.');
-        } catch(e){}
+        } catch(e){ app.failAction('الإجراء ماحصلش', e, 'حالة الطلب زي ما هي.'); }
     },
 
     // ============ تحويل القصيدة إلى صورة جمالية ومشاركتها (استكمال الكود المقطوع) ============
