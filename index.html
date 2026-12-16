@@ -969,7 +969,7 @@
     <div><button class="menu-btn" onclick="app.toggleMenu()"><span></span><span></span><span></span></button></div>
     <div class="brand" role="button" tabindex="0" aria-label="الرئيسية" onclick="app.navigate('home')" onkeydown="if(event.key==='Enter'){app.navigate('home');}"><img class="icon" src="logo-mark.png" alt="" width="34" height="34"></div>
     <div class="top-search"><i class="fas fa-magnifying-glass"></i><input id="topSearchInput" placeholder="ابحث في أشعاري..." onkeydown="if(event.key==='Enter'){event.preventDefault();app.topSearch();}"></div>
-    <button class="top-create" onclick="app.openAddPostModal()" aria-label="انشر قصيدة"><i class="fas fa-plus"></i></button>
+    <button class="top-create" onclick="app.openAddSheet()" aria-label="إضافة منشور أو حالة"><i class="fas fa-plus"></i></button>
     <div class="user-mini" id="userMini" role="button" tabindex="0" aria-label="الملف الشخصي" onclick="app.navigate('profile')" onkeydown="if(event.key==='Enter'){app.navigate('profile');}"></div>
 </header>
 
