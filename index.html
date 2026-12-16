@@ -601,10 +601,9 @@
         .chat-selbar .sb-more { font-size: 20px; color: var(--primary-dark); font-weight: 800; }
         #chatInner .msg.sel { background: #f6e7d3 !important; box-shadow: 0 0 0 2px rgba(212,165,116,.85) inset; }
         #chatInner .msg.sel .mtime, #chatInner .msg.sel .mt { color: #8a6a45; }
-        /* تحديد النص جوه الرسالة يبان واضح */
-        #chatInner .msg, #chatInner .msg * { -webkit-user-select: text; user-select: text; }
-        #chatInner .msg ::selection { background: rgba(212,165,116,.6); color: #2b1d10; }
-        #chatInner .msg::selection { background: rgba(212,165,116,.6); color: #2b1d10; }
+        /* الضغط الطويل بيحدد الرسالة هي بس: مفيش تحديد نص من المتصفح ولا قائمة نسخ ولا مقابض */
+        #chatInner .msg, #chatInner .msg * { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        #chatInner .msg img, #chatInner .msg audio, #chatInner .msg video { -webkit-user-drag: none; }
         .chat-reply-chip .rc-img { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; flex: none; }
         .mreply .mr-img { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; vertical-align: middle; margin-inline-end: 6px; }
         .msg-sheet button.on { background: #f7f1ea; }
@@ -1721,6 +1720,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216a3" defer></script>
+<script src="app.js?v=20261216a4" defer></script>
 </body>
 </html>
