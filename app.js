@@ -350,6 +350,8 @@ const app = {
     },
 
     navigate(page, fromHistory = false) {
+        // شريط التفاعل العائم بيتشال أول ما نسيب المحادثة
+        if (page !== 'chat') app.hideReactBar();
         // مكان الفيد بيتسجل قبل إخفاء الصفحة، لأن إخفاءها بيرجّع التمرير لأولها
         if (app._currentPage === 'home' && page !== 'home') app._homeScroll = window.scrollY;
         if (app._currentPage === 'chat' && page !== 'chat') app.stopChatAll();
@@ -2865,7 +2867,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a12',
+    BUILD: '2026-12-16 a13',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4996,8 +4998,7 @@ const app = {
             const t = e.touches ? e.touches[0] : e;
             if (Math.abs(t.clientX - startX) > 12 || Math.abs(t.clientY - startY) > 12) clear();
         };
-        box.addEventListener('touchstart', begin, { passive: true });
-        box.addEventListener('touchmove', move, { passive: true });
+        box.addEventListener('touchstart', begin, { passive: true });        box.addEventListener('touchmove', move, { passive: true });
         box.addEventListener('touchend', clear);
         box.addEventListener('touchcancel', clear);
         box.addEventListener('mousedown', begin);
@@ -5005,6 +5006,10 @@ const app = {
         box.addEventListener('mouseup', clear);
         box.addEventListener('mouseleave', clear);
         box.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.msg')) e.preventDefault(); });
+        // الشريط العائم يفضل ملزوق بالرسالة لو المستخدم سكرول أو لف الموبايل
+        const scroller = document.getElementById('chatMsgs');
+        if (scroller) scroller.addEventListener('scroll', () => { if (app._selMsg) app.positionReactBar(); }, { passive: true });
+        window.addEventListener('resize', () => { if (app._selMsg) app.positionReactBar(); });
         // مفيش تحديد نص من المتصفح جوه الرسايل، ولا سحب للصور، على أندرويد وآيفون
         if (!app._msgNoSelBound) {
             app._msgNoSelBound = true;
@@ -5027,6 +5032,7 @@ const app = {
         app._selMsg = id;
         document.querySelectorAll('#chatInner .msg').forEach(el => el.classList.toggle('sel', el.getAttribute('data-mid') === id));
         if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
+        app.showReactBar();
     },
     // زر الرجوع طبقات، طبقة في كل ضغطة:
     // 1) أي قائمة أو شيت مفتوح يتقفل، 2) تحديد الرسالة يتلغي،
@@ -5059,6 +5065,60 @@ const app = {
     clearMsgSel() {
         app._selMsg = null;
         document.querySelectorAll('#chatInner .msg.sel').forEach(el => el.classList.remove('sel'));
+        app.hideReactBar();
+    },
+    // شريط التفاعل العائم فوق الرسالة المحددة (زي واتساب)
+    reactBarEl() {
+        let el = document.getElementById('msgReactBar');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'msgReactBar';
+            el.className = 'msg-react-bar';
+            document.body.appendChild(el);
+        }
+        return el;
+    },
+    showReactBar() {
+        const id = app._selMsg;
+        if (!id || app._currentPage !== 'chat') { app.hideReactBar(); return; }
+        const bubble = document.querySelector('#chatInner .msg.sel');
+        if (!bubble) { app.hideReactBar(); return; }
+        const m = (app._chatRows || {})[id] || {};
+        const mineReaction = (m.reactions || {})[(app.currentUser || {}).uid] || '';
+        const list = app.MSG_REACTIONS || ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+        const el = app.reactBarEl();
+        el.innerHTML = list.map(e => '<button class="mr-emo' + (mineReaction === e ? ' on' : '') + '" data-emo="' + e + '">' + e + '</button>').join('');
+        el.classList.add('show');
+        el.querySelectorAll('.mr-emo').forEach(b => {
+            b.onclick = (ev) => {
+                ev.stopPropagation();
+                const emo = b.getAttribute('data-emo');
+                app.clearMsgSel();
+                app.reactToMsg(id, emo);
+            };
+        });
+        app.positionReactBar(bubble, el);
+    },
+    // مكان الشريط: فوق الرسالة، ولو مفيش مكان فوق (رسالة في أول الشات) ينزل تحتها،
+    // وفي الحالتين يفضل جوه الشاشة بالكامل
+    positionReactBar(bubble, el) {
+        el = el || document.getElementById('msgReactBar');
+        bubble = bubble || document.querySelector('#chatInner .msg.sel');
+        if (!el || !bubble || !el.classList.contains('show')) return;
+        const b = bubble.getBoundingClientRect();
+        const w = el.offsetWidth, h = el.offsetHeight;
+        const gap = 8, pad = 8;
+        let top = b.top - h - gap;
+        if (top < pad) top = Math.min(b.bottom + gap, window.innerHeight - h - pad);
+        if (top < pad) top = pad;
+        let left = b.left + (b.width / 2) - (w / 2);
+        left = Math.max(pad, Math.min(left, window.innerWidth - w - pad));
+        el.style.top = Math.round(top) + 'px';
+        el.style.left = Math.round(left) + 'px';
+    },
+    hideReactBar() {
+        const el = document.getElementById('msgReactBar');
+        if (el) { el.classList.remove('show'); el.innerHTML = ''; }
     },
     selAction(kind) {
         const id = app._selMsg;
@@ -5089,7 +5149,7 @@ const app = {
         items.push({ k: 'info', icon: 'fa-circle-info', text: 'معلومات' });
         if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
         items.push({ k: 'del', icon: 'fa-trash-can', text: 'حذف', danger: true });
-        sheet.innerHTML = app.msgReactRowHtml(id) + items.map(it => '<button onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
+        sheet.innerHTML = items.map(it => '<button onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
         app.msgSheetOpen();
         app.ovPush('chatmenu');
     },
@@ -5122,7 +5182,7 @@ const app = {
         items.push({ k: 'info', icon: 'fa-circle-info', text: 'معلومات' });
         if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
         items.push({ k: 'del', icon: 'fa-trash-can', text: 'حذف', danger: true });
-        sheet.innerHTML = app.msgReactRowHtml(id) + items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
+        sheet.innerHTML = items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
         app.msgSheetOpen();
         app.ovPush('msgmenu');
     },
@@ -5149,6 +5209,8 @@ const app = {
         if (ov.parentElement !== document.body) document.body.appendChild(ov);
         ov.classList.add('show');
         sheet.scrollTop = 0;
+        // الشريط العائم بيختفي والشيت مفتوح، ويرجع لو التحديد لسه موجود
+        app.hideReactBar();
         return sheet;
     },
     closeMsgSheet() {
@@ -5156,6 +5218,7 @@ const app = {
         if (ov) ov.classList.remove('show');
         app._msgSheetId = null;
         app.ovPop('msgmenu');
+        if (app._selMsg && app._currentPage === 'chat') app.showReactBar();
     },
     msgReactRowHtml(id) {
         const m = (app._chatRows || {})[id] || {};

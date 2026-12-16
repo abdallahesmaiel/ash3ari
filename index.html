@@ -638,6 +638,12 @@
         .msg-sheet .ms-react { display: flex; justify-content: space-between; gap: 4px; padding: 8px 14px 12px; border-bottom: 1px solid #f0e7dc; margin-bottom: 4px; }
         .msg-sheet .ms-emo { width: auto; padding: 6px 8px; font-size: 22px; line-height: 1; border-radius: 50%; justify-content: center; }
         .msg-sheet .ms-emo.on { background: #f3e6d6; }
+        /* شريط التفاعل العائم فوق الرسالة المحددة، زي واتساب */
+        .msg-react-bar { position: fixed; z-index: 62000; display: none; align-items: center; gap: 2px; padding: 5px 7px; border-radius: 999px; background: #fff; box-shadow: 0 6px 22px rgba(60,35,10,.22); border: 1px solid rgba(139,69,19,.12); }
+        .msg-react-bar.show { display: flex; }
+        .msg-react-bar .mr-emo { width: 34px; height: 34px; padding: 0; border: none; background: none; font-size: 22px; line-height: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .msg-react-bar .mr-emo.on { background: #f3e6d6; }
+        .msg-react-bar .mr-emo:active { transform: scale(.88); }
         .mreact { display: inline-flex; gap: 3px; margin-inline-start: 6px; vertical-align: middle; }
         .mreact span { background: #fff; border: 1px solid #ece2d6; border-radius: 999px; padding: 0 5px; font-size: 12px; line-height: 18px; }
         .mreact b { font-size: 10px; margin-inline-start: 2px; color: var(--primary-dark); }
@@ -1721,6 +1727,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216a12" defer></script>
+<script src="app.js?v=20261216a13" defer></script>
 </body>
 </html>
