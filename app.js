@@ -2317,8 +2317,6 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const image = (user && user.profileImage) || (list[0] && list[0].userImage) || '';
         const verified = !!(user && user.verified);
         app._poet = { uid: uid, name: name, image: image, verified: verified, count: list.length };
-        const adminDel = document.getElementById('poetAdminDelete');
-        if (adminDel) adminDel.style.display = (app.currentUser && app.currentUser.isAdmin && uid !== app.currentUser.uid) ? 'inline-flex' : 'none';
         if (nameEl) nameEl.textContent = name;
         if (imgEl) imgEl.src = image || dImg;
         if (badgeEl) badgeEl.style.display = verified ? 'inline-flex' : 'none';
@@ -2664,7 +2662,6 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
         document.getElementById('profileImg').src = app.currentUser.profileImage || dImg;
         document.getElementById('profileName').textContent = app.currentUser.username;
-        document.getElementById('profileEmail').textContent = app.currentUser.email;
         document.getElementById('profileBadge').style.display = app.currentUser.verified ? 'inline-flex' : 'none';
         app.statusPaintPrivacy();
         
@@ -3089,6 +3086,8 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         } catch(err){}
     },
     openEditModal() {
+        const em = document.getElementById('editEmail');
+        if (em) em.textContent = app.currentUser.email || '';
         document.getElementById('editUsername').value = app.currentUser.username;
         const pass = document.getElementById('editPassword');
         if (pass) { pass.value = ''; pass.type = 'password'; pass.setAttribute('autocomplete', 'new-password'); }
@@ -3210,7 +3209,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a43',
+    BUILD: '2026-12-16 a44',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
