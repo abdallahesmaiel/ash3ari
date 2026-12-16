@@ -114,6 +114,9 @@
         .post-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
         .post-header .ph-id { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
         .post-header .ph-id img, .post-header .info .name { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .follow-btn { flex: none; margin-inline-start: 6px; border: 0; background: #f6efe6; color: var(--primary-dark); font-family: 'Cairo', sans-serif; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+        .follow-btn.done { background: #e8f2e6; color: #2e7d32; }
+        .follow-btn[disabled] { opacity: .9; }
         .post-header .poem-menu-btn { flex: none; margin-inline-start: auto; align-self: flex-start; margin-top: -4px; }
         .post-header img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2.5px solid var(--gold); box-shadow: var(--shadow-sm); }
         .post-header .info { flex: 1; }
@@ -1285,7 +1288,8 @@
             <div class="stat"><div class="num" id="poetLikes">0</div><div class="label">تفاعل وإعجاب</div></div>
         </div>
         <div class="poet-actions">
-            <button class="friend-btn" id="poetFriendBtn" onclick="app.poetFriendAction()"><i class="fas fa-user-plus"></i> إضافة صديق</button>
+            <button class="friend-btn" id="poetFollowBtn" onclick="app.poetFollowAction()"><i class="fas fa-plus"></i> متابعة</button>
+            <button class="friend-btn ghost" id="poetFriendBtn" onclick="app.poetFriendAction()"><i class="fas fa-user-plus"></i> إضافة صديق</button>
             <button class="friend-btn ghost" id="poetMsgBtn" onclick="app.messagePoet()"><i class="fas fa-comment"></i> مراسلة</button>
             <button class="friend-btn ghost" onclick="app.sharePoet()"><i class="fas fa-share-nodes"></i> شير</button>
             <button class="friend-btn ghost" id="poetAdminDelete" onclick="app.adminDeleteUser()" style="display:none; color:#c0392b; border-color:#e0b4ae;"><i class="fas fa-trash-can"></i> حذف الحساب</button>
@@ -1414,11 +1418,15 @@
         <div class="profile-tiles">
             <button class="ptile on" data-ptab="poems" onclick="app.profileTab('poems')"><i class="fas fa-feather-alt"></i><strong id="tilePoems">0</strong><span>قصائدي</span></button>
             <button class="ptile" data-ptab="friends" onclick="app.profileTab('friends')"><i class="fas fa-user-plus"></i><strong id="tileFriends">0</strong><span>أصدقائي</span></button>
+            <button class="ptile" data-ptab="followers" onclick="app.profileTab('followers')"><i class="fas fa-user-plus"></i><strong id="tileFollowers">0</strong><span>متابعين</span></button>
+            <button class="ptile" data-ptab="following" onclick="app.profileTab('following')"><i class="fas fa-user-check"></i><strong id="tileFollowing">0</strong><span>أتابع</span></button>
             <button class="ptile" data-ptab="photos" onclick="app.profileTab('photos')"><i class="fas fa-image"></i><strong id="tilePhotos">0</strong><span>صوري</span></button>
         </div>
         <div class="profile-tab-body">
             <div class="ptab-pane show" data-pane="poems"><div id="userPosts"></div></div>
             <div class="ptab-pane" data-pane="friends"><div id="profileFriends"></div></div>
+            <div class="ptab-pane" data-pane="followers"><div id="profileFollowers"></div></div>
+            <div class="ptab-pane" data-pane="following"><div id="profileFollowing"></div></div>
             <div class="ptab-pane" data-pane="photos"><div id="profilePhotos"></div></div>
         </div>
     </div>
@@ -1750,6 +1758,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216a36" defer></script>
+<script src="app.js?v=20261216a37" defer></script>
 </body>
 </html>

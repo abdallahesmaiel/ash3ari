@@ -158,6 +158,7 @@ const app = {
                 app.listenToUnreadNotificationsCount();
                 app.listenToAdminAlerts();
                 app.loadFriends();
+                app.listenFollowing();
                 app.listenFeedPrefs();
                 app.loadChats();
                 app.bindCommentFocus();
@@ -840,7 +841,7 @@ const app = {
                     <div class="ph-id">
                         <img src="${app.escapeHtml(p.userImage || dImg)}" loading="lazy" decoding="async" onerror="this.src='${dImg}'" role="button" tabindex="0" aria-label="ملف الشاعر" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">
                         <div class="info">
-                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}"><span class="pname">${app.escapeHtml(p.username)}</span>${app.verifiedBadgeHtml(p.userId, p.verified)}${app.taggedLineHtml(p)}</div>
+                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}"><span class="pname">${app.escapeHtml(p.username)}</span>${app.verifiedBadgeHtml(p.userId, p.verified)}${app.taggedLineHtml(p)}</div>${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button class="follow-btn" data-follow-uid="${p.userId}" data-follow-name="${app.escapeHtml(p.username)}" onclick="event.stopPropagation();app.followFromCard(this)">متابعة</button>` : ''}
                             <div class="pmeta"><span>${app.postDateText(p.timestamp)}</span><svg class="meta-globe" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.4a15.6 15.6 0 0 0-1.3-3.4A8 8 0 0 1 18.9 8zM12 4c.8 1 1.5 2.4 1.9 4h-3.8C10.5 6.4 11.2 5 12 4zM4.3 14a8 8 0 0 1 0-4h2.6a17 17 0 0 0 0 4H4.3zm.8 2h2.4c.3 1.2.7 2.4 1.3 3.4A8 8 0 0 1 5.1 16zm2.4-8H5.1a8 8 0 0 1 3.7-3.4A15.6 15.6 0 0 0 7.5 8zM12 20c-.8-1-1.5-2.4-1.9-4h3.8c-.4 1.6-1.1 3-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.9 5.4c.6-1 1-2.2 1.3-3.4h2.4a8 8 0 0 1-3.7 3.4zm1.6-5.4a17 17 0 0 0 0-4h2.6a8 8 0 0 1 0 4h-2.6z"/></svg><span class="ptype">${app.escapeHtml(p.type || '')}</span></div>
                         </div>
                     </div>
@@ -2090,6 +2091,7 @@ const app = {
             });
             app._people = byName;
             app._verifiedByUid = verified;
+            app._usersAll = users;
         } catch(e) {}
     },
     // شارة التوثيق: من خريطة المستخدمين المحدّثة، ولو مش معروف بنستخدم النسخة المخزنة مع المنشور
@@ -2305,6 +2307,8 @@ const app = {
         }
         app.renderPoetExtras(uid, list, 'poetPhotos', 'poetFriends');
         app.updatePoetFriendBtn();
+        app.refreshUsersAll().then(() => app.updatePoetFollowBtn());
+        app.updatePoetFollowBtn();
         app.syncFavLabels();
     },
     openPoetPoem(postId) {
@@ -2344,6 +2348,141 @@ const app = {
         }
     },
 
+    // ============ المتابعة ============
+    listenFollowing() {
+        if (!app.currentUser) return;
+        if (app._followingRef) { try { app._followingRef.off(); } catch (e) {} }
+        app._followingRef = db.ref('users/' + app.currentUser.uid + '/following');
+        app._followingRef.on('value', (snap) => {
+            app._following = snap.val() || {};
+            app.syncFollowButtons();
+            if (app._currentPage === 'profile') app.renderFollowLists();
+            if (app._currentPage === 'poet') app.updatePoetFollowBtn();
+        });
+    },
+    // قراءة كل المستخدمين مرة واحدة (المتابعين بيتحسبوا منها)
+    async refreshUsersAll() {
+        try {
+            const snap = await db.ref('users').once('value');
+            app._usersAll = snap.val() || {};
+        } catch (e) { app._usersAll = app._usersAll || {}; }
+        return app._usersAll;
+    },
+    followersOf(uid) {
+        const users = app._usersAll || {};
+        const out = [];
+        Object.keys(users).forEach(u => {
+            const row = users[u] || {};
+            const f = row.following || {};
+            if (f[uid]) out.push({ uid: u, name: row.username || (f[uid] && f[uid].name) || 'شاعر', image: row.profileImage || '', at: (f[uid] || {}).at || '' });
+        });
+        return out;
+    },
+    followingList() {
+        const f = app._following || {};
+        const users = app._usersAll || {};
+        return Object.keys(f).map(uid => ({
+            uid,
+            name: (users[uid] && users[uid].username) || (f[uid] && f[uid].name) || 'شاعر',
+            image: (users[uid] && users[uid].profileImage) || '',
+            at: (f[uid] || {}).at || ''
+        }));
+    },
+    async followUser(uid, name) {
+        const me = app.currentUser;
+        if (!me || !uid || uid === me.uid) return false;
+        try {
+            await db.ref('users/' + me.uid + '/following/' + uid).set({ at: new Date().toISOString(), name: name || '' });
+            app._following = app._following || {};
+            app._following[uid] = { at: new Date().toISOString(), name: name || '' };
+            app.syncFollowButtons();
+            return true;
+        } catch (e) { app.failAction('المتابعة ماحصلتش', e); return false; }
+    },
+    async unfollowUser(uid) {
+        const me = app.currentUser;
+        if (!me || !uid) return false;
+        try {
+            await db.ref('users/' + me.uid + '/following/' + uid).remove();
+            if (app._following) delete app._following[uid];
+            app.syncFollowButtons();
+            return true;
+        } catch (e) { app.failAction('إلغاء المتابعة ماحصلش', e); return false; }
+    },
+    // الزرار اللي جنب الاسم: «متابعة» → «تمت المتابعة» → يختفي
+    async followFromCard(btn) {
+        if (!btn || btn.getAttribute('data-busy') === '1') return;
+        const uid = btn.getAttribute('data-follow-uid');
+        const name = btn.getAttribute('data-follow-name') || '';
+        btn.setAttribute('data-busy', '1');
+        btn.textContent = 'تمت المتابعة';
+        btn.classList.add('done');
+        const ok = await app.followUser(uid, name);
+        if (!ok) { btn.textContent = 'متابعة'; btn.classList.remove('done'); btn.removeAttribute('data-busy'); return; }
+        app.toast('بقيت بتتابع ' + name);
+        setTimeout(() => {
+            document.querySelectorAll('[data-follow-uid="' + uid + '"]').forEach(b => b.remove());
+        }, 1200);
+    },
+    // يخلي كل الأزرار على الشاشة متوافقة مع حالة المتابعة
+    syncFollowButtons() {
+        const f = app._following || {};
+        document.querySelectorAll('[data-follow-uid]').forEach(b => {
+            // الزرار اللي لسه بيتعرض «تمت المتابعة» نسيبه لحد ما يختفي لوحده
+            if (f[b.getAttribute('data-follow-uid')] && !b.classList.contains('done')) b.remove();
+        });
+    },
+    updatePoetFollowBtn() {
+        const btn = document.getElementById('poetFollowBtn');
+        const uid = app._poetUid;
+        if (!btn) return;
+        if (!uid || (app.currentUser && uid === app.currentUser.uid)) { btn.style.display = 'none'; return; }
+        btn.style.display = 'inline-flex';
+        const on = !!(app._following && app._following[uid]);
+        app._poetFollowState = on ? 'following' : 'none';
+        btn.innerHTML = on ? '<i class="fas fa-check"></i> بتتابعه' : '<i class="fas fa-plus"></i> متابعة';
+        btn.classList.toggle('ghost', on);
+    },
+    async poetFollowAction() {
+        const uid = app._poetUid;
+        const name = (app._poet || {}).name || '';
+        if (!uid) return;
+        if (app._poetFollowState === 'following') {
+            if (await app.unfollowUser(uid)) app.toast('بطلت متابعة ' + name);
+        } else {
+            if (await app.followUser(uid, name)) app.toast('بقيت بتتابع ' + name);
+        }
+        app.updatePoetFollowBtn();
+    },
+    followRowHtml(p, isFollowingList) {
+        const when = p.at ? 'من ' + app.notifTime(p.at) : '';
+        return app.friendRow(
+            { uid: p.uid, name: p.name, image: p.image, sub: when },
+            isFollowingList
+                ? '<button class="friend-btn ghost" onclick="app.unfollowFromList(\'' + p.uid + '\')">إلغاء المتابعة</button>'
+                : '<button class="friend-btn ghost" onclick="app.followBack(\'' + p.uid + '\')">متابعة</button>'
+        );
+    },
+    async followBack(uid) {
+        const users = app._usersAll || {};
+        const name = (users[uid] && users[uid].username) || '';
+        if (await app.followUser(uid, name)) { app.toast('بقيت بتتابع ' + name); app.renderFollowLists(); }
+    },
+    async unfollowFromList(uid) {
+        if (await app.unfollowUser(uid)) { app.toast('بطلت المتابعة'); app.renderFollowLists(); }
+    },
+    renderFollowLists() {
+        const tF = document.getElementById('tileFollowers');
+        const tG = document.getElementById('tileFollowing');
+        const fEl = document.getElementById('profileFollowers');
+        const gEl = document.getElementById('profileFollowing');
+        const following = app.followingList();
+        const followers = app.followersOf(app.currentUser ? app.currentUser.uid : '');
+        if (tF) tF.textContent = followers.length;
+        if (tG) tG.textContent = following.length;
+        if (fEl) fEl.innerHTML = followers.length ? followers.map(p => app.followRowHtml(p, false)).join('') : '<p class="friends-hint">لسه مفيش حد بيتابعك.</p>';
+        if (gEl) gEl.innerHTML = following.length ? following.map(p => app.followRowHtml(p, true)).join('') : '<p class="friends-hint">لسه مش بتتابع حد.</p>';
+    },
     // ============ الأصدقاء ============
     loadFriends() {
         if (!app.currentUser) return;
@@ -2533,6 +2672,8 @@ const app = {
             const tF = document.getElementById('tileFriends'); if (tF) tF.textContent = Object.keys(app._friends || {}).length;
             const frEl = document.getElementById('profileFriends');
             if (frEl) frEl.innerHTML = app.profileFriendsHtml();
+            await app.refreshUsersAll();
+            app.renderFollowLists();
             app.profileTab(app._profileTab || 'poems');
         });
     },
@@ -3046,7 +3187,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a36',
+    BUILD: '2026-12-16 a37',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
