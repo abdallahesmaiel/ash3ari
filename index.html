@@ -551,7 +551,7 @@
         .cf-ico { min-width: 0; }
         .cf-ico { width: 34px; height: 34px; border: 0; background: none; color: #8a8f98; display: flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; margin-bottom: 2px; }
         .cf-ico:active { background: #f1ece6; }
-        .chat-act { width: 48px; height: 48px; border-radius: 50%; border: 0; background: #25D366; color: #fff; display: flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 4px 12px rgba(37,211,102,.35); }
+        .chat-act { width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--gradient-1); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 4px 12px rgba(139,69,19,.35); }
         .chat-act:active { transform: scale(0.96); }
         .emoji-pop { display: none; flex-wrap: wrap; gap: 4px; background: #fff; border: 1px solid #eee7de; border-radius: 14px; padding: 8px; margin-top: 8px; max-height: 150px; overflow-y: auto; box-shadow: var(--shadow-sm); }
         .emoji-pop.show { display: flex; }
@@ -593,6 +593,24 @@
         .empty-state { text-align: center; padding: 60px 20px; color: var(--gray); }
         .empty-feed i { font-size: 40px; color: var(--secondary); margin-bottom: 10px; display: block; }
         .empty-feed p { font-size: 14px; line-height: 1.8; }
+        .chat-search { display: none; align-items: center; gap: 8px; margin: 6px 10px 0; padding: 8px 12px; background: #fff; border: 1px solid #eddfcd; border-radius: 12px; }
+        .chat-search.show { display: flex; }
+        .chat-search i { color: var(--primary); font-size: 13px; }
+        .chat-search input { flex: 1; border: 0; outline: 0; font-family: 'Cairo', sans-serif; font-size: 13.5px; background: transparent; color: var(--dark); }
+        .chat-search span { font-family: 'Cairo', sans-serif; font-size: 11.5px; color: var(--gray); }
+        .chat-search button { background: none; border: 0; font-size: 18px; color: var(--gray); line-height: 1; cursor: pointer; }
+        #chatInner .msg.hit { outline: 2px solid rgba(212,165,116,.75); outline-offset: 2px; border-radius: 10px; }
+        .msg-sheet .ms-media { padding: 8px 20px; border-bottom: 1px solid #f4ece2; }
+        .msg-sheet .ms-media b { display: block; font-family: 'Cairo', sans-serif; font-size: 12.5px; color: var(--primary-dark); margin-bottom: 6px; }
+        .msg-sheet .mm-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+        .msg-sheet .mm-grid img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
+        .msg-sheet .mm-row { font-family: 'Cairo', sans-serif; font-size: 13px; color: var(--dark); padding: 4px 0; word-break: break-all; }
+        .msg-sheet .mm-link { color: var(--primary); }
+        .msg-sheet .mm-none { font-family: 'Cairo', sans-serif; font-size: 12.5px; color: var(--gray); }
+        .msg-sheet .ms-themes { display: flex; gap: 10px; padding: 8px 20px 14px; flex-wrap: wrap; }
+        .msg-sheet .ms-theme { width: 72px; height: 52px; border-radius: 12px; border: 2px solid #eee1cf; display: flex; align-items: flex-end; justify-content: center; padding: 4px; }
+        .msg-sheet .ms-theme.on { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(139,69,19,.15); }
+        .msg-sheet .ms-theme span { font-family: 'Cairo', sans-serif; font-size: 11px; color: #6b5540; }
         /* قائمة الرسالة زي واتساب، بألوان الموقع */
         .msg-sheet-ov { position: fixed; inset: 0; z-index: 405; background: rgba(46,30,16,.38); display: none; align-items: flex-end; justify-content: center; }
         .msg-sheet-ov.show { display: flex; }
@@ -1262,6 +1280,12 @@
             <button class="chat-more" onclick="app.chatMenu(event)" title="خيارات">⋮</button>
     </div>
     <div class="chat-blocked" id="chatBlocked"></div>
+        <div class="chat-search" id="chatSearch">
+            <i class="fas fa-magnifying-glass"></i>
+            <input id="chatSearchInput" placeholder="ابحث في المحادثة" oninput="app.runChatSearch(this.value)">
+            <span id="chatSearchCount"></span>
+            <button onclick="app.closeChatSearch()" aria-label="إغلاق">×</button>
+        </div>
         <div class="chat-pin" id="chatPin"></div>
         <div class="chat-msgs" id="chatMsgs"><div class="chat-inner" id="chatInner"></div></div>
         <div class="chat-reply-chip" id="chatReplyChip"></div>
@@ -1682,6 +1706,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216q" defer></script>
+<script src="app.js?v=20261216r" defer></script>
 </body>
 </html>

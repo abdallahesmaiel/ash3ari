@@ -2800,7 +2800,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 q',
+    BUILD: '2026-12-16 r',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4453,6 +4453,7 @@ const app = {
         };
         paint();
         app.navigate('chat');
+        app.applyChatTheme();
         db.ref('conversations/' + cid + '/meta').once('value').then(s => {
             const meta = s.val() || {};
             if (meta.title) app._chatMeta.title = meta.title;
@@ -5436,36 +5437,132 @@ const app = {
             if (att) att.disabled = false;
         }
     },
+    // خيارات المحادثة زي واتساب، بشكل شيت من تحت وبألوان الموقع
     chatMenu(ev) {
         if (ev) ev.stopPropagation();
-        const menu = document.getElementById('chatMenu');
-        if (!menu) return;
+        const sheet = document.getElementById('msgSheet');
+        const ov = document.getElementById('msgSheetOv');
+        if (!sheet || !ov) return;
+        const isGroup = (app._chatMeta || {}).type === 'group';
+        const muted = !!((app._chatIndex || {})[app._chatCid] || {}).muted;
+        const items = [
+            { k: isGroup ? 'groupinfo' : 'contact', icon: 'fa-address-card', text: isGroup ? 'معلومات المجموعة' : 'عرض جهة الاتصال' },
+            { k: 'search', icon: 'fa-magnifying-glass', text: 'بحث' },
+            { k: 'media', icon: 'fa-image', text: 'وسائط وروابط ومستندات' },
+            { k: 'mute', icon: muted ? 'fa-bell' : 'fa-bell-slash', text: muted ? 'تشغيل الإشعارات' : 'كتم الإشعارات' },
+            { k: 'theme', icon: 'fa-droplet', text: 'سمة الدردشة' },
+            { k: 'more', icon: 'fa-chevron-down', text: 'المزيد' }
+        ];
+        sheet.innerHTML = '<div class="ms-head">خيارات المحادثة</div>' + items.map(it => '<button onclick="app.chatMenuPick(\'' + it.k + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
+        ov.classList.add('show');
+        app.ovPush('chatmenu');
+    },
+    // بحث داخل المحادثة: بيفلتر الرسايل ويقول عدد النتايج
+    openChatSearch() {
+        const bar = document.getElementById('chatSearch');
+        if (!bar) return;
+        bar.classList.add('show');
+        const inp = document.getElementById('chatSearchInput');
+        if (inp) { inp.value = ''; inp.focus(); }
+        app.runChatSearch('');
+    },
+    closeChatSearch() {
+        const bar = document.getElementById('chatSearch');
+        if (bar) bar.classList.remove('show');
+        document.querySelectorAll('#chatInner .msg').forEach(m => { m.style.display = ''; m.classList.remove('hit'); });
+        const c = document.getElementById('chatSearchCount');
+        if (c) c.textContent = '';
+    },
+    runChatSearch(q) {
+        const term = String(q || '').trim();
+        const countEl = document.getElementById('chatSearchCount');
+        let n = 0;
+        document.querySelectorAll('#chatInner .msg').forEach(m => {
+            const hit = term && (m.innerText || '').indexOf(term) !== -1;
+            m.style.display = (!term || hit) ? '' : 'none';
+            m.classList.toggle('hit', !!hit);
+            if (hit) n++;
+        });
+        if (countEl) countEl.textContent = term ? (n ? n + ' نتيجة' : 'مفيش نتيجة') : '';
+    },
+    // وسائط وروابط ومستندات المحادثة
+    showChatMedia() {
+        const sheet = document.getElementById('msgSheet');
+        const ov = document.getElementById('msgSheetOv');
+        if (!sheet || !ov) return;
+        const rows = Object.keys(app._chatRows || {}).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})).filter(m => !m.deletedForAll);
+        const imgs = rows.filter(m => m.imageUrl);
+        const vids = rows.filter(m => m.videoUrl);
+        const files = rows.filter(m => m.fileUrl);
+        const links = [];
+        rows.forEach(m => { const t = String(m.text || ''); const re = /(https?:\/\/[^\s]+)/g; let x; while ((x = re.exec(t))) links.push(x[1]); });
+        let html = '<div class="ms-head">وسائط وروابط ومستندات</div>';
+        html += '<div class="ms-media"><b>صور (' + imgs.length + ')</b><div class="mm-grid">' + (imgs.length ? imgs.slice(-9).map(m => '<img src="' + app.escapeHtml(m.imageUrl) + '" alt="">').join('') : '<span class="mm-none">مفيش صور</span>') + '</div></div>';
+        html += '<div class="ms-media"><b>فيديو (' + vids.length + ')</b>' + (vids.length ? '<div class="mm-row">فيديو</div>' : '<span class="mm-none">مفيش فيديو</span>') + '</div>';
+        html += '<div class="ms-media"><b>مستندات (' + files.length + ')</b>' + (files.length ? files.map(m => '<div class="mm-row">' + app.escapeHtml(String(m.fileName || 'ملف')) + '</div>').join('') : '<span class="mm-none">مفيش مستندات</span>') + '</div>';
+        html += '<div class="ms-media"><b>روابط (' + links.length + ')</b>' + (links.length ? links.slice(-9).map(l => '<div class="mm-row mm-link">' + app.escapeHtml(l.slice(0, 60)) + '</div>').join('') : '<span class="mm-none">مفيش روابط</span>') + '</div>';
+        sheet.innerHTML = html;
+        ov.classList.add('show');
+        app.ovPush('chatmenu');
+    },
+    // سمة الدردشة: درجات من ألوان الموقع
+    openChatTheme() {
+        const sheet = document.getElementById('msgSheet');
+        const ov = document.getElementById('msgSheetOv');
+        if (!sheet || !ov) return;
+        const themes = [['#f7f4f0', 'فاتح'], ['#f3ead9', 'بيج'], ['#efe2cd', 'رملي'], ['#fdf6ee', 'دافئ'], ['#efe9f6', 'هادئ']];
+        const cur = app.chatTheme();
+        sheet.innerHTML = '<div class="ms-head">سمة الدردشة</div><div class="ms-themes">' + themes.map(t => '<button class="ms-theme' + (cur === t[0] ? ' on' : '') + '" style="background:' + t[0] + '" onclick="app.setChatTheme(\'' + t[0] + '\')"><span>' + t[1] + '</span></button>').join('') + '</div>';
+        ov.classList.add('show');
+        app.ovPush('chatmenu');
+    },
+    chatTheme() {
+        try { return localStorage.getItem('ash3ari_chat_theme_' + app._chatCid) || '#f7f4f0'; } catch (e) { return '#f7f4f0'; }
+    },
+    applyChatTheme() {
+        const box = document.getElementById('chatMsgs');
+        if (box) box.style.background = app.chatTheme();
+    },
+    setChatTheme(color) {
+        try { localStorage.setItem('ash3ari_chat_theme_' + app._chatCid, color); } catch (e) {}
+        app.applyChatTheme();
+        app.closeMsgSheet();
+    },
+    // المزيد: حظر ومسح وحذف وخروج من المجموعة
+    openChatMore() {
+        const sheet = document.getElementById('msgSheet');
+        const ov = document.getElementById('msgSheetOv');
+        if (!sheet || !ov) return;
         const isGroup = (app._chatMeta || {}).type === 'group';
         const other = app.chatOtherUids()[0];
-        const muted = !!((app._chatIndex || {})[app._chatCid] || {}).muted;
         const blocked = !!(other && (app._myBlocks || {})[other]);
         const items = [];
-        items.push({ k: 'mute', icon: muted ? 'fa-bell' : 'fa-bell-slash', text: muted ? 'تشغيل الإشعارات' : 'كتم الإشعارات' });
         if (!isGroup && other) items.push({ k: 'block', icon: blocked ? 'fa-circle-check' : 'fa-user-slash', text: blocked ? 'إلغاء الحظر' : 'حظر المستخدم', danger: !blocked });
         items.push({ k: 'clear', icon: 'fa-circle-xmark', text: 'مسح المحادثة من عندي' });
         if (isGroup) items.push({ k: 'leave', icon: 'fa-right-from-bracket', text: 'الخروج من المجموعة', danger: true });
         else items.push({ k: 'delete', icon: 'fa-trash-can', text: 'حذف المحادثة', danger: true });
-        menu.innerHTML = items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.chatMenuPick(\'' + it.k + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
-        const r = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : { right: window.innerWidth - 10, bottom: 60 };
-        menu.style.left = Math.max(8, Math.min(window.innerWidth - 190, r.right - 180)) + 'px';
-        menu.style.top = Math.min(window.innerHeight - 230, r.bottom + 6) + 'px';
-        menu.classList.add('show');
+        sheet.innerHTML = '<div class="ms-head">المزيد</div>' + items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.chatMenuPick(\'' + it.k + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
+        ov.classList.add('show');
         app.ovPush('chatmenu');
-        const close = (e) => { if (!menu.contains(e.target)) { menu.classList.remove('show'); document.removeEventListener('click', close, true); } };
-        setTimeout(() => document.addEventListener('click', close, true), 10);
     },
     async chatMenuPick(kind) {
+        app.closeMsgSheet();
         const menu = document.getElementById('chatMenu');
         if (menu) menu.classList.remove('show');
         app.ovPop('chatmenu');
         const cid = app._chatCid, me = app.currentUser && app.currentUser.uid;
         if (!cid || !me) return;
         const other = app.chatOtherUids()[0];
+        if (kind === 'contact') { if (other) app.openPoet(other); return; }
+        if (kind === 'groupinfo') {
+            const names = Object.values((app._chatMeta || {}).members || {}).filter(Boolean);
+            app.showCustomPopup('success', 'أعضاء المجموعة', names.length ? names.join('، ') : 'مفيش أعضاء معروفين');
+            return;
+        }
+        if (kind === 'search') { app.openChatSearch(); return; }
+        if (kind === 'media') { app.showChatMedia(); return; }
+        if (kind === 'theme') { app.openChatTheme(); return; }
+        if (kind === 'more') { app.openChatMore(); return; }
         if (kind === 'mute') {
             const muted = !!((app._chatIndex || {})[cid] || {}).muted;
             await db.ref('userConversations/' + me + '/' + cid + '/muted').set(!muted).catch(() => {});
@@ -5526,7 +5623,7 @@ const app = {
         if (cam) cam.style.display = hasText ? 'none' : 'flex';
         if (act) {
             act.innerHTML = hasText ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>' : '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2z"/></svg>';
-            act.style.background = hasText ? '#25D366' : '#25D366';
+            act.style.background = '';
             act.title = hasText ? 'إرسال' : 'رسالة صوتية';
         }
         const pop = document.getElementById('emojiPop');
