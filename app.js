@@ -2619,6 +2619,53 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     // اقتراحات مبنية على الحقيقة: أصدقاء مشتركين وناس بنتابعهم نفسهم
     // الاقتراحات كلها من علاقات حقيقية: أصدقاء مشتركين، أو أصدقائي أنا اللي بيتابعوا الحساب ده.
     // ومكتوب تحت كل اقتراح أسماء أصدقائي اللي بينهم وبينه حاجة، زي فيسبوك.
+    // حساب الاقتراحات: دالة نقية بتاخد البيانات وترجّع الصفوف — عشان تتختبر لوحدها
+    buildFriendSuggestions(users, allFriends, me, opts) {
+        opts = opts || {};
+        users = users || {}; allFriends = allFriends || {};
+        const myFriends = allFriends[me] || {};
+        const myFriendUids = Object.keys(myFriends).filter(u => u && u !== me);
+        const myFollowing = (users[me] || {}).following || {};
+        const dismissed = (users[me] || {}).dismissedSuggestions || {};
+        const sent = opts.sent || {};
+        const reqs = opts.reqs || {};
+        const testUids = app.TEST_UIDS || [];
+        const rows = [];
+        Object.keys(users).forEach(uid => {
+            if (!uid || uid === me || myFriends[uid] || dismissed[uid] || sent[uid] || reqs[uid]) return;
+            const u = users[uid] || {};
+            if (u.isTest === true || testUids.indexOf(uid) !== -1) return;
+            const theirFriends = allFriends[uid] || {};
+            const theirFollowing = u.following || {};
+            const viaFriends = myFriendUids.filter(f => theirFriends[f]);            // أصدقائي اللي بينهم وبينه صداقة
+            const viaFollow = myFriendUids.filter(f => theirFollowing[f]);            // أصدقائي اللي بيتابعوه
+            const connected = viaFriends.concat(viaFollow.filter(f => viaFriends.indexOf(f) === -1));
+            const common = Object.keys(myFollowing).filter(f => theirFollowing[f]).length;
+            if (!connected.length && !common) return;
+            rows.push({
+                uid: uid,
+                name: String(u.username || '').trim() || 'شاعر',
+                image: u.profileImage || '',
+                connected: connected,
+                mutual: viaFriends.length,
+                common: common,
+                score: viaFriends.length * 4 + viaFollow.length * 3 + common * 2
+            });
+        });
+        rows.sort((a, b) => b.score - a.score);
+        return rows;
+    },
+    // سطر السبب: أسماء أصدقائي اللي بينهم وبين الحساب ده حاجة، وكل اسم بيتفتح حسابه
+    suggestionWhyHtml(row, nameOf) {
+        if (!row || !row.connected || !row.connected.length) {
+            const n = Number(row && row.common || 0);
+            return app.escapeHtml('بتتابعوا ' + n + (n === 1 ? ' شخص نفسه' : ' أشخاص نفسهم'));
+        }
+        const shown = row.connected.slice(0, 2).map(u => '<span class="sug-name" onclick="event.stopPropagation();app.openPoet(\'' + u + '\')">' + app.escapeHtml(nameOf(u)) + '</span>');
+        const more = row.connected.length - shown.length;
+        const rest = more > 0 ? (' و' + more + ' ' + (more === 1 ? 'آخر' : 'آخرين')) : '';
+        return shown.join(' و') + rest + (row.mutual ? ' أصدقاء عند الحساب ده' : ' بيتابعوه');
+    },
     async renderFriendSuggestions() {
         const wrap = document.getElementById('friendSuggestions');
         if (!wrap || !app.currentUser) return;
@@ -2629,69 +2676,27 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             app._usersAll = Object.assign({}, users, app._usersAll || {});
             const me = app.currentUser.uid;
             const myFriends = allFriends[me] || {};
-            const myFriendUids = Object.keys(myFriends).filter(u => u && u !== me);
-            const myFollowing = (users[me] || {}).following || {};
-            const dismissed = (users[me] || {}).dismissedSuggestions || {};
-            const sent = app._friendSent || {};
-            const reqs = app._friendReqs || {};
             const nameOf = (uid) => {
                 const u = users[uid] || {};
                 return String(u.username || (myFriends[uid] || {}).name || '').trim() || 'شاعر';
             };
-            const rows = [];
-            Object.keys(users).forEach(uid => {
-                if (!uid || uid === me || myFriends[uid] || dismissed[uid] || sent[uid] || reqs[uid]) return;
-                const u = users[uid] || {};
-                if (u.isTest === true) return;
-                if (app.TEST_UIDS && app.TEST_UIDS.indexOf(uid) !== -1) return;
-                const theirFriends = allFriends[uid] || {};
-                const theirFollowing = u.following || {};
-                // أصدقائي اللي بينهم وبينه صداقة
-                const viaFriends = myFriendUids.filter(f => theirFriends[f]);
-                // أصدقائي اللي بيتابعوه
-                const viaFollow = myFriendUids.filter(f => theirFollowing[f]);
-                const connected = viaFriends.concat(viaFollow.filter(f => viaFriends.indexOf(f) === -1));
-                // بيني وبينه حاجة مشتركة (احتياط لو مفيش صلة مباشرة بأصدقائي)
-                const common = Object.keys(myFollowing).filter(f => theirFollowing[f]).length;
-                if (!connected.length && !common) return;
-                rows.push({
-                    uid: uid,
-                    name: String(u.username || '').trim() || 'شاعر',
-                    image: u.profileImage || '',
-                    connected: connected,
-                    mutual: viaFriends.length,
-                    common: common,
-                    score: viaFriends.length * 4 + viaFollow.length * 3 + common * 2
-                });
-            });
-            rows.sort((a, b) => b.score - a.score);
+            const rows = app.buildFriendSuggestions(users, allFriends, me, { sent: app._friendSent || {}, reqs: app._friendReqs || {} });
             const top = rows.slice(0, 15);
             if (!top.length) {
                 wrap.innerHTML = '<p class="friends-hint">مفيش اقتراحات دلوقتي. الاقتراحات بتيجي من أصدقائك: لما يكون لك أصدقاء وبيتابعوا حد أو بينهم وبينه صداقة، هيظهر هنا.</p>';
                 return;
             }
             const dImg2 = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
-            wrap.innerHTML = top.map(s2 => {
-                // سطر السبب: أسماء أصدقائي اللي بينهم وبينه حاجة، وكل اسم بيتفتح حسابه
-                let why = '';
-                if (s2.connected.length) {
-                    const shown = s2.connected.slice(0, 2).map(u => '<span class="sug-name" onclick="event.stopPropagation();app.openPoet(\'' + u + '\')">' + app.escapeHtml(nameOf(u)) + '</span>');
-                    const more = s2.connected.length - shown.length;
-                    const rest = more > 0 ? (' و' + more + ' ' + (more === 1 ? 'آخر' : 'آخرين')) : '';
-                    why = shown.join(' و') + rest + (s2.mutual ? ' أصدقاء عند الحساب ده' : ' بيتابعوه');
-                } else {
-                    why = 'بتتابعوا ' + s2.common + (s2.common === 1 ? ' شخص نفسه' : ' أشخاص نفسهم');
-                }
-                return '<div class="sug-card">' +
+            wrap.innerHTML = top.map(s2 =>
+                '<div class="sug-card">' +
                     '<img class="sug-img" src="' + app.escapeHtml(s2.image || dImg2) + '" alt="" loading="lazy" decoding="async" onerror="this.src=\'' + dImg2 + '\'" onclick="app.openPoet(\'' + s2.uid + '\')">' +
-                    '<div class="sug-main"><strong onclick="app.openPoet(\'' + s2.uid + '\')">' + app.escapeHtml(s2.name) + '</strong><span class="sug-why">' + why + '</span></div>' +
+                    '<div class="sug-main"><strong onclick="app.openPoet(\'' + s2.uid + '\')">' + app.escapeHtml(s2.name) + '</strong><span class="sug-why">' + app.suggestionWhyHtml(s2, nameOf) + '</span></div>' +
                     '<div class="sug-actions">' +
                         '<button class="friend-btn" onclick="app.suggestAddFriend(\'' + s2.uid + '\')"><i class="fas fa-user-plus"></i> إضافة صديق</button>' +
                         '<button class="friend-btn ghost" onclick="app.suggestFollow(\'' + s2.uid + '\')"><i class="fas fa-plus"></i> متابعة</button>' +
                         '<button class="friend-btn ghost" onclick="app.dismissSuggestion(\'' + s2.uid + '\')">إزالة</button>' +
                     '</div>' +
-                '</div>';
-            }).join('');
+                '</div>').join('');
         } catch (e) {
             wrap.innerHTML = '<p class="friends-hint">مش قادر أجيب الاقتراحات دلوقتي.</p>';
         }
@@ -3452,7 +3457,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a70',
+    BUILD: '2026-12-17 a71',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
