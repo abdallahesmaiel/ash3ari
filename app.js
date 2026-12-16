@@ -2996,9 +2996,12 @@ const app = {
                     }
                     let up = null;
                     if (seg && seg.size > 0) {
-                        up = await app.uploadVideoWithProgress(seg, (p) => {
-                            app.statusSetProgress(53 + Math.round(p * 0.45), 'جاري رفع الحالة... ' + p + '%');
-                        });
+                        for (let attempt = 0; attempt < 2 && !(up && up.url); attempt++) {
+                            if (attempt) app.statusSetProgress(53, 'جاري رفع الحالة... بنعيد المحاولة');
+                            up = await app.uploadVideoWithProgress(seg, (p) => {
+                                app.statusSetProgress(53 + Math.round(p * 0.45), 'جاري رفع الحالة... ' + p + '%');
+                            });
+                        }
                         if (up && up.url) { videoUrl = app.statusVideoUrl(up.url); duration = len; }
                     }
                     if (!videoUrl) {
