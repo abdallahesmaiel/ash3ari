@@ -1437,7 +1437,18 @@ const app = {
             try { history.replaceState({ page: 'home' }, '', '#home'); } catch (e) {}
         }
         app.navigate('home');
-        if (backY > 0) app._pendingRestore = backY;
+        if (backY > 0) {
+            app._pendingRestore = backY;
+            // شبكة أمان: لو الرسم اتأخر، بنرجّع المكان بعد ما الصفحة تهدى
+            setTimeout(() => {
+                if (app._pendingRestore !== undefined) {
+                    const y = app._pendingRestore;
+                    app._pendingRestore = undefined;
+                    try { window.scrollTo(0, y); } catch (e) {}
+                    setTimeout(() => { try { window.scrollTo(0, y); } catch (e) {} }, 260);
+                }
+            }, 600);
+        }
     },
     focusOvComposer() {
         const input = document.querySelector('#page-comments .comment-input-wrap input');
@@ -2824,7 +2835,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 x',
+    BUILD: '2026-12-16 y',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -5011,7 +5022,7 @@ const app = {
         if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
         items.push({ k: 'del', icon: 'fa-trash-can', text: 'حذف', danger: true });
         sheet.innerHTML = app.msgReactRowHtml(id) + items.map(it => '<button onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
-        ov.classList.add('show');
+        app.msgSheetOpen();
         app.ovPush('chatmenu');
     },
     // رمز الأمان: بصمة ثابتة من الحسابين، والرسايل بتتخزن على السيرفر (مش تشفير طرف لطرف)
@@ -5044,7 +5055,7 @@ const app = {
         if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
         items.push({ k: 'del', icon: 'fa-trash-can', text: 'حذف', danger: true });
         sheet.innerHTML = app.msgReactRowHtml(id) + items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
-        ov.classList.add('show');
+        app.msgSheetOpen();
         app.ovPush('msgmenu');
     },
     // تفاعل على رسالة: كل حساب له تفاعل واحد، والدوسة على نفس التفاعل بتشيله
@@ -5060,6 +5071,17 @@ const app = {
             await db.ref('messages/' + cid + '/' + id + '/reactions/' + me).set(same ? null : emoji);
         } catch (e) {}
         app.renderChatMessages(Object.keys(app._chatRows || {}).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
+    },
+    // الشيت بيتنقل لآخر body، عشان ما يتربطش بأي أصل متحوّل جوه صفحة الشات
+    // ويطلع فوق خالص ملزوق في أول الشاشة
+    msgSheetOpen() {
+        const ov = document.getElementById('msgSheetOv');
+        const sheet = document.getElementById('msgSheet');
+        if (!ov || !sheet) return null;
+        if (ov.parentElement !== document.body) document.body.appendChild(ov);
+        ov.classList.add('show');
+        sheet.scrollTop = 0;
+        return sheet;
     },
     closeMsgSheet() {
         const ov = document.getElementById('msgSheetOv');
@@ -5572,7 +5594,7 @@ const app = {
         if (!isGroup && other) items.push({ k: 'block', icon: blocked ? 'fa-circle-check' : 'fa-user-slash', text: blocked ? 'إلغاء الحظر' : 'حظر', danger: !blocked });
         items.push({ k: 'more', icon: 'fa-chevron-down', text: 'المزيد' });
         sheet.innerHTML = '<div class="ms-head">خيارات المحادثة</div>' + items.map(it => '<button onclick="app.chatMenuPick(\'' + it.k + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
-        ov.classList.add('show');
+        app.msgSheetOpen();
         app.ovPush('chatmenu');
     },
     // بحث داخل المحادثة: بيفلتر الرسايل ويقول عدد النتايج
@@ -5620,7 +5642,7 @@ const app = {
         html += '<div class="ms-media"><b>مستندات (' + files.length + ')</b>' + (files.length ? files.map(m => '<div class="mm-row">' + app.escapeHtml(String(m.fileName || 'ملف')) + '</div>').join('') : '<span class="mm-none">مفيش مستندات</span>') + '</div>';
         html += '<div class="ms-media"><b>روابط (' + links.length + ')</b>' + (links.length ? links.slice(-9).map(l => '<div class="mm-row mm-link">' + app.escapeHtml(l.slice(0, 60)) + '</div>').join('') : '<span class="mm-none">مفيش روابط</span>') + '</div>';
         sheet.innerHTML = html;
-        ov.classList.add('show');
+        app.msgSheetOpen();
         app.ovPush('chatmenu');
     },
     // سمة الدردشة: درجات من ألوان الموقع
@@ -5631,7 +5653,7 @@ const app = {
         const themes = [['#f7f4f0', 'فاتح'], ['#f3ead9', 'بيج'], ['#efe2cd', 'رملي'], ['#fdf6ee', 'دافئ'], ['#efe9f6', 'هادئ']];
         const cur = app.chatTheme();
         sheet.innerHTML = '<div class="ms-head">سمة الدردشة</div><div class="ms-themes">' + themes.map(t => '<button class="ms-theme' + (cur === t[0] ? ' on' : '') + '" style="background:' + t[0] + '" onclick="app.setChatTheme(\'' + t[0] + '\')"><span>' + t[1] + '</span></button>').join('') + '</div>';
-        ov.classList.add('show');
+        app.msgSheetOpen();
         app.ovPush('chatmenu');
     },
     chatTheme() {
@@ -5655,7 +5677,7 @@ const app = {
         const opts = [[0, 'متوقف'], [86400, '٢٤ ساعة'], [604800, '٧ أيام'], [7776000, '٩٠ يوم']];
         sheet.innerHTML = '<div class="ms-head">الرسائل ذاتية الاختفاء</div>' + opts.map(o =>
             '<button class="' + (cur === o[0] ? 'on' : '') + '" onclick="app.setChatDisappear(' + o[0] + ')"><i class="fas ' + (cur === o[0] ? 'fa-circle-check' : 'fa-clock') + '"></i> ' + o[1] + '</button>').join('');
-        ov.classList.add('show');
+        app.msgSheetOpen();
         app.ovPush('chatmenu');
     },
     chatDisappear() {
@@ -5681,7 +5703,7 @@ const app = {
         if (isGroup) items.push({ k: 'leave', icon: 'fa-right-from-bracket', text: 'الخروج من المجموعة', danger: true });
         else items.push({ k: 'delete', icon: 'fa-trash-can', text: 'حذف المحادثة', danger: true });
         sheet.innerHTML = '<div class="ms-head">المزيد</div>' + items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.chatMenuPick(\'' + it.k + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
-        ov.classList.add('show');
+        app.msgSheetOpen();
         app.ovPush('chatmenu');
     },
     async chatMenuPick(kind) {
