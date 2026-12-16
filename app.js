@@ -3376,100 +3376,99 @@ const app = {
     // التكلفة: القص بياخد وقت المقطع نفسه (15 ثانية كأقصى حد) لأن التسجيل بيحصل في الزمن الحقيقي.
     statusCutLocally(media, start, end, onProgress) {
         return new Promise((resolve, reject) => {
-            let mime = app.statusRecorderMime();
-            if (!mime || !window.MediaRecorder) { reject(new Error('norecorder')); return; }
+            const cands = app.statusRecorderMimes();
+            if (!cands.length || !window.MediaRecorder) { reject(new Error('norecorder')); return; }
             const v = document.createElement('video');
             v.src = media.dataUrl;
             v.playsInline = true;
+            v.setAttribute('playsinline', '');
+            v.setAttribute('webkit-playsinline', '');
             v.preload = 'auto';
             v.muted = true;
-            if (!/^blob:/.test(media.dataUrl)) v.crossOrigin = 'anonymous';
-            let finished = false, booted = false;
-            const fail = (why) => { if (finished) return; finished = true; reject(new Error(why || 'cut')); };
-            const done = (blob) => { if (finished) return; finished = true; resolve(blob); };
-            v.onerror = () => fail('decode');
-            const grabAudio = () => {
-                try {
-                    const cs = v.captureStream ? v.captureStream() : (v.mozCaptureStream ? v.mozCaptureStream() : null);
-                    return cs ? cs.getAudioTracks() : [];
-                } catch (e) { return []; }
+            v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+            document.body.appendChild(v);
+            let finished = false, rec = null, elemStream = null, canvasStream = null;
+            const cleanup = () => {
+                try { v.pause(); } catch (e) {}
+                try { if (elemStream) elemStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+                try { if (canvasStream) canvasStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+                try { v.removeAttribute('src'); v.load(); } catch (e) {}
+                try { v.remove(); } catch (e) {}
             };
-            const boot = async () => {
-                if (!v.videoWidth || !v.videoHeight) throw new Error('nodims');
-                const scale = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.max(2, Math.round(v.videoWidth * scale / 2) * 2);
-                canvas.height = Math.max(2, Math.round(v.videoHeight * scale / 2) * 2);
-                const ctx = canvas.getContext('2d');
-                try { ctx.drawImage(v, 0, 0, canvas.width, canvas.height); } catch (e) {}
-                const vStream = canvas.captureStream(30);
-                // القفز لنقطة في نص الفيديو بياخد وقت، والمتصفح ممكن يوقف على فريم قبلها
-                // أو بعدها. لازم نستنى القفزة تخلص ونقيس من مكان الفيديو الحقيقي، وإلا
-                // المقطع المسجّل يطلع أقصر من المدة اللي اختارها (كان بيطلع 6 ثواني بدل 15).
-                await new Promise((res) => {
-                    let done = false;
-                    const fin = () => { if (done) return; done = true; res(); };
-                    try { v.addEventListener('seeked', fin, { once: true }); } catch (e) {}
-                    try { v.currentTime = Math.max(0, start); } catch (e) { fin(); }
-                    setTimeout(fin, 6000);
-                });
-                const realStart = Number(v.currentTime) || 0;
-                await v.play();
-                let audioTracks = grabAudio();
-                if (!audioTracks.length) {
-                    // لو الصوت مش بيتسجل والإيفيه مكتوم، بنفتح الصوت (هيسمعه مرة واحدة وقت القص)
-                    try { v.muted = false; } catch (e) {}
-                    await new Promise((r) => setTimeout(r, 150));
-                    audioTracks = grabAudio();
+            const fail = (why) => { if (finished) return; finished = true; cleanup(); reject(new Error(why || 'cut')); };
+            const done = (blob) => { if (finished) return; finished = true; cleanup(); resolve(blob); };
+            const seekTo = (t) => new Promise((res) => {
+                let d = false;
+                const fin = () => { if (d) return; d = true; res(); };
+                try { v.addEventListener('seeked', fin, { once: true }); } catch (e) {}
+                try { v.currentTime = t; } catch (e) { fin(); }
+                setTimeout(fin, 6000);
+            });
+            const run = async () => {
+                if (v.readyState < 2) {
+                    await new Promise((res) => { v.onloadeddata = res; setTimeout(res, 6000); });
                 }
-                const mixed = new MediaStream([].concat(vStream.getVideoTracks(), audioTracks));
-                // 1.8 ميجا في الثانية كفاية لحالة 720p، وبتخلي الملف أصغر من الفيديو الأصلي
-                let rec = null;
-                const cands = app.statusRecorderMimes();
+                if (!v.videoWidth) throw new Error('nodims');
+                await seekTo(Math.max(0, start));
+                const realStart = Number(v.currentTime) || 0;
+                const span = Math.max(0.2, end - start);
+                // الأساسي: بنسجّل من ستريم الفيديو نفسه، من غير كانفس ولا رسم فريمات.
+                // الكانفس كان بيستهلك المعالج لدرجة إن الفيديو بيتقدّم أبطأ من الوقت الحقيقي،
+                // فالمقطع المسجّل يطلع أقصر من المدة المختارة.
+                try {
+                    elemStream = v.captureStream ? v.captureStream() : (v.mozCaptureStream ? v.mozCaptureStream() : null);
+                } catch (e) { elemStream = null; }
+                const useElement = !!(elemStream && elemStream.getVideoTracks && elemStream.getVideoTracks().length);
+                let recStream = elemStream;
+                let canvas = null, ctx = null;
+                if (!useElement) {
+                    // خطة تانية: نرسم الفريمات على كانفس وناخد الصوت من الإيفيه
+                    const scale = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+                    canvas = document.createElement('canvas');
+                    canvas.width = Math.max(2, Math.round(v.videoWidth * scale / 2) * 2);
+                    canvas.height = Math.max(2, Math.round(v.videoHeight * scale / 2) * 2);
+                    ctx = canvas.getContext('2d');
+                    try { ctx.drawImage(v, 0, 0, canvas.width, canvas.height); } catch (e) {}
+                    canvasStream = canvas.captureStream(24);
+                    let audio = [];
+                    try { audio = elemStream ? elemStream.getAudioTracks() : []; } catch (e) {}
+                    recStream = new MediaStream([].concat(canvasStream.getVideoTracks(), audio));
+                }
+                let chosen = '';
                 for (let i = 0; i < cands.length && !rec; i++) {
-                    try { rec = new MediaRecorder(mixed, { mimeType: cands[i], videoBitsPerSecond: 1800000 }); } catch (e) { rec = null; }
+                    try { rec = new MediaRecorder(recStream, { mimeType: cands[i], videoBitsPerSecond: 1600000 }); chosen = cands[i]; } catch (e) { rec = null; }
                 }
                 if (!rec) {
-                    try { rec = new MediaRecorder(mixed, { videoBitsPerSecond: 1800000 }); } catch (e) { throw new Error('norecorder'); }
+                    try { rec = new MediaRecorder(recStream, { videoBitsPerSecond: 1600000 }); chosen = rec.mimeType || 'video/webm'; } catch (e) { throw new Error('norecorder'); }
                 }
-                mime = rec.mimeType || mime;
                 const chunks = [];
                 rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
                 const stopped = new Promise((r) => { rec.onstop = r; });
                 rec.start(250);
-                const span = Math.max(0.2, end - start);
+                await v.play();
                 await new Promise((res) => {
                     const t0 = Date.now();
                     const tick = () => {
                         if (finished) return res();
-                        try { ctx.drawImage(v, 0, 0, canvas.width, canvas.height); } catch (e) {}
+                        if (ctx) { try { ctx.drawImage(v, 0, 0, canvas.width, canvas.height); } catch (e) {} }
                         const at = v.currentTime - realStart;
                         if (onProgress) onProgress(Math.min(99, Math.max(0, Math.round((at / span) * 100))));
-                        if (v.ended || at >= span - 0.04 || Date.now() - t0 > (span * 1000) + 5000) return res();
-                        requestAnimationFrame(tick);
+                        if (v.ended || at >= span - 0.04) return res();
+                        if (Date.now() - t0 > (span * 2500) + 3000) return res();
+                        setTimeout(tick, ctx ? 33 : 60);
                     };
-                    requestAnimationFrame(tick);
+                    tick();
                 });
                 try { v.pause(); } catch (e) {}
                 await new Promise((r) => setTimeout(r, 150));
                 try { rec.stop(); } catch (e) {}
                 await stopped;
-                try { vStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
-                try { audioTracks.forEach((t) => t.stop()); } catch (e) {}
-                const blob = new Blob(chunks, { type: mime.split(';')[0] });
+                const type = String(rec.mimeType || chosen || 'video/webm').split(';')[0];
+                const blob = new Blob(chunks, { type: type });
                 if (!blob.size || blob.size < 2048) throw new Error('empty');
                 done(blob);
             };
-            const ready = () => {
-                if (booted) return;
-                booted = true;
-                boot().catch((e) => fail(e && e.message));
-            };
-            if (v.readyState >= 2) ready();
-            else {
-                v.onloadeddata = ready;
-                setTimeout(() => { if (v.readyState >= 2) ready(); else fail('timeout'); }, 6000);
-            }
+            run().catch((e) => fail(e && e.message));
         });
     },
     // رفع الفيديو مع نسبة تقدم حقيقية من XHR (fetch مش بيقول نسبة الرفع)
