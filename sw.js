@@ -6,18 +6,32 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', () => { /* network passthrough */ });
 
+// الجهاز ممكن يكون عليه أكتر من حساب بمرور الوقت: الإشعار بيتعرض بس لو الحساب اللي
+// الإشعار ليه هو نفسه الحساب اللي داخل على الجهاز دلوقتي
+async function signedInUid() {
+  try {
+    const c = await caches.open('ash3ari-state');
+    const r = await c.match('/uid');
+    return r ? (await r.text()).trim() : '';
+  } catch (e) { return ''; }
+}
 self.addEventListener('push', (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch (e) { payload = { body: event.data ? event.data.text() : '' }; }
-  event.waitUntil(self.registration.showNotification(payload.title || 'أشعاري', {
-    body: payload.body || '',
-    icon: 'icon-192.png',
-    badge: 'notification-badge-96.png',
-    image: 'icon-512.png',
-    dir: 'rtl',
-    lang: 'ar',
-    data: { url: payload.url || './index.html' }
-  }));
+  const run = async () => {
+    const current = await signedInUid();
+    if (payload.uid && current && payload.uid !== current) return; // مش حساب الجهاز ده
+    await self.registration.showNotification(payload.title || 'أشعاري', {
+      body: payload.body || '',
+      icon: 'icon-192.png',
+      badge: 'notification-badge-96.png',
+      image: 'icon-512.png',
+      dir: 'rtl',
+      lang: 'ar',
+      data: { url: payload.url || './index.html' }
+    });
+  };
+  event.waitUntil(run());
 });
 
 self.addEventListener('notificationclick', (event) => {

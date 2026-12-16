@@ -60,6 +60,7 @@ module.exports = async (req, res) => {
   if (!subs.length) return res.status(200).json({ sent: 0, reason: 'no_subscription' });
 
   const payload = JSON.stringify({
+    uid: toUid,
     title: String(body.title || 'أشعاري').slice(0, 120),
     body: String(body.body || '').slice(0, 300),
     url: typeof body.url === 'string' ? body.url.slice(0, 300) : './index.html#notifications',

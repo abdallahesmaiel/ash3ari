@@ -180,7 +180,20 @@ const app = {
                         app.bootSplash(false);
                     }
                 } catch (e) {}
+                // حساب مختلف على نفس الجهاز؟ كل اللي متخزن (آخر صفحة، آخر بحث، ثيمات المحادثات،
+                // مسودات، اشتراك الإشعارات) بيتشال قبل ما نبدأ
+                try {
+                    const lastUid = localStorage.getItem('lastUid');
+                    if (lastUid && lastUid !== user.uid) {
+                        app.clearDeviceState();
+                        app._pendingRestore = undefined;
+                        app._homeScroll = 0;
+                        app._poetUid = null;
+                    }
+                    localStorage.setItem('lastUid', user.uid);
+                } catch (e) {}
                 await app.loadCurrentUser(user);
+                app.saveDeviceUid(user.uid);
                 app.showMainUI();
                 app.listenToUnreadNotificationsCount();
                 app.listenToAdminAlerts();
@@ -195,7 +208,8 @@ const app = {
                 app._firstNav = true;
                 // أي فتح جديد للموقع بيبدأ من الفيد. المسار اللي كان محفوظ في الهاش
                 // (زي #chat أو #comments) مش بيتسترجع، عشان ما يفتحش على الرسايل لوحده.
-                app.navigate(app._poetUid ? 'poet' : 'home');
+                app._poetUid = null;
+                app.navigate('home');
                 // إشعار الموبايل: نفتح المحادثة وننط للرسالة اللي عليها التفاعل
                 if (app._deepLinkChat) {
                     const dl = app._deepLinkChat; app._deepLinkChat = null;
@@ -671,14 +685,46 @@ const app = {
         app.setPasswordFields('off');
     },
 
+    // كل اللي بيتخزن على الجهاز وبيخص الحساب: بيتشال عند الخروج، عشان الحساب التاني ما يورثوش
+    // بنسجّل الحساب اللي داخل على الجهاز في كاش يقدر الـ service worker يقراه وهو مقفول،
+    // عشان ما يعرضش إشعار حساب تاني
+    async saveDeviceUid(uid) {
+        try { const c = await caches.open('ash3ari-state'); await c.put('/uid', new Response(String(uid || ''))); } catch (e) {}
+    },
+    clearDeviceState() {
+        try {
+            const kill = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (!k) continue;
+                if (k === 'currentUser' || k === 'lastUid' || k === 'pushUid' || k === 'savedCredentials' ||
+                    k.indexOf('ash3ari_') === 0 || k.indexOf('EMOJI_RECENT') === 0) kill.push(k);
+            }
+            kill.forEach(k => localStorage.removeItem(k));
+            sessionStorage.removeItem('ash3ari_home_y');
+            sessionStorage.removeItem('ash3ari_welcome');
+            app.saveDeviceUid('');
+        } catch (e) {}
+    },
     async logout() {
         app.closeMenu();
         app.stopChatAll();
         app.stopGlobalPresence();
         if (app._chatIndexRef) { try { app._chatIndexRef.off(); } catch(e) {} app._chatIndexRef = null; }
         app._chatIndex = {}; app._chatCid = null; app._chatMeta = {};
-        await auth.signOut();
-        localStorage.removeItem('currentUser');
+        // اشتراك الإشعارات بتاع الجهاز ده لازم يتشال من الحساب اللي بيخرج،
+        // وإلا إشعارات الحساب القديم تفضل توصله وهو داخل بحساب تاني
+        try {
+            if (app.currentUser && app.pushSupported()) {
+                const reg = await navigator.serviceWorker.getRegistration();
+                const sub = reg && await reg.pushManager.getSubscription();
+                if (sub) await app.removePushSubscription(sub);
+            }
+        } catch (e) {}
+        app.clearDeviceState();
+        try { await auth.signOut(); } catch (e) {}
+        // إعادة تحميل الصفحة: الحساب الجديد يبدأ من الرئيسية بذاكرة فاضية، مش بورقة الحساب القديم
+        try { location.replace(location.pathname + '#home'); return; } catch (e) {}
         document.getElementById('mainTopBar').style.display = 'none';
         document.getElementById('bottomNav').style.display = 'none';
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -3379,7 +3425,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a66',
+    BUILD: '2026-12-17 a68',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
