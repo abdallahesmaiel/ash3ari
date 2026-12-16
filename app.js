@@ -3327,31 +3327,51 @@ const app = {
         strip.innerHTML = '';
         app.statusTrimScroll();
         const frames = 6;
-        const v = document.createElement('video');
-        v.src = media.dataUrl;
-        v.muted = true;
-        v.playsInline = true;
-        v.preload = 'auto';
-        await new Promise((res) => { v.onloadeddata = res; setTimeout(res, 2500); });
+        // بناخد الفريمات من فيديو المحرر الظاهر نفسه. عنصر مخفي مش في الصفحة
+        // مايفكّش فريمات على أندرويد، وده اللي كان بيسيب الشريط فاضي أسود.
+        const ved = document.getElementById('vedVideo');
+        const useVisible = !!(ved && media.dataUrl && String(ved.currentSrc || ved.src || '').indexOf(media.dataUrl) === 0);
+        const v = useVisible ? ved : document.createElement('video');
+        if (!useVisible) {
+            v.src = media.dataUrl;
+            v.muted = true;
+            v.playsInline = true;
+            v.setAttribute('playsinline', '');
+            v.preload = 'auto';
+            v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1';
+            document.body.appendChild(v);
+        }
+        const wasPlaying = !v.paused;
+        try { v.pause(); } catch (e) {}
+        for (let i = 0; i < 25 && !v.videoWidth; i++) await new Promise((r) => setTimeout(r, 200));
+        let drawn = 0;
         for (let i = 0; i < frames; i++) {
             const target = (media.duration * (i + 0.5)) / frames;
-            try {
-                await new Promise((res) => {
-                    v.onseeked = res;
-                    try { v.currentTime = Math.min(target, Math.max(0, media.duration - 0.08)); } catch (e) {}
-                    setTimeout(res, 1200);
-                });
-                const c = document.createElement('canvas');
-                c.width = 64;
-                c.height = 54;
-                c.getContext('2d').drawImage(v, 0, 0, 64, 54);
-                strip.appendChild(c);
-            } catch (e) {
-                const d = document.createElement('canvas');
-                d.width = 64;
-                d.height = 54;
-                strip.appendChild(d);
+            const c = document.createElement('canvas');
+            c.width = 64;
+            c.height = 54;
+            const ctx = c.getContext('2d');
+            if (v.videoWidth) {
+                try {
+                    await new Promise((res) => {
+                        let done = false;
+                        const fin = () => { if (done) return; done = true; res(); };
+                        try { v.addEventListener('seeked', fin, { once: true }); } catch (e) { fin(); }
+                        try { v.currentTime = Math.min(target, Math.max(0, media.duration - 0.08)); } catch (e) { fin(); }
+                        setTimeout(fin, 1500);
+                    });
+                    ctx.drawImage(v, 0, 0, 64, 54);
+                    drawn++;
+                } catch (e) {}
             }
+            strip.appendChild(c);
+        }
+        app._stStripFrames = drawn;
+        if (useVisible) {
+            try { v.currentTime = app._stTrim ? app._stTrim.start : 0; } catch (e) {}
+            if (wasPlaying) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+        } else {
+            try { v.removeAttribute('src'); v.load(); v.remove(); } catch (e) {}
         }
     },
     statusPaintTrim() {
