@@ -78,9 +78,13 @@ const app = {
         // زر الرجوع في الموبايل يرجع للصفحة السابقة داخل التطبيق
         window.addEventListener('popstate', (e) => {
             if (!app.currentUser) return;
-            // زر الرجوع بيلغي تحديد الرسالة الأول، من غير ما يخرج من المحادثة
-            if (app._selMsg) { app.clearMsgSel(); try { history.pushState({ page: app._currentPage }, '', '#' + app._currentPage); } catch (err) {} return; }
             if (app._ovSkip) { app._ovSkip = false; return; }
+            // نفس الترتيب في كل مرة، وأي طبقة اتقفلت بنرجّع حالة للتاريخ
+            // عشان الضغطة اللي بعدها تلاقي طبقة تانية تقفلها
+            if (app.handleBack()) {
+                try { history.pushState({ page: app._currentPage }, '', '#' + app._currentPage); } catch (err) {}
+                return;
+            }
             const stack = app._ovStack || [];
             if (stack.length) {
                 const id = stack.pop();
@@ -2837,7 +2841,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a4',
+    BUILD: '2026-12-16 a5',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -5000,10 +5004,33 @@ const app = {
         document.querySelectorAll('#chatInner .msg').forEach(el => el.classList.toggle('sel', el.getAttribute('data-mid') === id));
         if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
     },
-    // زر الرجوع في المحادثة: بيلغي التحديد الأول، وبعدها بس بيخرج للرسايل
+    // زر الرجوع طبقات، طبقة في كل ضغطة:
+    // 1) أي قائمة أو شيت مفتوح يتقفل، 2) تحديد الرسالة يتلغي،
+    // 3) من المحادثة لقائمة الرسايل، 4) من الرسايل للفيد. ومش بيروح للأصدقاء أبداً.
+    handleBack() {
+        const ov = document.getElementById('msgSheetOv');
+        if (ov && ov.classList.contains('show')) {
+            ov.classList.remove('show');
+            app._msgSheetId = null;
+            app._ovStack = (app._ovStack || []).filter(id => id !== 'msgmenu' && id !== 'chatmenu');
+            return true;
+        }
+        const stack = app._ovStack || [];
+        if (stack.length) {
+            const id = stack.pop();
+            app._ovFromHistory = true;
+            try { app.closeOverlayById(id); } catch (e) {}
+            app._ovFromHistory = false;
+            return true;
+        }
+        if (app._selMsg) { app.clearMsgSel(); return true; }
+        if (app._currentPage === 'chat') { app.navigate('chats'); return true; }
+        if (app._currentPage === 'chats') { app.navigate('home'); return true; }
+        return false;
+    },
+    // زر الرجوع اللي جوه المحادثة بيمشي بنفس الترتيب
     chatBack() {
-        if (app._selMsg) { app.clearMsgSel(); return; }
-        app.navigate('chats');
+        if (!app.handleBack()) app.navigate('chats');
     },
     clearMsgSel() {
         app._selMsg = null;
@@ -6127,8 +6154,14 @@ const app = {
         if (id === 'composer') return app.closeAddPostModal();
         if (id === 'fwd') return app.closeForward();
         if (id === 'type') { const b = document.getElementById('typeSelect'); if (b) b.classList.remove('open'); return; }
-        if (id === 'msgmenu') { const m = document.getElementById('msgMenu'); if (m) m.classList.remove('show'); return; }
-        if (id === 'chatmenu') { const m = document.getElementById('chatMenu'); if (m) m.classList.remove('show'); return; }
+        if (id === 'msgmenu' || id === 'chatmenu') {
+            const ov = document.getElementById('msgSheetOv');
+            if (ov) ov.classList.remove('show');
+            app._msgSheetId = null;
+            const m = document.getElementById(id === 'msgmenu' ? 'msgMenu' : 'chatMenu');
+            if (m) m.classList.remove('show');
+            return;
+        }
         if (id === 'poemmenu') { const m = document.getElementById('poemMenu'); if (m) m.classList.remove('show'); return; }
         if (id === 'attach') { const m = document.getElementById('attachSheet'); if (m) m.classList.remove('show'); return; }
         if (id === 'addsheet') return app.closeAddSheet();
