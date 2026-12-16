@@ -923,6 +923,30 @@
 .st-add-preview.has-img #stAddImg { display: block; }
 .st-add-preview #stAddVideo { display: none; max-width: 100%; max-height: min(240px, 34vh); border-radius: 12px; background: #000; }
 .st-add-preview.has-video #stAddVideo { display: block; }
+.ved { position: fixed; inset: 0; background: #0f0d0a; z-index: 640; display: none; flex-direction: column; color: #fff; }
+.ved.show { display: flex; }
+.ved #vedVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.ved-top { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 14px 14px 6px; }
+.ved-round { width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(20,14,8,.6); color: #f2e6d6; display: flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; }
+.ved-pill { margin-inline-start: auto; background: rgba(20,14,8,.6); color: #f2e6d6; border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; }
+.ved-strip-wrap { position: relative; z-index: 2; padding: 4px 14px 0; }
+.ved .st-trim { display: block; padding: 4px 0 0; }
+.ved .st-trim-row { color: #f2e6d6; padding: 8px 4px 2px; }
+.ved .st-trim-max { color: rgba(255,255,255,.62); }
+.ved .st-trim-handle { background: #d8b26a; }
+.ved .st-trim-sel { border-color: #e9c98b; }
+.ved-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 68px; height: 68px; border-radius: 50%; border: none; background: rgba(20,14,8,.5); color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; z-index: 2; cursor: pointer; }
+.ved-play.hide { display: none; }
+.ved-bottom { position: relative; z-index: 2; margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.ved-caption { flex: 1; }
+.ved-caption input { width: 100%; background: rgba(20,14,8,.62); border: 1px solid rgba(201,155,74,.38); color: #fff; border-radius: 999px; padding: 12px 18px; font-family: inherit; font-size: 14px; outline: none; }
+.ved-caption input::placeholder { color: rgba(255,255,255,.55); }
+.ved-send { width: 52px; height: 52px; border-radius: 50%; border: none; background: linear-gradient(135deg, #c99b4a, #8b4513); color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+.ved-send:disabled { opacity: .6; }
+.ved-prog { display: none; position: relative; z-index: 2; padding: 0 18px 14px; }
+.ved-prog.show { display: block; }
+.ved-prog-bar { height: 5px; border-radius: 4px; background: linear-gradient(90deg, #c99b4a, #8b4513); width: 0%; transition: width .25s ease; }
+.ved-prog-txt { margin-top: 6px; font-size: 12px; color: #f2e6d6; text-align: center; font-weight: 700; }
 .st-trim { display: none; padding: 10px 2px 4px; }
 .st-trim.show { display: block; }
 .st-trim-strip { display: flex; gap: 2px; height: 54px; border-radius: 10px; overflow: hidden; background: #111; }
@@ -1479,18 +1503,6 @@
             <img id="stAddImg" alt="">
             <video id="stAddVideo" playsinline muted></video>
         </div>
-        <div class="st-trim" id="stTrim">
-            <div class="st-trim-strip" id="stTrimStrip"></div>
-            <div class="st-trim-track" id="stTrimTrack">
-                <div class="st-trim-sel" id="stTrimSel"></div>
-                <div class="st-trim-handle start" id="stTrimStart"></div>
-                <div class="st-trim-handle end" id="stTrimEnd"></div>
-            </div>
-            <div class="st-trim-row">
-                <span id="stTrimLen">0.0 ثانية</span>
-                <span class="st-trim-max">أقصى مدة 15 ثانية</span>
-            </div>
-        </div>
         <div class="st-colors" id="stColors"></div>
         <div class="st-add-tools">
             <input type="file" id="stAddFile" accept="image/*,video/*" style="display:none" onchange="app.statusAddPick(this)">
@@ -1502,6 +1514,39 @@
             <div class="st-prog-txt" id="stProgTxt"></div>
         </div>
         <div class="st-priv-hint">خصوصية الحالة: <strong id="stAddPrivacy">الأصدقاء</strong> · بتختفي لوحدها بعد 24 ساعة</div>
+    </div>
+</div>
+
+<!-- ============ محرر حالة الفيديو ============ -->
+<div class="ved" id="videoEdit">
+    <video id="vedVideo" playsinline webkit-playsinline muted></video>
+    <div class="ved-top">
+        <button type="button" class="ved-round" onclick="app.closeVideoEdit()" aria-label="إغلاق"><i class="fas fa-xmark"></i></button>
+        <div class="ved-pill"><span id="vedDur">0.0</span> ثانية</div>
+        <button type="button" class="ved-round" id="vedSound" onclick="app.toggleVideoSound()" aria-label="الصوت"><i class="fas fa-volume-xmark"></i></button>
+    </div>
+    <div class="ved-strip-wrap">
+        <div class="st-trim show" id="stTrim">
+            <div class="st-trim-strip" id="stTrimStrip"></div>
+            <div class="st-trim-track" id="stTrimTrack">
+                <div class="st-trim-sel" id="stTrimSel"></div>
+                <div class="st-trim-handle start" id="stTrimStart"></div>
+                <div class="st-trim-handle end" id="stTrimEnd"></div>
+            </div>
+            <div class="st-trim-row">
+                <span id="stTrimLen">0.0 ثانية</span>
+                <span class="st-trim-max">أقصى مدة 15 ثانية</span>
+            </div>
+        </div>
+    </div>
+    <button type="button" class="ved-play" id="vedPlay" onclick="app.toggleVideoPlay()" aria-label="تشغيل"><i class="fas fa-play"></i></button>
+    <div class="ved-bottom">
+        <div class="ved-caption"><input id="vedText" type="text" maxlength="300" placeholder="إضافة تعليق..."></div>
+        <button type="button" class="ved-send" id="vedSend" onclick="app.publishVideoStatus()" aria-label="نشر"><i class="fas fa-paper-plane"></i></button>
+    </div>
+    <div class="ved-prog" id="vedProg">
+        <div class="ved-prog-bar" id="vedProgBar"></div>
+        <div class="ved-prog-txt" id="vedProgTxt"></div>
     </div>
 </div>
 

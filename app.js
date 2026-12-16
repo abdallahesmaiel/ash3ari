@@ -2861,6 +2861,10 @@ const app = {
     closeStatusAdd() {
         const b = document.getElementById('statusAdd');
         if (b) b.classList.remove('show');
+        const ed = document.getElementById('videoEdit');
+        const v = document.getElementById('vedVideo');
+        if (v) { try { v.pause(); } catch (e) {} }
+        if (ed) ed.classList.remove('show');
         app.ovPop('statusadd');
     },
     statusPaintColors() {
@@ -2906,6 +2910,7 @@ const app = {
         if (vidEl) { vidEl.src = url; vidEl.load(); }
         if (imgEl) imgEl.removeAttribute('src');
         if (prev) { prev.classList.add('has-video'); prev.classList.remove('has-img'); }
+        app.openVideoEdit(url);
         app.statusTrimLoading('جاري قراءة مدة الفيديو...');
         app.statusReadVideo(url).then((dur) => {
             if (!dur || !isFinite(dur) || dur <= 0) { app.statusPrepareOnServer(blob); return; }
@@ -3201,6 +3206,7 @@ const app = {
             }
             app._stUploaded = up;
             app._stMedia = { kind: 'video', dataUrl: playUrl, duration: Math.round(dur * 10) / 10, remote: true };
+            app.openVideoEdit(playUrl);
             const vidEl = document.getElementById('stAddVideo');
             if (vidEl) { vidEl.src = playUrl; vidEl.load(); }
             const imgEl = document.getElementById('stAddImg');
@@ -3239,6 +3245,59 @@ const app = {
     },
     // أداة القص بتظهر فوراً بعد ما يختار الفيديو، قبل أي قراءة أو رفع، عشان ما يبقاش
     // فيه لحظة بيشوف فيها الفيديو من غير أداة قص.
+    // ===== محرر حالة الفيديو على الشاشة كلها، زي واتساب =====
+    openVideoEdit(src) {
+        const box = document.getElementById('videoEdit');
+        const v = document.getElementById('vedVideo');
+        if (!box || !v) return;
+        if (src) { v.src = src; try { v.load(); } catch (e) {} }
+        v.muted = true;
+        box.classList.add('show');
+        app.ovPush('videoedit');
+        const sheet = document.getElementById('statusAdd');
+        if (sheet) sheet.classList.remove('show');
+        const play = document.getElementById('vedPlay');
+        if (play) play.classList.remove('hide');
+        const txt = document.getElementById('vedText');
+        const sheetText = document.getElementById('stAddText');
+        if (txt && sheetText && !txt.value) txt.value = sheetText.value || '';
+        app.statusPaintTrim();
+    },
+    closeVideoEdit() {
+        const box = document.getElementById('videoEdit');
+        const v = document.getElementById('vedVideo');
+        if (v) { try { v.pause(); } catch (e) {} }
+        if (box) box.classList.remove('show');
+        app.ovPop('videoedit');
+        const sheet = document.getElementById('statusAdd');
+        if (sheet) sheet.classList.add('show');
+    },
+    toggleVideoPlay() {
+        const v = document.getElementById('vedVideo');
+        const play = document.getElementById('vedPlay');
+        if (!v) return;
+        if (v.paused) {
+            const p = v.play();
+            if (p && p.catch) p.catch(() => {});
+            if (play) play.classList.add('hide');
+        } else {
+            v.pause();
+            if (play) play.classList.remove('hide');
+        }
+    },
+    toggleVideoSound() {
+        const v = document.getElementById('vedVideo');
+        const btn = document.getElementById('vedSound');
+        if (!v) return;
+        v.muted = !v.muted;
+        if (btn) btn.innerHTML = '<i class="fas fa-' + (v.muted ? 'volume-xmark' : 'volume-high') + '"></i>';
+    },
+    publishVideoStatus() {
+        const txt = document.getElementById('vedText');
+        const sheetText = document.getElementById('stAddText');
+        if (txt && sheetText) sheetText.value = txt.value || '';
+        app.publishStatus();
+    },
     statusTrimLoading(msg) {
         const box = document.getElementById('stTrim');
         if (box) box.classList.add('show');
@@ -3317,7 +3376,10 @@ const app = {
         if (hs) hs.style.left = left + '%';
         if (he) he.style.left = right + '%';
         const len = document.getElementById('stTrimLen');
-        if (len) len.textContent = (Math.round((t.end - t.start) * 10) / 10) + ' ثانية';
+        const dur = Math.round((t.end - t.start) * 10) / 10;
+        if (len) len.textContent = dur + ' ثانية';
+        const badge = document.getElementById('vedDur');
+        if (badge) badge.textContent = dur;
     },
     statusTrimBind() {
         const track = document.getElementById('stTrimTrack');
@@ -3382,8 +3444,24 @@ const app = {
             if (bar) bar.style.width = '0%';
             if (txt) txt.textContent = '';
             if (btn) { btn.disabled = false; btn.classList.remove('busy'); btn.textContent = 'نشر الحالة'; }
+            const vprog0 = document.getElementById('vedProg');
+            const vbar0 = document.getElementById('vedProgBar');
+            const vtxt0 = document.getElementById('vedProgTxt');
+            const vsend0 = document.getElementById('vedSend');
+            if (vprog0) vprog0.classList.remove('show');
+            if (vbar0) vbar0.style.width = '0%';
+            if (vtxt0) vtxt0.textContent = '';
+            if (vsend0) vsend0.disabled = false;
             return;
         }
+        const vprog = document.getElementById('vedProg');
+        const vbar = document.getElementById('vedProgBar');
+        const vtxt = document.getElementById('vedProgTxt');
+        const vsend = document.getElementById('vedSend');
+        if (vprog) vprog.classList.add('show');
+        if (vbar) vbar.style.width = Math.max(2, Math.min(100, Math.round(pct))) + '%';
+        if (vtxt) vtxt.textContent = String(label || '').replace(/\s*\d+%\s*$/, '');
+        if (vsend) vsend.disabled = true;
         if (wrap) wrap.classList.add('show');
         if (bar) bar.style.width = Math.max(2, Math.min(100, Math.round(pct))) + '%';
         // الشريط بيوري المرحلة بس، والزرار بيوري النسبة عشان مفيش رقم مكرر مرتين
