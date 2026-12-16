@@ -917,8 +917,10 @@
 .st-add-preview textarea { background: transparent; border: none; color: #fff; width: 100%; min-height: 148px; resize: none; text-align: center; font-family: inherit; font-size: 17px; line-height: 1.7; outline: none; }
 .st-add-preview textarea::placeholder { color: rgba(255,255,255,.6); }
 .st-add-preview #stAddImg { display: none; max-width: 100%; max-height: 240px; border-radius: 12px; }
-.st-add-preview.has-img textarea { display: none; }
+.st-add-preview.has-img textarea, .st-add-preview.has-video textarea { display: none; }
 .st-add-preview.has-img #stAddImg { display: block; }
+.st-add-preview #stAddVideo { display: none; max-width: 100%; max-height: 240px; border-radius: 12px; background: #000; }
+.st-add-preview.has-video #stAddVideo { display: block; }
 .st-colors { display: flex; gap: 8px; padding: 12px 2px; justify-content: center; }
 .st-colors button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #e0d5c6; cursor: pointer; }
 .st-colors button.on { box-shadow: 0 0 0 2px #8b4513; }
@@ -945,7 +947,9 @@
 .stv-ctrl:active { transform: scale(.94); }
 .stv-del { display: none; }
 .stv-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 6px 18px; text-align: center; font-size: 20px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; overflow: hidden; }
-.stv-body img { max-width: 100%; max-height: 100%; border-radius: 14px; object-fit: contain; }
+.stv-body { position: relative; }
+.stv-cap { position: absolute; left: 0; right: 0; bottom: 14px; padding: 0 20px; font-size: 15px; line-height: 1.6; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.stv-body img, .stv-body video { max-width: 100%; max-height: 100%; border-radius: 14px; object-fit: contain; background: #000; }
 .stv-nav { position: absolute; inset: 62px 0 58px; display: flex; }
 .stv-nav button { flex: 1; background: none; border: none; cursor: pointer; }
 .stv-foot { padding: 0; }
@@ -1451,11 +1455,12 @@
         <div class="st-add-preview" id="stAddPreview">
             <textarea id="stAddText" placeholder="اكتب حالتك..." maxlength="300" oninput="app.statusAddInput()"></textarea>
             <img id="stAddImg" alt="">
+            <video id="stAddVideo" playsinline muted></video>
         </div>
         <div class="st-colors" id="stColors"></div>
         <div class="st-add-tools">
-            <input type="file" id="stAddFile" accept="image/*" style="display:none" onchange="app.statusAddPhoto(this)">
-            <button type="button" class="cmp-tool" onclick="document.getElementById('stAddFile').click()"><i class="fas fa-image"></i> صورة</button>
+            <input type="file" id="stAddFile" accept="image/*,video/*" style="display:none" onchange="app.statusAddPick(this)">
+            <button type="button" class="cmp-tool" id="stAddPickBtn" onclick="document.getElementById('stAddFile').click()"><i class="fas fa-image"></i> اختر من المعرض</button>
             <button type="button" class="st-send" id="stSendBtn" onclick="app.publishStatus()">نشر الحالة</button>
         </div>
         <div class="st-priv-hint">خصوصية الحالة: <strong id="stAddPrivacy">الأصدقاء</strong> · بتختفي لوحدها بعد 24 ساعة</div>

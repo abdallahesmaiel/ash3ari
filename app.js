@@ -2835,12 +2835,15 @@ const app = {
         if (!app.currentUser) { app.showCustomPopup('error', 'تسجيل الدخول', 'سجّل دخول الأول عشان تضيف حالة.'); return; }
         app._stBg = app.STATUS_COLORS[0];
         app._stImage = null;
+        app._stMedia = null;
         const ta = document.getElementById('stAddText');
         if (ta) ta.value = '';
         const prev = document.getElementById('stAddPreview');
-        if (prev) { prev.classList.remove('has-img'); prev.style.background = app._stBg; }
+        if (prev) { prev.classList.remove('has-img', 'has-video'); prev.style.background = app._stBg; }
         const img = document.getElementById('stAddImg');
         if (img) img.src = '';
+        const vid = document.getElementById('stAddVideo');
+        if (vid) { try { vid.pause(); } catch (e) {} vid.removeAttribute('src'); }
         const file = document.getElementById('stAddFile');
         if (file) file.value = '';
         app.statusPaintColors();
@@ -2867,36 +2870,86 @@ const app = {
         if (prev && !app._stImage) prev.style.background = c;
         app.statusPaintColors();
     },
-    statusAddPhoto(input) {
+    // اختيار واحد للصورة والفيديو. الفيديو أقصى مدته 15 ثانية، ولو أطول بنرفضه برسالة واضحة.
+    statusAddPick(input) {
         const f = input && input.files && input.files[0];
         if (!f) return;
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            app._stImage = e.target.result;
-            const img = document.getElementById('stAddImg');
-            if (img) img.src = app._stImage;
-            const prev = document.getElementById('stAddPreview');
-            if (prev) prev.classList.add('has-img');
+        const prev = document.getElementById('stAddPreview');
+        const imgEl = document.getElementById('stAddImg');
+        const vidEl = document.getElementById('stAddVideo');
+        const isVideo = /^video\//.test(f.type || '') || /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name || '');
+        if (!isVideo) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                app._stMedia = { kind: 'image', dataUrl: e.target.result };
+                if (imgEl) imgEl.src = e.target.result;
+                if (vidEl) { try { vidEl.pause(); } catch (err) {} vidEl.removeAttribute('src'); }
+                if (prev) { prev.classList.add('has-img'); prev.classList.remove('has-video'); }
+            };
+            reader.readAsDataURL(f);
+            return;
+        }
+        const url = URL.createObjectURL(f);
+        const probe = document.createElement('video');
+        probe.preload = 'metadata';
+        probe.onloadedmetadata = () => {
+            const dur = Number(probe.duration) || 0;
+            if (!dur || isNaN(dur)) {
+                URL.revokeObjectURL(url);
+                input.value = '';
+                app.showCustomPopup('error', 'الفيديو مش مقروء', 'جرّب مقطع تاني أو صورة.');
+                return;
+            }
+            if (dur > 15.6) {
+                URL.revokeObjectURL(url);
+                input.value = '';
+                app._stMedia = null;
+                if (prev) { prev.classList.remove('has-video', 'has-img'); }
+                if (vidEl) vidEl.removeAttribute('src');
+                app.showCustomPopup('error', 'الفيديو طويل', 'المقطع ' + Math.round(dur) + ' ثانية، وأقصى مدة لحالة الفيديو 15 ثانية. اختار مقطع أقصر.');
+                return;
+            }
+            app._stMedia = { kind: 'video', dataUrl: url, duration: Math.round(dur * 10) / 10 };
+            if (vidEl) { vidEl.src = url; vidEl.load(); }
+            if (imgEl) imgEl.removeAttribute('src');
+            if (prev) { prev.classList.add('has-video'); prev.classList.remove('has-img'); }
         };
-        reader.readAsDataURL(f);
+        probe.onerror = () => {
+            URL.revokeObjectURL(url);
+            input.value = '';
+            app.showCustomPopup('error', 'الفيديو مش مقروء', 'جرّب مقطع تاني أو صورة.');
+        };
+        probe.src = url;
     },
     async publishStatus() {
         const me = app.currentUser;
         if (!me) return;
         const ta = document.getElementById('stAddText');
         const text = String((ta && ta.value) || '').trim();
-        if (!text && !app._stImage) {
-            app.showCustomPopup('error', 'حالة فاضية', 'اكتب حاجة أو اختار صورة الأول.');
+        const media = app._stMedia || (app._stImage ? { kind: 'image', dataUrl: app._stImage } : null);
+        if (!text && !media) {
+            app.showCustomPopup('error', 'حالة فاضية', 'اكتب حاجة أو اختار صورة أو فيديو الأول.');
             return;
         }
         const btn = document.getElementById('stSendBtn');
         if (btn) { btn.disabled = true; btn.textContent = 'جاري النشر...'; }
         try {
-            let imageUrl = '';
-            if (app._stImage) {
-                const blob = await app.dataUrlToBlob(app._stImage);
+            let kind = 'text', imageUrl = '', videoUrl = '', duration = 0;
+            if (media && media.kind === 'image') {
+                const blob = await app.dataUrlToBlob(media.dataUrl);
                 const up = blob ? await app.uploadPhoto(blob) : null;
-                if (up && up.url) imageUrl = app.cdnUrl(up.url, 1000);
+                if (up && up.url) { kind = 'image'; imageUrl = app.cdnUrl(up.url, 1000); }
+            } else if (media && media.kind === 'video') {
+                const blob = await fetch(media.dataUrl).then(r => r.blob()).catch(() => null);
+                const up = blob ? await app.uploadAudio(blob) : null;
+                if (!up || !up.url) {
+                    if (btn) { btn.disabled = false; btn.textContent = 'نشر الحالة'; }
+                    app.showCustomPopup('error', 'الفيديو ماترفعش', 'جرّب تاني بعد لحظة، أو اختار صورة.');
+                    return;
+                }
+                kind = 'video';
+                videoUrl = up.url;
+                duration = media.duration || 0;
             }
             const ref = db.ref('statuses/' + me.uid).push();
             const now = Date.now();
@@ -2904,14 +2957,17 @@ const app = {
                 userId: me.uid,
                 username: me.username || 'شاعر',
                 userImage: me.profileImage || '',
-                kind: imageUrl ? 'image' : 'text',
+                kind: kind,
                 text: text,
                 imageUrl: imageUrl,
+                videoUrl: videoUrl,
+                duration: duration,
                 bg: app._stBg || app.STATUS_COLORS[0],
                 createdAt: now,
                 expiresAt: now + app.STATUS_TTL
             });
             app._stImage = null;
+            app._stMedia = null;
             app.closeStatusAdd();
             await app.loadStatuses();
             app.openStatusViewer(me.uid);
@@ -2957,8 +3013,15 @@ const app = {
         const timeEl = document.getElementById('stvTime');
         if (timeEl) timeEl.textContent = app.statusAgo(it.createdAt);
         const body = document.getElementById('stvBody');
+        app.stopStatusMedia();
         if (body) {
-            if (it.kind === 'image' && it.imageUrl) {
+            if (it.kind === 'video' && it.videoUrl) {
+                body.style.background = '#101010';
+                body.innerHTML = '<video id="stvVideo" src="' + app.escapeHtml(it.videoUrl) + '" autoplay playsinline></video>'
+                    + (it.text ? '<div class="stv-cap">' + app.escapeHtml(it.text) + '</div>' : '');
+                const v = document.getElementById('stvVideo');
+                if (v) v.onclick = (ev) => { ev.stopPropagation(); try { if (v.paused) v.play(); else v.pause(); } catch (e) {} };
+            } else if (it.kind === 'image' && it.imageUrl) {
                 body.style.background = '#101010';
                 body.innerHTML = '<img src="' + app.escapeHtml(it.imageUrl) + '" alt="">'
                     + (it.text ? '<div class="stv-cap">' + app.escapeHtml(it.text) + '</div>' : '');
@@ -2987,10 +3050,18 @@ const app = {
     // وقت عرض الحالة بيتحسب على قد كلامها: 2.5 ثانية + 60 مللي لكل حرف،
     // وأقل حاجة 3 ثواني للنص و5 ثواني للصورة، وأكتر حاجة 15 ثانية.
     statusDuration(it) {
+        if (it && it.kind === 'video') {
+            const secs = Number(it.duration) || 15;
+            return Math.max(1500, Math.min(15000, Math.round(secs * 1000)));
+        }
         const chars = String((it && it.text) || '').trim().length;
         const base = 2500 + chars * 60;
         const floor = (it && it.kind === 'image') ? 5000 : 3000;
         return Math.max(floor, Math.min(15000, base));
+    },
+    stopStatusMedia() {
+        const v = document.getElementById('stvVideo');
+        if (v) { try { v.pause(); } catch (e) {} }
     },
     statusNext() {
         const g = app._stvGroup;
@@ -3004,6 +3075,7 @@ const app = {
     },
     closeStatusViewer() {
         clearTimeout(app._stvTimer);
+        app.stopStatusMedia();
         const el = document.getElementById('statusViewer');
         if (el) el.classList.remove('show');
         app.ovPop('statusv');
