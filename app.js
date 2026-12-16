@@ -3043,6 +3043,7 @@ const app = {
         const el = document.getElementById('statusViewer');
         if (!el) return;
         el.classList.add('show');
+        app.statusBindGestures();
         app.ovPush('statusv');
         const del = document.getElementById('stvDel');
         if (del) del.style.display = isMine ? 'flex' : 'none';
@@ -3112,6 +3113,10 @@ const app = {
             requestAnimationFrame(() => bar.classList.add('fill'));
         }
         clearTimeout(app._stvTimer);
+        app._stvMs = ms;
+        app._stvRemain = ms;
+        app._stvStartAt = Date.now();
+        app._stvPaused = false;
         app._stvTimer = setTimeout(() => app.statusNext(), ms);
     },
     // وقت عرض الحالة بيتحسب على قد كلامها: 2.5 ثانية + 60 مللي لكل حرف،
@@ -3468,6 +3473,82 @@ const app = {
         const v = document.getElementById('stvVideo');
         if (v) { try { v.pause(); } catch (e) {} }
     },
+    // إيقاف الحالة مؤقتاً: الشريط بيقف مكانه والفيديو بيقف، وبعدين يكمّل من نفس النقطة.
+    // بيستخدمها ضغط الصباع على الحالة، وفتح قائمة المشاهدين.
+    statusPause() {
+        if (app._stvPaused) return;
+        app._stvPaused = true;
+        clearTimeout(app._stvTimer);
+        app._stvRemain = Math.max(200, (app._stvMs || 0) - (Date.now() - (app._stvStartAt || 0)));
+        const bar = document.getElementById('stvbar-' + app._stvIndex);
+        if (bar) {
+            const w = bar.getBoundingClientRect().width;
+            const pw = bar.parentNode ? bar.parentNode.getBoundingClientRect().width : w;
+            const pct = pw ? Math.min(100, (w / pw) * 100) : 0;
+            bar.style.transition = 'none';
+            bar.classList.remove('fill');
+            bar.style.width = pct + '%';
+        }
+        const v = document.getElementById('stvVideo');
+        if (v) {
+            app._stvVideoWasPlaying = !v.paused;
+            try { v.pause(); } catch (e) {}
+        }
+    },
+    statusResume() {
+        if (!app._stvPaused) return;
+        app._stvPaused = false;
+        const remain = Math.max(200, app._stvRemain || 0);
+        app._stvMs = remain;
+        app._stvStartAt = Date.now();
+        const bar = document.getElementById('stvbar-' + app._stvIndex);
+        if (bar) {
+            requestAnimationFrame(() => {
+                bar.style.transition = 'width ' + remain + 'ms linear';
+                bar.style.width = '100%';
+                bar.classList.add('fill');
+            });
+        }
+        clearTimeout(app._stvTimer);
+        app._stvTimer = setTimeout(() => app.statusNext(), remain);
+        const v = document.getElementById('stvVideo');
+        if (v && app._stvVideoWasPlaying) {
+            const p = v.play();
+            if (p && p.catch) p.catch(() => {});
+        }
+    },
+    // ضغط الصباع: وقفة، ورفعه: كمّل. الضغطة السريعة تفضل تنقّل زي الأول.
+    statusBindGestures() {
+        const nav = document.querySelector('.stv-nav');
+        if (!nav || nav._bound) return;
+        nav._bound = true;
+        let holdTimer = null, held = false;
+        const start = () => {
+            held = false;
+            clearTimeout(holdTimer);
+            holdTimer = setTimeout(() => { held = true; app.statusPause(); }, 180);
+        };
+        const end = () => {
+            clearTimeout(holdTimer);
+            if (held) {
+                held = false;
+                app._stvHoldReleasedAt = Date.now();
+                app.statusResume();
+            }
+        };
+        nav.addEventListener('pointerdown', start);
+        nav.addEventListener('pointerup', end);
+        nav.addEventListener('pointercancel', end);
+        nav.addEventListener('pointerleave', end);
+        nav.addEventListener('click', (ev) => {
+            // لو كان ضغط مطوّل، الرفع مش المفروض ينقّل لحالة تانية
+            if (Date.now() - (app._stvHoldReleasedAt || 0) < 400) { ev.preventDefault(); return; }
+            const btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+            if (!btn) return;
+            if (btn.classList.contains('stv-prev')) app.statusPrev();
+            else app.statusNext();
+        });
+    },
     statusNext() {
         const g = app._stvGroup;
         if (!g) return;
@@ -3485,6 +3566,7 @@ const app = {
         if (el) el.classList.remove('show');
         app.ovPop('statusv');
         app._stvGroup = null;
+        app._stvPaused = false;
     },
     async markStatusSeen(ownerUid, sid) {
         if (!app.currentUser || !ownerUid || ownerUid === app.currentUser.uid) return;
@@ -3510,6 +3592,7 @@ const app = {
     async showStatusViewers() {
         const g = app._stvGroup;
         if (!g || !app._stvMine || !app.currentUser) return;
+        app.statusPause();
         const it = g.items[app._stvIndex];
         if (!it) return;
         let rows = [];
@@ -3534,6 +3617,7 @@ const app = {
         const b = document.getElementById('statusViewers');
         if (b) b.classList.remove('show');
         app.ovPop('stvlist');
+        app.statusResume();
     },
     deleteStatus() {
         const g = app._stvGroup;
