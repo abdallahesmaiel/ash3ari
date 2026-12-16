@@ -2800,7 +2800,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 s',
+    BUILD: '2026-12-16 t',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4432,7 +4432,7 @@ const app = {
     },
     openChat(cid) {
         if (!cid || !app.currentUser) return;
-        if (app._chatCid !== cid) app.clearChatReply();
+        if (app._chatCid !== cid) { app.clearChatReply(); app.clearMsgSel(); }
         app._chatCid = cid;
         const idx = (app._chatIndex || {})[cid] || {};
         app._chatMeta = Object.assign({}, idx);
@@ -4480,6 +4480,7 @@ const app = {
         app.listenChatMeta(cid);
         app.listenChatMessages(cid);
         app.bindChatLongPress();
+        app.bindChatSelection();
         app.bindChatSwipe();
     },
     listenChatMeta(cid) {
@@ -4891,6 +4892,22 @@ const app = {
         box.addEventListener('touchend', end);
         box.addEventListener('touchcancel', end);
     },
+    bindChatSelection() {
+        if (app._chatSelBound) return;
+        app._chatSelBound = true;
+        document.addEventListener('selectionchange', () => {
+            if (app._currentPage !== 'chat') return;
+            const sel = window.getSelection();
+            if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+            const r = sel.getRangeAt(0);
+            let el = r.commonAncestorContainer;
+            if (el.nodeType !== 1) el = el.parentElement;
+            const bubble = el && el.closest ? el.closest('#chatInner .msg') : null;
+            if (!bubble) return;
+            const mid = bubble.getAttribute('data-mid');
+            if (mid && mid !== app._selMsg) app.selectMsg(mid);
+        });
+    },
     bindChatLongPress() {
         if (app._chatLpBound) return;
         app._chatLpBound = true;
@@ -4907,7 +4924,7 @@ const app = {
             timer = setTimeout(() => {
                 timer = null;
                 if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) {} }
-                app.openMsgActions(bubble, bubble.getAttribute('data-mid'));
+                app.selectMsg(bubble.getAttribute('data-mid'));
             }, 450);
         };
         const move = (e) => {
@@ -4924,7 +4941,62 @@ const app = {
         box.addEventListener('mouseleave', clear);
         box.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.msg')) e.preventDefault(); });
     },
-    // قائمة الرسالة زي واتساب: شيت من تحت فيه رد ونسخ وتثبيت وحذف وتحويل ومعلومات
+    // وضع التحديد زي واتساب: الضغط الطويل بيحدد الرسالة والشريط العلوي بيتحول لأزرار
+    selectMsg(id) {
+        const m = (app._chatRows || {})[id];
+        if (!m) return;
+        app._selMsg = id;
+        document.querySelectorAll('#chatInner .msg').forEach(el => el.classList.toggle('sel', el.getAttribute('data-mid') === id));
+        const bar = document.getElementById('chatSelBar');
+        if (bar) bar.classList.add('show');
+        if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
+    },
+    clearMsgSel() {
+        app._selMsg = null;
+        document.querySelectorAll('#chatInner .msg.sel').forEach(el => el.classList.remove('sel'));
+        const bar = document.getElementById('chatSelBar');
+        if (bar) bar.classList.remove('show');
+    },
+    selAction(kind) {
+        const id = app._selMsg;
+        if (!id) return;
+        if (kind === 'reply') { app.setChatReply(id); app.clearMsgSel(); return; }
+        if (kind === 'fwd') { app.clearMsgSel(); app.openForward(id); return; }
+        if (kind === 'del') { app.askDeleteMsg(id); return; }
+        if (kind === 'star') { app.toggleMsgPin(id); app.clearMsgSel(); return; }
+        if (kind === 'info') { app.clearMsgSel(); app.showMsgInfo(id); return; }
+        app.clearMsgSel();
+    },
+    // قائمة الرسالة اللي بتفتح من التلات نقط وهو محدد رسالة، زي واتساب
+    msgMenuForSelected() {
+        const id = app._selMsg;
+        const m = (app._chatRows || {})[id];
+        const sheet = document.getElementById('msgSheet');
+        const ov = document.getElementById('msgSheetOv');
+        if (!m || !sheet || !ov) return;
+        const mine = m.senderId === (app.currentUser || {}).uid;
+        const fresh = app.msgWithinEditWindow(m);
+        const hasText = !!String(m.text || '').trim();
+        const pinned = !!(m.pinnedBy && m.pinnedBy[(app.currentUser || {}).uid]);
+        const items = [];
+        items.push({ k: 'security', icon: 'fa-shield-halved', text: 'التحقق من رمز الأمان' });
+        items.push({ k: 'info', icon: 'fa-circle-info', text: 'معلومات' });
+        if (hasText && !m.deletedForAll) items.push({ k: 'copy', icon: 'fa-copy', text: 'نسخ' });
+        items.push({ k: 'pin', icon: 'fa-thumbtack', text: pinned ? 'إلغاء التثبيت' : 'تثبيت' });
+        if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
+        sheet.innerHTML = app.msgReactRowHtml(id) + items.map(it => '<button onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
+        ov.classList.add('show');
+        app.ovPush('chatmenu');
+    },
+    // رمز الأمان: بصمة ثابتة من الحسابين، والرسايل بتتخزن على السيرفر (مش تشفير طرف لطرف)
+    showSecurityCode() {
+        const uids = [app.currentUser && app.currentUser.uid].concat(app.chatOtherUids()).filter(Boolean).sort();
+        const src = uids.join('|');
+        let h = 5381;
+        for (let i = 0; i < src.length; i++) h = ((h * 33) ^ src.charCodeAt(i)) >>> 0;
+        const code = String(h).padStart(10, '0').match(/.{1,5}/g).join(' ');
+        app.showCustomPopup('success', 'التحقق من رمز الأمان', 'رمز المحادثة: ' + code + '\nالرسايل بتتخزن على سيرفر الموقع، مفيش تشفير طرف لطرف.');
+    },
     openMsgActions(el, id) {
         if (!app.currentUser || !id) return;
         const m = (app._chatRows || {})[id];
@@ -5458,6 +5530,7 @@ const app = {
         const sheet = document.getElementById('msgSheet');
         const ov = document.getElementById('msgSheetOv');
         if (!sheet || !ov) return;
+        if (app._selMsg) { app.msgMenuForSelected(); return; }
         const isGroup = (app._chatMeta || {}).type === 'group';
         const muted = !!((app._chatIndex || {})[app._chatCid] || {}).muted;
         const other = app.chatOtherUids()[0];

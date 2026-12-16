@@ -593,6 +593,12 @@
         .empty-state { text-align: center; padding: 60px 20px; color: var(--gray); }
         .empty-feed i { font-size: 40px; color: var(--secondary); margin-bottom: 10px; display: block; }
         .empty-feed p { font-size: 14px; line-height: 1.8; }
+        .chat-selbar { position: absolute; inset: 0; display: none; align-items: center; justify-content: space-between; gap: 4px; padding: 0 12px; background: #fff; border-radius: inherit; z-index: 4; }
+        .chat-selbar.show { display: flex; }
+        .chat-selbar button { background: none; border: 0; color: var(--primary-dark); font-size: 17px; padding: 8px 10px; cursor: pointer; }
+        .chat-selbar .sb-x { font-size: 24px; color: var(--gray); line-height: 1; }
+        #chatInner .msg.sel { background: #f6e7d3 !important; box-shadow: 0 0 0 2px rgba(212,165,116,.85) inset; }
+        #chatInner .msg.sel .mtime, #chatInner .msg.sel .mt { color: #8a6a45; }
         /* تحديد النص جوه الرسالة يبان واضح */
         #chatInner .msg, #chatInner .msg * { -webkit-user-select: text; user-select: text; }
         #chatInner .msg ::selection { background: rgba(212,165,116,.6); color: #2b1d10; }
@@ -1281,6 +1287,14 @@
 <!-- ============ ONE CONVERSATION ============ -->
 <div class="page" id="page-chat">
     <div class="chat-head">
+        <div class="chat-selbar" id="chatSelBar">
+            <button class="sb-x" onclick="app.clearMsgSel()" aria-label="إلغاء التحديد">×</button>
+            <button onclick="app.selAction('reply')" aria-label="رد"><i class="fas fa-reply"></i></button>
+            <button onclick="app.selAction('fwd')" aria-label="إعادة توجيه"><i class="fas fa-share"></i></button>
+            <button onclick="app.selAction('del')" aria-label="حذف"><i class="fas fa-trash-can"></i></button>
+            <button onclick="app.selAction('star')" aria-label="تثبيت"><i class="fas fa-thumbtack"></i></button>
+            <button onclick="app.selAction('info')" aria-label="معلومات"><i class="fas fa-circle-info"></i></button>
+        </div>
             <button class="back" onclick="app.navigate('chats')"><i class="fas fa-angle-left" style="transform:rotate(180deg);"></i></button>
             <div id="chatAvatar"></div>
             <div class="hinfo"><strong id="chatTitle"></strong><span id="chatMembers"></span></div>
@@ -1713,6 +1727,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216s" defer></script>
+<script src="app.js?v=20261216t" defer></script>
 </body>
 </html>
