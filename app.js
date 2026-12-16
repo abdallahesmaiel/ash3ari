@@ -2578,10 +2578,16 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 const why = s2.mutual
                     ? ('عندكم ' + s2.mutual + (s2.mutual === 1 ? ' صديق مشترك' : ' أصدقاء مشتركين'))
                     : ('بتتابعوا ' + s2.common + (s2.common === 1 ? ' شخص نفسه' : ' أشخاص نفسهم'));
-                return app.friendRow({ uid: s2.uid, name: s2.name, image: s2.image, sub: why },
-                    '<button class="friend-btn ghost" onclick="app.suggestFollow(\'' + s2.uid + '\')"><i class="fas fa-plus"></i> متابعة</button>' +
-                    '<button class="friend-btn ghost" onclick="app.suggestAddFriend(\'' + s2.uid + '\')"><i class="fas fa-user-plus"></i> إضافة صديق</button>' +
-                    '<button class="friend-btn ghost" onclick="app.dismissSuggestion(\'' + s2.uid + '\')">إزالة</button>');
+                const dImg2 = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
+                return '<div class="sug-card">' +
+                    '<img class="sug-img" src="' + app.escapeHtml(s2.image || dImg2) + '" alt="" loading="lazy" decoding="async" onerror="this.src=\'' + dImg2 + '\'" onclick="app.openPoet(\'' + s2.uid + '\')">' +
+                    '<div class="sug-main"><strong onclick="app.openPoet(\'' + s2.uid + '\')">' + app.escapeHtml(s2.name) + '</strong><span class="sug-why">' + app.escapeHtml(why) + '</span></div>' +
+                    '<div class="sug-actions">' +
+                        '<button class="friend-btn" onclick="app.suggestAddFriend(\'' + s2.uid + '\')"><i class="fas fa-user-plus"></i> إضافة صديق</button>' +
+                        '<button class="friend-btn ghost" onclick="app.suggestFollow(\'' + s2.uid + '\')"><i class="fas fa-plus"></i> متابعة</button>' +
+                        '<button class="friend-btn ghost" onclick="app.dismissSuggestion(\'' + s2.uid + '\')">إزالة</button>' +
+                    '</div>' +
+                '</div>';
             }).join('');
         } catch (e) {
             wrap.innerHTML = '<p class="friends-hint">مش قادر أجيب الاقتراحات دلوقتي.</p>';
@@ -3309,7 +3315,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a48',
+    BUILD: '2026-12-16 a49',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {

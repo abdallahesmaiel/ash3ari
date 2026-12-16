@@ -414,6 +414,15 @@
         .vdur { font-size: 11px; opacity: 0.85; flex: 0 0 auto; }
 
 
+        /* كارت اقتراح صديق */
+        .sug-card { background: #fff; border: 1px solid #eee7de; border-radius: 14px; padding: 12px; margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; box-shadow: var(--shadow-sm); }
+        .sug-img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex: none; cursor: pointer; background: #f6efe6; }
+        .sug-main { flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+        .sug-main strong { font-size: 14px; color: var(--dark); cursor: pointer; }
+        .sug-why { font-size: 11.5px; color: var(--gray); line-height: 1.35; }
+        .sug-actions { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+        .sug-actions .friend-btn { flex: 1 1 auto; justify-content: center; font-size: 12px; padding: 8px 10px; }
+
         /* تبويبات صفحة الأصدقاء */
         .friends-tabs { display: flex; gap: 8px; margin: 6px 0 14px; }
         .friends-tabs .ftab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 8px; border-radius: 12px; border: 1px solid #eee7de; background: #fff; color: var(--dark); font-family: 'Cairo', sans-serif; font-size: 13px; font-weight: 700; }
@@ -1271,15 +1280,15 @@
         <div class="page-header">
             <h2 class="page-title"><i class="fas fa-user-plus" style="color:var(--primary);"></i>الأصدقاء</h2>
         </div>
-        <div class="search-box">
-            <input class="search-input" id="friendSearchInput" placeholder="اكتب اسم الشاعر اللي تعرفه...">
-            <button class="search-btn" onclick="app.searchFriends()"><i class="fas fa-magnifying-glass"></i> دوّر</button>
-        </div>
         <div class="friends-tabs">
             <button class="ftab on" data-ftab="friends" onclick="app.friendsTab('friends')"><i class="fas fa-user-check"></i> الأصدقاء</button>
             <button class="ftab" data-ftab="suggest" onclick="app.friendsTab('suggest')"><i class="fas fa-user-plus"></i> اقتراح أصدقاء</button>
         </div>
         <div class="fpane show" data-fpane="friends">
+            <div class="search-box">
+                <input class="search-input" id="friendSearchInput" placeholder="اكتب اسم الشاعر اللي تعرفه...">
+                <button class="search-btn" onclick="app.searchFriends()"><i class="fas fa-magnifying-glass"></i> دوّر</button>
+            </div>
             <div id="friendsPostsWrap" style="display:none;">
                 <h3 class="friends-title">منشورات أصدقائي</h3>
                 <div id="friendsPosts"></div>
@@ -1775,6 +1784,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216a48" defer></script>
+<script src="app.js?v=20261216a49" defer></script>
 </body>
 </html>
