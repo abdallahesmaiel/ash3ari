@@ -1362,8 +1362,8 @@
 <div class="page" id="page-chat">
     <div class="chat-head">
             <button class="back" onclick="app.chatBack()"><i class="fas fa-angle-left" style="transform:rotate(180deg);"></i></button>
-            <div id="chatAvatar"></div>
-            <div class="hinfo"><strong id="chatTitle"></strong><span id="chatMembers"></span></div>
+            <div id="chatAvatar" onclick="app.openChatProfile()" style="cursor:pointer"></div>
+            <div class="hinfo" onclick="app.openChatProfile()" style="cursor:pointer"><strong id="chatTitle"></strong><span id="chatMembers"></span></div>
             <button class="chat-more" onclick="app.chatMenu(event)" title="خيارات">⋮</button>
     </div>
     <div class="chat-blocked" id="chatBlocked"></div>
@@ -1807,6 +1807,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261217a60" defer></script>
+<script src="app.js?v=20261217a62" defer></script>
 </body>
 </html>

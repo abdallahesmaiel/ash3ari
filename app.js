@@ -2643,9 +2643,12 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     },
     friendRow(u, actionHtml) {
         const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
+        // من غير uid مفيش فتح حساب — بنشيل المؤشر والضغطة عشان مايبقاش فيه زرار بيعمل حاجة فاضية
+        const uid = u.uid || '';
+        const openAttr = uid ? (' onclick="app.openPoet(\'' + uid + '\')" style="cursor:pointer"') : ' style="cursor:default"';
         return '<div class="friend-card">' +
-            '<img src="' + app.escapeHtml(u.image || dImg) + '" alt="" loading="lazy" decoding="async" style="cursor:pointer" onclick="app.openPoet(\'' + (u.uid || '') + '\')" onerror="this.src=\'' + dImg + '\'">' +
-            '<div class="friend-info" onclick="app.openPoet(\'' + (u.uid || '') + '\')" style="cursor:pointer"><strong>' + app.escapeHtml(u.name || '') + (u.verified ? ' <i class="fas fa-circle-check" style="color:#1877F2; font-size:11px;"></i>' : '') + '</strong>' +
+            '<img src="' + app.escapeHtml(u.image || dImg) + '" alt="" loading="lazy" decoding="async"' + openAttr + ' onerror="this.src=\'' + dImg + '\'">' +
+            '<div class="friend-info"' + openAttr + '><strong>' + app.escapeHtml(u.name || '') + (u.verified ? ' <i class="fas fa-circle-check" style="color:#1877F2; font-size:11px;"></i>' : '') + '</strong>' +
             '<span>' + app.escapeHtml(u.sub || '') + '</span></div>' + (actionHtml || '') + '</div>';
     },
     renderFriendsList() {
@@ -2654,7 +2657,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const list = Object.keys(app._friends || {}).map(uid => Object.assign({ uid: uid }, app._friends[uid] || {}));
         if (!list.length) { wrap.innerHTML = '<p class="friends-hint">لسه مفيش أصدقاء. دوّر على اسم شاعر فوق وابعتله طلب صداقة.</p>'; return; }
         wrap.innerHTML = '<h3 class="friends-title">أصدقائي (' + list.length + ')</h3>' + list.map(f => app.friendRow(
-            { name: f.name, image: f.image, sub: f.since ? 'صديق من ' + app.notifTime(f.since) : 'صديق' },
+            { uid: f.uid, name: f.name, image: f.image, sub: f.since ? 'صديق من ' + app.notifTime(f.since) : 'صديق' },
             '<button class="friend-btn ghost" onclick="app.openDirectChat(\'' + f.uid + '\')"><i class="fas fa-comment"></i></button>' +
             '<button class="friend-btn ghost" onclick="app.removeFriend(\'' + f.uid + '\')">إزالة</button>')).join('');
     },
@@ -2664,7 +2667,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const list = Object.keys(app._friendReqs || {}).map(uid => Object.assign({ uid: uid }, app._friendReqs[uid] || {}));
         if (!list.length) { wrap.innerHTML = ''; return; }
         wrap.innerHTML = '<h3 class="friends-title">طلبات صداقة (' + list.length + ')</h3>' + list.map(r => app.friendRow(
-            { name: r.fromName, image: r.fromImage, sub: 'عايز يضيفك كصديق' },
+            { uid: r.uid, name: r.fromName, image: r.fromImage, sub: 'عايز يضيفك كصديق' },
             '<button class="friend-btn" onclick="app.acceptFriend(\'' + r.uid + '\')">قبول</button>' +
             '<button class="friend-btn ghost" onclick="app.declineFriend(\'' + r.uid + '\')">رفض</button>')).join('');
     },
@@ -2837,7 +2840,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const list = Object.keys(app._friends || {}).map(uid => Object.assign({ uid: uid }, app._friends[uid] || {}));
         if (!list.length) return '<p class="friends-hint">لسه مفيش أصدقاء. دوّر على اسم شاعر من صفحة الأصدقاء وابعتله طلب صداقة.</p>';
         return list.map(f => app.friendRow(
-            { name: f.name, image: f.image, sub: f.since ? 'صديق من ' + app.notifTime(f.since) : 'صديق' },
+            { uid: f.uid, name: f.name, image: f.image, sub: f.since ? 'صديق من ' + app.notifTime(f.since) : 'صديق' },
             '<button class="friend-btn ghost" onclick="app.openDirectChat(\'' + f.uid + '\')"><i class="fas fa-comment"></i></button>' +
             '<button class="friend-btn ghost" onclick="app.removeFriend(\'' + f.uid + '\')">إزالة</button>')).join('');
     },
@@ -3323,7 +3326,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a60',
+    BUILD: '2026-12-17 a62',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -5009,6 +5012,13 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 '<div class="cmeta"><div class="cname">' + app.escapeHtml(name) + '</div><div class="cprev">' + app.escapeHtml(prev) + '</div></div>' +
                 '<div class="cside"><span class="ctime">' + (c.previewAt ? app.notifTime(c.previewAt) : '') + '</span>' + (unread ? '<span class="cdot"></span>' : '') + '</div></div>';
         }).join('');
+    },
+    // الضغط على اسم أو صورة اللي بتكلمه في الهيدر بيفتح حسابه، زي واتساب
+    openChatProfile() {
+        const m = app._chatMeta || {};
+        if (m.type === 'group') return;
+        const other = app.chatOtherUids()[0];
+        if (other) app.openPoet(other);
     },
     openChat(cid) {
         if (!cid || !app.currentUser) return;
