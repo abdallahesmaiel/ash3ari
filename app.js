@@ -2999,7 +2999,11 @@ const app = {
                             seg = await app.statusCutLocally(media, tr.start, tr.end, (p) => {
                                 app.statusSetProgress(3 + Math.round(p * 0.5), 'جاري قص المقطع... ' + p + '%');
                             });
-                        } catch (e) { seg = null; }
+                        } catch (e) {
+                            seg = null;
+                            const why = String((e && e.message) || e || '').slice(0, 90);
+                            app.statusDiag('القص', why || 'cut', 'التسجيل فشل على الجهاز');
+                        }
                     } else {
                         app.statusDiag('القص', 'nocut', 'المتصفح مش بيدعم قص الفيديو');
                     }
@@ -3491,6 +3495,7 @@ const app = {
             const v = document.createElement('video');
             let srcUrl = media.dataUrl;
             let ownUrl = false;
+            if (/^https?:/i.test(srcUrl)) v.crossOrigin = 'anonymous';
             if (media.blob && media.blob.size) {
                 try { srcUrl = URL.createObjectURL(media.blob); ownUrl = true; } catch (e) { srcUrl = media.dataUrl; }
             }
@@ -3623,6 +3628,16 @@ const app = {
                 });
                 if (!signRes.ok) return { error: { status: signRes.status, message: 'توقيع الرفع رجع ' + signRes.status } };
                 const sign = await signRes.json();
+                const base = 'https://api.cloudinary.com/v1_1/' + sign.cloud_name + '/video/upload';
+                const qs = 'api_key=' + encodeURIComponent(sign.api_key)
+                    + '&timestamp=' + encodeURIComponent(sign.timestamp)
+                    + '&folder=' + encodeURIComponent(sign.folder)
+                    + '&signature=' + encodeURIComponent(sign.signature);
+                // الملفات الكبيرة بتترفع أجزاء، ولو الشبكة قطعت بيتعاد الجزء اللي وقع بس
+                const CHUNK = 6 * 1024 * 1024;
+                if (blob.size > CHUNK) {
+                    return await app.uploadChunked(blob, base + '?' + qs, CHUNK, onProgress);
+                }
                 const form = new FormData();
                 form.append('file', blob, 'status.' + (String(blob.type || '').indexOf('mp4') >= 0 ? 'mp4' : 'webm'));
                 form.append('api_key', sign.api_key);
@@ -3651,6 +3666,62 @@ const app = {
                 });
             } catch (e) { return null; }
         })();
+    },
+    // رفع مجزّأ: كل جزء بيتعاد لوحده لو الشبكة قطعت، مش الرفع كله من الأول
+    uploadChunked(blob, url, chunkSize, onProgress) {
+        return new Promise((resolve) => {
+            const total = blob.size;
+            const uid = 'st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+            let offset = 0;
+            const step = () => {
+                if (offset >= total) return;
+                const end = Math.min(offset + chunkSize, total);
+                const chunk = blob.slice(offset, end);
+                let tries = 0;
+                const send = () => {
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST', url);
+                    xhr.setRequestHeader('X-Unique-Upload-Id', uid);
+                    xhr.setRequestHeader('Content-Range', 'bytes ' + offset + '-' + (end - 1) + '/' + total);
+                    xhr.onload = () => {
+                        if (xhr.status >= 200 && xhr.status < 300) {
+                            offset = end;
+                            if (onProgress) onProgress(Math.round((offset / total) * 100));
+                            if (offset >= total) {
+                                try {
+                                    const out = JSON.parse(xhr.responseText);
+                                    if (out && out.secure_url) resolve({ url: out.secure_url, publicId: out.public_id });
+                                    else resolve({ error: { status: xhr.status, message: 'رد غير مكتمل من كلاوديناري' } });
+                                } catch (e) { resolve({ error: { status: xhr.status, message: 'رد غير مقروء من كلاوديناري' } }); }
+                                return;
+                            }
+                            step();
+                            return;
+                        }
+                        if (xhr.status >= 400 && xhr.status < 500) {
+                            let m = '';
+                            try { const o = JSON.parse(xhr.responseText); m = (o.error && (o.error.message || o.error)) || ''; } catch (e) {}
+                            resolve({ error: { status: xhr.status, message: String(m).slice(0, 120) || 'رفض من كلاوديناري' } });
+                            return;
+                        }
+                        again();
+                    };
+                    const again = () => {
+                        tries++;
+                        if (tries > 5) {
+                            resolve({ error: { status: 0, message: 'الشبكة قطعت الرفع بعد ' + tries + ' محاولات' } });
+                            return;
+                        }
+                        setTimeout(send, 700 * tries);
+                    };
+                    xhr.onerror = again;
+                    xhr.ontimeout = again;
+                    xhr.send(chunk);
+                };
+                send();
+            };
+            step();
+        });
     },
     // رابط المقطع اللي اترفع بعد القص: بنخليه mp4 عشان يتشغل على أي موبايل
     // كل حالة فيديو بتتسلّم mp4 بترميز h264 وصوت aac مهما كانت صيغة الملف المرفوع،
