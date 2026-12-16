@@ -2869,7 +2869,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a14',
+    BUILD: '2026-12-16 a15',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -5100,7 +5100,7 @@ const app = {
         const mineReaction = (m.reactions || {})[(app.currentUser || {}).uid] || '';
         const list = app.MSG_REACTIONS || ['👍', '❤️', '😂', '😮', '😢', '🙏'];
         const el = app.reactBarEl();
-        el.innerHTML = list.map(e => '<button class="mr-emo' + (mineReaction === e ? ' on' : '') + '" data-emo="' + e + '">' + e + '</button>').join('');
+        el.innerHTML = list.map(e => '<button class="mr-emo' + (mineReaction === e ? ' on' : '') + '" data-emo="' + e + '">' + e + '</button>').join('') + '<button class="mr-more" title="كل الإيموجي">+</button>';
         el.classList.add('show');
         el.querySelectorAll('.mr-emo').forEach(b => {
             b.onclick = (ev) => {
@@ -5110,6 +5110,12 @@ const app = {
                 app.reactToMsg(id, emo);
             };
         });
+        const more = el.querySelector('.mr-more');
+        if (more) more.onclick = (ev) => {
+            ev.stopPropagation();
+            app.hideReactBar();
+            app.openEmojiPanel('react', id);
+        };
         app.positionReactBar(bubble, el);
     },
     // مكان الشريط: فوق الرسالة، ولو مفيش مكان فوق (رسالة في أول الشات) ينزل تحتها،
@@ -5934,17 +5940,102 @@ const app = {
         }
         const pop = document.getElementById('emojiPop');
         if (pop && !hasText) pop.classList.remove('show');
-        app.markTyping();
-    },
+        app.markTyping();    },
     toggleEmoji() {
-        const pop = document.getElementById('emojiPop');
-        if (!pop) return;
-        if (!pop.dataset.ready) {
-            const list = ['😀','😁','😂','🤣','😊','😍','😘','😎','🤔','😅','🙏','👍','❤️','🔥','🌹','✨','🎉','😢','😡','😴','🤝','👏','💐','🕌','📖','✍️','🌙','☕','🙌','💔'];
-            pop.innerHTML = list.map(e => '<button type="button" onclick="app.insertEmoji(\'' + e + '\')">' + e + '</button>').join('');
-            pop.dataset.ready = '1';
+        const el = document.getElementById('emojiPanel');
+        if (el && el.classList.contains('show')) { app.closeEmojiPanel(); return; }
+        app.openEmojiPanel('insert');
+    },
+    // ===== لوحة الإيموجي الكاملة (أقسام + الأخيرة) =====
+    EMOJI_RECENT_KEY: 'ash3ari_emoji_recent',
+    emojiRecent() {
+        try { return JSON.parse(localStorage.getItem(app.EMOJI_RECENT_KEY) || '[]').filter(Boolean).slice(0, 24); } catch (e) { return []; }
+    },
+    pushEmojiRecent(e) {
+        try {
+            const list = app.emojiRecent().filter(x => x !== e);
+            list.unshift(e);
+            localStorage.setItem(app.EMOJI_RECENT_KEY, JSON.stringify(list.slice(0, 24)));
+        } catch (err) {}
+    },
+    loadEmojiData() {
+        if (window.EMOJI_DATA) return Promise.resolve(window.EMOJI_DATA);
+        if (app._emojiDataP) return app._emojiDataP;
+        app._emojiDataP = new Promise((resolve) => {
+            const s = document.createElement('script');
+            s.src = 'emoji-data.js?v=20261216a15';
+            s.onload = () => resolve(window.EMOJI_DATA || null);
+            s.onerror = () => { app._emojiDataP = null; resolve(null); };
+            document.head.appendChild(s);
+        });
+        return app._emojiDataP;
+    },
+    emojiPanelEl() {
+        let el = document.getElementById('emojiPanel');
+        if (!el) { el = document.createElement('div'); el.id = 'emojiPanel'; el.className = 'emoji-panel'; document.body.appendChild(el); }
+        return el;
+    },
+    async openEmojiPanel(mode, msgId) {
+        app._emojiMode = mode || 'insert';
+        app._emojiMsg = msgId || null;
+        const el = app.emojiPanelEl();
+        el.innerHTML = '<div class="ep-load">بجهّز الإيموجي...</div>';
+        el.classList.add('show');
+        const data = await app.loadEmojiData();
+        if (!el.classList.contains('show')) return;
+        if (!data) { el.innerHTML = '<div class="ep-load">مش قادر أحمّل الإيموجي. جرّب تاني.</div>'; return; }
+        app.renderEmojiPanel(app._emojiTab || 'recent');
+        setTimeout(() => {
+            if (app._emojiOutside) document.removeEventListener('pointerdown', app._emojiOutside, true);
+            app._emojiOutside = (ev) => {
+                const p = document.getElementById('emojiPanel');
+                if (!p || !p.classList.contains('show')) return;
+                const t = ev.target;
+                if (p.contains(t)) return;
+                if (t && t.closest && (t.closest('#chatEmojiBtn') || t.closest('.msg-react-bar'))) return;
+                app.closeEmojiPanel();
+            };
+            document.addEventListener('pointerdown', app._emojiOutside, true);
+        }, 250);
+    },
+    closeEmojiPanel() {
+        const el = document.getElementById('emojiPanel');
+        if (el) el.classList.remove('show');
+        if (app._emojiOutside) { document.removeEventListener('pointerdown', app._emojiOutside, true); app._emojiOutside = null; }
+        const wasReact = app._emojiMode === 'react';
+        app._emojiMode = null;
+        app._emojiMsg = null;
+        // لو كنا بنختار تفاعل، شريط التفاعل يرجع زي ما كان
+        if (wasReact && app._selMsg && app._currentPage === 'chat') app.showReactBar();
+    },
+    renderEmojiPanel(tab) {
+        const data = window.EMOJI_DATA;
+        if (!data) return;
+        app._emojiTab = tab || 'recent';
+        const el = app.emojiPanelEl();
+        const reactMode = app._emojiMode === 'react';
+        const tabs = [{ k: 'recent', n: 'الأخيرة' }].concat(data.groups.map(g => ({ k: g.k, n: g.n })));
+        let chars = [];
+        if (app._emojiTab === 'recent') chars = app.emojiRecent();
+        else { const g = data.groups.filter(x => x.k === app._emojiTab)[0]; chars = g ? g.s.split('|') : []; }
+        const head = reactMode ? '<div class="ep-react-head"><span>اختار تفاعل للرسالة</span><button class="ep-x" onclick="app.closeEmojiPanel()">×</button></div>' : '';
+        el.innerHTML = head +
+            '<div class="ep-tabs">' + tabs.map(t => '<button class="ep-tab' + (t.k === app._emojiTab ? ' on' : '') + '" onclick="app.renderEmojiPanel(\'' + t.k + '\')">' + t.n + '</button>').join('') + '</div>' +
+            '<div class="ep-grid">' + (chars.length ? chars.map(e => '<button class="ep-emo" data-e="' + e + '">' + e + '</button>').join('') : '<div class="ep-empty">لسه مستخدمتش إيموجي. اختار من الأقسام اللي فوق.</div>') + '</div>';
+        el.querySelectorAll('.ep-emo').forEach(b => { b.onclick = () => app.pickEmoji(b.getAttribute('data-e')); });
+    },
+    pickEmoji(e) {
+        if (!e) return;
+        app.pushEmojiRecent(e);
+        const mode = app._emojiMode, mid = app._emojiMsg;
+        if (mode === 'react' && mid) {
+            app.closeEmojiPanel();
+            app.clearMsgSel();
+            app.reactToMsg(mid, e);
+            return;
         }
-        pop.classList.toggle('show');
+        app.insertEmoji(e);
+        if (app._emojiTab === 'recent') app.renderEmojiPanel('recent');
     },
     insertEmoji(e) {
         const input = document.getElementById('chatInput');
