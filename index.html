@@ -414,12 +414,13 @@
 
 
         /* ===== بلاطات صفحة الحساب ===== */
-        .profile-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0 8px; }
-        .ptile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px; background: #fff; border: 1px solid #eee7de; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); font-family: inherit; }
+        /* كروت الأرقام في صف واحد أفقي على شاشة الموبايل */
+        .profile-tiles { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 6px; margin: 18px 0 8px; }
+        .ptile { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 9px 3px 8px; background: #fff; border: 1px solid #eee7de; border-radius: 12px; box-shadow: var(--shadow-sm); font-family: inherit; overflow: hidden; }
         .ptile:active { transform: scale(0.98); }
-        .ptile i { color: var(--primary); font-size: 19px; }
-        .ptile strong { font-size: 17px; color: var(--primary-dark); }
-        .ptile span { font-size: 11.5px; color: var(--gray); font-weight: 700; }
+        .ptile i { color: var(--primary); font-size: 13px; }
+        .ptile strong { font-size: 15px; line-height: 1.1; color: var(--primary-dark); }
+        .ptile span { font-size: 9.5px; line-height: 1.15; color: var(--gray); font-weight: 700; white-space: nowrap; }
         .ptile.on { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(139,69,19,0.13); }
         .ptile.on i, .ptile.on strong, .ptile.on span { color: var(--primary-dark); }
         .profile-tab-body { margin-top: 4px; }
@@ -1758,6 +1759,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216a39" defer></script>
+<script src="app.js?v=20261216a40" defer></script>
 </body>
 </html>
