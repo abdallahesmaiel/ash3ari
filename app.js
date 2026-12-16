@@ -2844,6 +2844,11 @@ const app = {
         if (img) img.src = '';
         const vid = document.getElementById('stAddVideo');
         if (vid) { try { vid.pause(); } catch (e) {} vid.removeAttribute('src'); }
+        app._stTrim = null;
+        const trim = document.getElementById('stTrim');
+        if (trim) trim.classList.remove('show');
+        const strip = document.getElementById('stTrimStrip');
+        if (strip) strip.innerHTML = '';
         const file = document.getElementById('stAddFile');
         if (file) file.value = '';
         app.statusPaintColors();
@@ -2924,19 +2929,11 @@ const app = {
                 app.showCustomPopup('error', 'مدة الفيديو مش معروفة', 'مش قادرين نقرأ مدة المقطع ده. جرّب مقطع تاني أو صورة.');
                 return;
             }
-            if (dur > 15.6) {
-                URL.revokeObjectURL(url);
-                input.value = '';
-                app._stMedia = null;
-                if (prev) { prev.classList.remove('has-video', 'has-img'); }
-                if (vidEl) vidEl.removeAttribute('src');
-                app.showCustomPopup('error', 'الفيديو طويل', 'المقطع ' + Math.round(dur) + ' ثانية، وأقصى مدة لحالة الفيديو 15 ثانية. اختار مقطع أقصر.');
-                return;
-            }
             app._stMedia = { kind: 'video', dataUrl: url, duration: Math.round(dur * 10) / 10 };
             if (vidEl) { vidEl.src = url; vidEl.load(); }
             if (imgEl) imgEl.removeAttribute('src');
             if (prev) { prev.classList.add('has-video'); prev.classList.remove('has-img'); }
+            app.statusOpenTrimmer(app._stMedia);
         });
         probe.onerror = () => {
             URL.revokeObjectURL(url);
@@ -2972,8 +2969,9 @@ const app = {
                     return;
                 }
                 kind = 'video';
-                videoUrl = up.url;
-                duration = media.duration || 0;
+                const tr = app._stTrim || { start: 0, end: Math.min(15, media.duration || 15) };
+                videoUrl = app.statusTrimUrl(up.url, tr.start, tr.end);
+                duration = Math.round((tr.end - tr.start) * 10) / 10;
             }
             const ref = db.ref('statuses/' + me.uid).push();
             const now = Date.now();
@@ -2992,6 +2990,7 @@ const app = {
             });
             app._stImage = null;
             app._stMedia = null;
+            app._stTrim = null;
             app.closeStatusAdd();
             await app.loadStatuses();
             app.openStatusViewer(me.uid);
@@ -3085,6 +3084,120 @@ const app = {
     },
     // وقت عرض الحالة بيتحسب على قد كلامها: 2.5 ثانية + 60 مللي لكل حرف،
     // وأقل حاجة 3 ثواني للنص و5 ثواني للصورة، وأكتر حاجة 15 ثانية.
+    // ===== قص الفيديو زي واتساب: شريط فريمات ومقابض ونافذة 15 ثانية =====
+    async statusOpenTrimmer(media) {
+        app._stTrim = { start: 0, end: Math.min(15, media.duration), total: media.duration };
+        const box = document.getElementById('stTrim');
+        if (box) box.classList.add('show');
+        app.statusPaintTrim();
+        app.statusTrimBind();
+        const strip = document.getElementById('stTrimStrip');
+        if (!strip) return;
+        strip.innerHTML = '';
+        const frames = 8;
+        const v = document.createElement('video');
+        v.src = media.dataUrl;
+        v.muted = true;
+        v.playsInline = true;
+        v.preload = 'auto';
+        await new Promise((res) => { v.onloadeddata = res; setTimeout(res, 2500); });
+        for (let i = 0; i < frames; i++) {
+            const target = (media.duration * (i + 0.5)) / frames;
+            try {
+                await new Promise((res) => {
+                    v.onseeked = res;
+                    try { v.currentTime = Math.min(target, Math.max(0, media.duration - 0.08)); } catch (e) {}
+                    setTimeout(res, 700);
+                });
+                const c = document.createElement('canvas');
+                c.width = 64;
+                c.height = 54;
+                c.getContext('2d').drawImage(v, 0, 0, 64, 54);
+                strip.appendChild(c);
+            } catch (e) {
+                const d = document.createElement('canvas');
+                d.width = 64;
+                d.height = 54;
+                strip.appendChild(d);
+            }
+        }
+    },
+    statusPaintTrim() {
+        const t = app._stTrim;
+        if (!t) return;
+        const pct = (val) => (val / t.total) * 100;
+        const left = pct(t.start);
+        const right = pct(t.end);
+        const sel = document.getElementById('stTrimSel');
+        const hs = document.getElementById('stTrimStart');
+        const he = document.getElementById('stTrimEnd');
+        if (sel) { sel.style.left = left + '%'; sel.style.width = Math.max(0, right - left) + '%'; }
+        if (hs) hs.style.left = left + '%';
+        if (he) he.style.left = right + '%';
+        const len = document.getElementById('stTrimLen');
+        if (len) len.textContent = (Math.round((t.end - t.start) * 10) / 10) + ' ثانية';
+    },
+    statusTrimBind() {
+        const track = document.getElementById('stTrimTrack');
+        if (!track || track._bound) return;
+        track._bound = true;
+        const posToSec = (ev) => {
+            const r = track.getBoundingClientRect();
+            const x = Math.min(Math.max(ev.clientX - r.left, 0), r.width);
+            return (x / r.width) * app._stTrim.total;
+        };
+        let dragging = null;
+        const apply = (ev) => {
+            const t = app._stTrim;
+            if (!t || !dragging) return;
+            const sec = posToSec(ev);
+            if (dragging === 'start') {
+                t.start = Math.max(0, Math.min(sec, t.end - 1));
+                if (t.end - t.start > 15) t.start = t.end - 15;
+            } else {
+                t.end = Math.min(t.total, Math.max(sec, t.start + 1));
+                if (t.end - t.start > 15) t.end = t.start + 15;
+            }
+            app.statusPaintTrim();
+        };
+        const down = (ev) => {
+            const t = app._stTrim;
+            if (!t) return;
+            const sec = posToSec(ev);
+            dragging = Math.abs(sec - t.start) <= Math.abs(sec - t.end) ? 'start' : 'end';
+            try { track.setPointerCapture(ev.pointerId); } catch (e) {}
+            apply(ev);
+            ev.preventDefault();
+        };
+        const move = (ev) => { if (dragging) { apply(ev); ev.preventDefault(); } };
+        const up = () => { if (dragging) { dragging = null; app.statusTrimPlaySelection(); } };
+        track.addEventListener('pointerdown', down);
+        track.addEventListener('pointermove', move);
+        track.addEventListener('pointerup', up);
+        track.addEventListener('pointercancel', up);
+    },
+    // يشغّل الجزء المختار في مربع المعاينة عشان يبان اللي هيترفع
+    statusTrimPlaySelection() {
+        const t = app._stTrim;
+        const v = document.getElementById('stAddVideo');
+        if (!t || !v) return;
+        try { v.currentTime = t.start; } catch (e) {}
+        const p = v.play();
+        if (p && p.catch) p.catch(() => {});
+        clearTimeout(app._stTrimTimer);
+        app._stTrimTimer = setTimeout(() => {
+            try { v.pause(); v.currentTime = t.start; } catch (e) {}
+        }, Math.max(400, (t.end - t.start) * 1000));
+    },
+    // رابط التقطيع على كلاوديناري: بيتسلّم المقاطع المختارة بس، من غير إعادة ترميز على الموبايل
+    statusTrimUrl(secureUrl, start, end) {
+        if (!secureUrl) return '';
+        const s = Math.max(0, Math.round(start * 10) / 10);
+        const e = Math.max(s + 0.5, Math.round(end * 10) / 10);
+        const t = 'so_' + s + ',eo_' + e + ',f_mp4,q_auto,w_720';
+        return secureUrl.replace('/upload/', '/upload/' + t + '/');
+    },
+
     statusDuration(it) {
         if (it && it.kind === 'video') {
             const secs = Number(it.duration) || 15;
