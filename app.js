@@ -2869,7 +2869,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a16',
+    BUILD: '2026-12-16 a17',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -6034,6 +6034,8 @@ const app = {
     pickEmoji(e) {
         if (!e) return;
         app.pushEmojiRecent(e);
+        // المرة الجاية اللوحة تفتح على «الأخيرة» زي واتساب
+        app._emojiTab = 'recent';
         const mode = app._emojiMode, mid = app._emojiMsg;
         if (mode === 'react' && mid) {
             app.closeEmojiPanel();
