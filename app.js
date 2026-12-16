@@ -144,7 +144,7 @@ const app = {
             }
             const page = (e.state && e.state.page) || (location.hash || '').replace('#', '') || 'home';
             // لو السجل خلص وإحنا جوه محادثة: الرجوع ينزل لقايمة الرسايل بدل ما يقفل الموقع
-            if (app._currentPage === 'chat' && (page === 'chat' || !e.state)) { app.navigate('chats'); return; }
+            if (app._currentPage === 'chat' && (page === 'chat' || !e.state)) { app.navigate('chats', true); return; }
             if (document.getElementById('page-' + page)) app.navigate(page, true);
         });
 
@@ -461,7 +461,11 @@ const app = {
             try {
                 const url = '#' + page;
                 if (location.hash !== url) {
-                    if (app._firstNav) history.replaceState({ page }, '', url);
+                    // التابات (الرئيسية، الرسايل، الأصدقاء، الإشعارات، حسابي، مفضلتي) كلها نفس المستوى،
+                    // فبتاخد نفس خطوة السجل. كده الرجوع من قايمة الرسايل هو اللي بيخرج من الموقع،
+                    // ومش بيرجع للرئيسية الأول زي الأول.
+                    const tabs = ['home', 'chats', 'friends', 'notifications', 'profile', 'favs'];
+                    if (app._firstNav || tabs.indexOf(page) !== -1) history.replaceState({ page }, '', url);
                     else history.pushState({ page }, '', url);
                 }
             } catch (e) {}
@@ -3320,7 +3324,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a54',
+    BUILD: '2026-12-17 a55',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -5621,8 +5625,8 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             return 'ov';
         }
         if (app._selMsg) { app.clearMsgSel(); return 'sel'; }
-        if (app._currentPage === 'chat') { app.navigate('chats'); return 'page'; }
-        if (app._currentPage === 'chats') { app.navigate('home'); return 'page'; }
+        // من المحادثة لقايمة الرسايل، ومن غير ما نضيف خطوة جديدة (الخطوة اللي رجعناها هي بتاعت المحادثة)
+        if (app._currentPage === 'chat') { app.navigate('chats', true); return 'page'; }
         return '';
     },
     // زر الرجوع اللي جوه المحادثة بيمشي بنفس الترتيب
