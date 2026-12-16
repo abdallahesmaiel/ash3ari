@@ -560,15 +560,15 @@
         /* لوحة الإيموجي الكاملة: أقسام + سكرول + الأخيرة */
         .emoji-panel { position: fixed; left: 8px; right: 8px; bottom: 76px; z-index: 61000; background: #fff; border: 1px solid #eee7de; border-radius: 16px; box-shadow: 0 10px 30px rgba(60,35,10,.18); display: none; flex-direction: column; max-height: 46vh; overflow: hidden; }
         .emoji-panel.show { display: flex; }
-        .emoji-panel .ep-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 8px 8px 6px; border-bottom: 1px solid #f2ece4; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+        .emoji-panel .ep-tabs { flex: 0 0 auto; display: flex; gap: 4px; overflow-x: auto; padding: 8px 8px 6px; border-bottom: 1px solid #f2ece4; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
         .emoji-panel .ep-tabs::-webkit-scrollbar { display: none; }
         .emoji-panel .ep-tab { flex: 0 0 auto; border: none; background: #f7f2ec; color: #7a6a58; font-family: 'Cairo', sans-serif; font-size: 11.5px; font-weight: 700; padding: 6px 10px; border-radius: 999px; }
         .emoji-panel .ep-tab.on { background: var(--primary); color: #fff; }
-        .emoji-panel .ep-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 6px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        .emoji-panel .ep-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 6px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
         .emoji-panel .ep-emo { border: none; background: none; font-size: 22px; line-height: 1; padding: 6px 0; border-radius: 8px; }
         .emoji-panel .ep-emo:active { background: #f1ece6; }
         .emoji-panel .ep-load, .emoji-panel .ep-empty { grid-column: 1 / -1; padding: 18px 12px; text-align: center; font-size: 12px; color: var(--gray); font-weight: 700; }
-        .emoji-panel .ep-react-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 0; font-family: 'Cairo', sans-serif; font-size: 12px; font-weight: 700; color: var(--primary-dark); }
+        .emoji-panel .ep-react-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 6px; font-family: 'Cairo', sans-serif; font-size: 12px; font-weight: 700; color: var(--primary-dark); }
         .emoji-panel .ep-x { border: none; background: #f7f2ec; width: 26px; height: 26px; border-radius: 50%; font-size: 16px; line-height: 1; color: #7a6a58; }
         .msg-react-bar .mr-more { width: 34px; height: 34px; border: none; border-radius: 50%; background: #f3e6d6; color: #7a4a22; font-size: 20px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0; }
         .chat-empty { text-align: center; color: var(--gray); font-size: 13px; padding: 26px 10px; line-height: 1.9; }
@@ -1741,6 +1741,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216a17" defer></script>
+<script src="app.js?v=20261216a18" defer></script>
 </body>
 </html>
