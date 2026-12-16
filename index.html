@@ -877,6 +877,85 @@
         .media-viewer .mv-next { left: 12px; }
         .media-viewer.multi .mv-nav { display: flex; }
     </style>
+<style id="status-css">
+/* ===== شريط الحالات (ستوري) ===== */
+.status-bar { display: flex; gap: 12px; overflow-x: auto; padding: 10px 12px 12px; background: #fff; border-bottom: 1px solid #efe6da; scrollbar-width: none; }
+.status-bar::-webkit-scrollbar { display: none; }
+.status-bar:empty { display: none; }
+.st-item { flex: 0 0 auto; width: 72px; text-align: center; cursor: pointer; position: relative; }
+.st-ring { width: 64px; height: 64px; border-radius: 50%; padding: 3px; margin: 0 auto; box-sizing: border-box; background: #e6ded2; transition: transform .15s; }
+.st-ring.unseen { background: linear-gradient(140deg, #d8b26a, #8b4513); }
+.st-ring.mine { background: #efe6da; }
+.st-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid #fff; box-sizing: border-box; display: block; }
+.st-item:active .st-ring { transform: scale(.95); }
+.st-name { font-size: 11px; color: #6b5b4b; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-name.mine { color: #8b4513; font-weight: 700; }
+.st-plus { position: absolute; bottom: 20px; left: 6px; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, #c99b4a, #8b4513); color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
+.st-add { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; margin: 0 auto; background: #fbf6ee; border: 2px dashed #d8c8ae; color: #8b4513; font-size: 20px; }
+
+/* ===== الشيت السفلي ===== */
+.sheet-ov { position: fixed; inset: 0; background: rgba(35,22,8,.42); display: none; align-items: flex-end; justify-content: center; z-index: 520; }
+.sheet-ov.show { display: flex; }
+.sheet { background: #fff; width: 100%; max-width: 520px; border-radius: 20px 20px 0 0; padding: 6px 16px 24px; box-shadow: 0 -8px 30px rgba(60,40,20,.18); animation: sheetUp .18s ease-out; }
+@keyframes sheetUp { from { transform: translateY(46px); opacity: .5; } to { transform: none; opacity: 1; } }
+.sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: #e6ddd0; margin: 6px auto 10px; }
+.sheet-title { font-weight: 700; color: #5b3a1a; margin: 2px 4px 8px; font-size: 15px; }
+.sheet-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 8px; background: none; border: none; border-radius: 14px; text-align: right; cursor: pointer; font-family: inherit; }
+.sheet-opt:hover, .sheet-opt:active { background: #faf5ee; }
+.sheet-ico { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #f6ecdd; color: #8b4513; font-size: 17px; flex: 0 0 auto; }
+.sheet-ico.poem { background: linear-gradient(135deg, #f3e3c8, #e8d3ae); color: #7a4a1e; }
+.sheet-txt { flex: 1; display: flex; flex-direction: column; }
+.sheet-txt strong { color: #3f2a15; font-size: 15px; }
+.sheet-txt small { color: #9a8b7a; font-size: 12px; margin-top: 2px; }
+.sheet-arrow { color: #c9b7a0; font-size: 12px; }
+.priv-check { display: none; color: #2e7d32; }
+.sheet-opt.on .priv-check { display: block; }
+.edit-btn.ghost { background: #fbf6ee; color: #7a4a1e; border: 1px solid #eadfce; }
+
+/* ===== إضافة حالة ===== */
+.st-add-preview { position: relative; border-radius: 16px; background: #7a4a1e; min-height: 176px; display: flex; align-items: center; justify-content: center; padding: 14px; overflow: hidden; }
+.st-add-preview textarea { background: transparent; border: none; color: #fff; width: 100%; min-height: 148px; resize: none; text-align: center; font-family: inherit; font-size: 17px; line-height: 1.7; outline: none; }
+.st-add-preview textarea::placeholder { color: rgba(255,255,255,.6); }
+.st-add-preview #stAddImg { display: none; max-width: 100%; max-height: 240px; border-radius: 12px; }
+.st-add-preview.has-img textarea { display: none; }
+.st-add-preview.has-img #stAddImg { display: block; }
+.st-colors { display: flex; gap: 8px; padding: 12px 2px; justify-content: center; }
+.st-colors button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #e0d5c6; cursor: pointer; }
+.st-colors button.on { box-shadow: 0 0 0 2px #8b4513; }
+.st-add-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.st-send { background: linear-gradient(135deg, #c99b4a, #8b4513); color: #fff; border: none; border-radius: 12px; padding: 10px 24px; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 14px; }
+.st-send:disabled { opacity: .55; }
+.st-priv-hint { color: #9a8b7a; font-size: 11.5px; margin-top: 10px; text-align: center; }
+
+/* ===== عارض الحالة ===== */
+.stv { position: fixed; inset: 0; background: #101010; z-index: 620; display: none; flex-direction: column; color: #fff; }
+.stv.show { display: flex; }
+.stv-bars { display: flex; gap: 4px; padding: 10px 10px 0; }
+.stv-bar { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.32); overflow: hidden; }
+.stv-bar i { display: block; height: 100%; width: 0; background: #fff; }
+.stv-bar i.fill { width: 100%; transition: width 5s linear; }
+.stv-bar i.done { width: 100%; }
+.stv-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.stv-head img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,.4); }
+.stv-id { flex: 1; min-width: 0; }
+#stvName { font-weight: 700; font-size: 14px; }
+#stvTime { font-size: 11px; opacity: .72; }
+.stv-del, .stv-x { background: rgba(255,255,255,.12); border: none; color: #fff; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; flex: 0 0 auto; }
+.stv-del { display: none; }
+.stv-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 6px 18px; text-align: center; font-size: 20px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; overflow: hidden; }
+.stv-body img { max-width: 100%; max-height: 100%; border-radius: 14px; object-fit: contain; }
+.stv-nav { position: absolute; inset: 62px 0 58px; display: flex; }
+.stv-nav button { flex: 1; background: none; border: none; cursor: pointer; }
+.stv-foot { padding: 8px 14px 20px; display: flex; justify-content: center; align-items: center; min-height: 54px; }
+.stv-viewers { background: rgba(255,255,255,.14); border: none; color: #fff; border-radius: 20px; padding: 8px 16px; font-size: 13px; cursor: pointer; font-family: inherit; }
+.stv-hint { font-size: 12px; opacity: .6; }
+.stv-list { max-height: 50vh; overflow-y: auto; }
+.stv-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; }
+.stv-row img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+.stv-row .n { flex: 1; font-size: 14px; color: #3f2a15; }
+.stv-row .t { font-size: 11px; color: #9a8b7a; }
+@media (max-width: 480px) { .status-bar { padding: 8px 10px 10px; gap: 10px; } .st-item { width: 68px; } }
+</style>
 </head>
 <body>
     <svg width="0" height="0" style="position:absolute;left:-9999px" aria-hidden="true" focusable="false"><symbol id="vbadge" viewBox="0 0 24 24"><g fill="#1877F2"><circle cx="12" cy="12" r="8.9"/><circle cx="12.00" cy="5.20" r="3.7"/><circle cx="16.81" cy="7.19" r="3.7"/><circle cx="18.80" cy="12.00" r="3.7"/><circle cx="16.81" cy="16.81" r="3.7"/><circle cx="12.00" cy="18.80" r="3.7"/><circle cx="7.19" cy="16.81" r="3.7"/><circle cx="5.20" cy="12.00" r="3.7"/><circle cx="7.19" cy="7.19" r="3.7"/></g><path d="M8.28 12.56 L10.51 14.79 L15.63 9.21" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
@@ -962,11 +1041,12 @@
 <!-- ============ HOME PAGE ============ -->
 <div class="page" id="page-home">
     <div class="new-posts-pill" id="newPostsPill" onclick="app.showNewPosts()"></div>
+    <div class="status-bar" id="statusBar"></div>
     <div style="padding: 0 12px;"><div id="mostRead"></div></div>
     <main class="posts-container" id="postsContainer">
         <div class="loading-spinner"><i class="fas fa-circle-notch fa-spin"></i><p>جاري تحميل القصائد والمشاركات...</p></div>
     </main>
-    <button class="fab" onclick="app.openAddPostModal()"><i class="fas fa-pen-nib"></i></button>
+    <button class="fab" onclick="app.openAddSheet()"><i class="fas fa-plus"></i></button>
 </div>
 
 <!-- ============ SEARCH PAGE ============ -->
@@ -1173,6 +1253,7 @@
     </div>
     <div class="container">
         <button class="edit-btn" onclick="app.openEditModal()"><i class="fas fa-user-pen"></i> تعديل بيانات الحساب</button>
+        <button class="edit-btn ghost" onclick="app.openStatusPrivacy()"><i class="fas fa-user-shield"></i> خصوصية الحالة: <strong id="statusPrivacyLabel">الأصدقاء</strong></button>
         <div class="profile-tiles">
             <button class="ptile on" data-ptab="poems" onclick="app.profileTab('poems')"><i class="fas fa-feather-alt"></i><strong id="tilePoems">0</strong><span>قصائدي</span></button>
             <button class="ptile" data-ptab="friends" onclick="app.profileTab('friends')"><i class="fas fa-user-plus"></i><strong id="tileFriends">0</strong><span>أصدقائي</span></button>
@@ -1337,6 +1418,80 @@
             <button type="button" class="cmp-tool" onclick="app.openTagPicker()"><i class="fas fa-user-plus"></i> إشارة لصديق</button>
             <button type="button" class="cmp-tool" onclick="app.toggleTypeMenu(event)"><i class="fas fa-feather-pointed"></i> النوع</button>
         </div>
+    </div>
+</div>
+
+<!-- ============ إضافة جديدة: منشور أو قصيدة ============ -->
+<div class="sheet-ov" id="addSheet" onclick="if(event.target===this)app.closeAddSheet()">
+    <div class="sheet">
+        <div class="sheet-grip"></div>
+        <div class="sheet-title">إضافة جديدة</div>
+        <button type="button" class="sheet-opt" onclick="app.pickAddMode('post')">
+            <span class="sheet-ico post"><i class="fas fa-pen"></i></span>
+            <span class="sheet-txt"><strong>إضافة منشور</strong><small>قصيدة أو خاطرة أو كلام</small></span>
+            <i class="fas fa-chevron-left sheet-arrow"></i>
+        </button>
+        <button type="button" class="sheet-opt" onclick="app.pickAddMode('status')">
+            <span class="sheet-ico poem"><i class="fas fa-circle-plus"></i></span>
+            <span class="sheet-txt"><strong>إضافة حالة</strong><small>صورة أو كلام، وتختفي بعد 24 ساعة</small></span>
+            <i class="fas fa-chevron-left sheet-arrow"></i>
+        </button>
+    </div>
+</div>
+
+<!-- ============ إضافة حالة ============ -->
+<div class="sheet-ov" id="statusAdd" onclick="if(event.target===this)app.closeStatusAdd()">
+    <div class="sheet">
+        <div class="sheet-grip"></div>
+        <div class="sheet-title">حالة جديدة</div>
+        <div class="st-add-preview" id="stAddPreview">
+            <textarea id="stAddText" placeholder="اكتب حالتك..." maxlength="300" oninput="app.statusAddInput()"></textarea>
+            <img id="stAddImg" alt="">
+        </div>
+        <div class="st-colors" id="stColors"></div>
+        <div class="st-add-tools">
+            <input type="file" id="stAddFile" accept="image/*" style="display:none" onchange="app.statusAddPhoto(this)">
+            <button type="button" class="cmp-tool" onclick="document.getElementById('stAddFile').click()"><i class="fas fa-image"></i> صورة</button>
+            <button type="button" class="st-send" id="stSendBtn" onclick="app.publishStatus()">نشر الحالة</button>
+        </div>
+        <div class="st-priv-hint">خصوصية الحالة: <strong id="stAddPrivacy">الأصدقاء</strong> · بتختفي لوحدها بعد 24 ساعة</div>
+    </div>
+</div>
+
+<!-- ============ عارض الحالات ============ -->
+<div class="stv" id="statusViewer">
+    <div class="stv-bars" id="stvBars"></div>
+    <div class="stv-head">
+        <img id="stvAvatar" alt="">
+        <div class="stv-id"><div id="stvName"></div><div id="stvTime"></div></div>
+        <button type="button" class="stv-del" id="stvDel" onclick="app.deleteStatus()" title="حذف الحالة"><i class="fas fa-trash-can"></i></button>
+        <button type="button" class="stv-x" onclick="app.closeStatusViewer()" aria-label="إغلاق"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="stv-body" id="stvBody"></div>
+    <div class="stv-nav">
+        <button type="button" class="stv-prev" onclick="app.statusPrev()" aria-label="السابق"></button>
+        <button type="button" class="stv-next" onclick="app.statusNext()" aria-label="التالي"></button>
+    </div>
+    <div class="stv-foot" id="stvFoot"></div>
+</div>
+
+<!-- ============ قائمة المشاهدين ============ -->
+<div class="sheet-ov" id="statusViewers" onclick="if(event.target===this)app.closeStatusViewers()">
+    <div class="sheet">
+        <div class="sheet-grip"></div>
+        <div class="sheet-title"><i class="fas fa-eye"></i> المشاهدون (<span id="stvCount">0</span>)</div>
+        <div class="stv-list" id="stvList"></div>
+    </div>
+</div>
+
+<!-- ============ خصوصية الحالة ============ -->
+<div class="sheet-ov" id="statusPrivacy" onclick="if(event.target===this)app.closeStatusPrivacy()">
+    <div class="sheet">
+        <div class="sheet-grip"></div>
+        <div class="sheet-title">مين يشوف حالاتك؟</div>
+        <button type="button" class="sheet-opt" data-priv="friends" onclick="app.setStatusPrivacy('friends')"><span class="sheet-ico"><i class="fas fa-user-group"></i></span><span class="sheet-txt"><strong>الأصدقاء</strong><small>أصدقاؤك بس (الافتراضي)</small></span><i class="fas fa-check priv-check"></i></button>
+        <button type="button" class="sheet-opt" data-priv="all" onclick="app.setStatusPrivacy('all')"><span class="sheet-ico"><i class="fas fa-globe"></i></span><span class="sheet-txt"><strong>الجميع</strong><small>أي حد داخل على المنصة</small></span><i class="fas fa-check priv-check"></i></button>
+        <button type="button" class="sheet-opt" data-priv="me" onclick="app.setStatusPrivacy('me')"><span class="sheet-ico"><i class="fas fa-lock"></i></span><span class="sheet-txt"><strong>أنا فقط</strong><small>تتسجّل عندك ومحدش يشوفها</small></span><i class="fas fa-check priv-check"></i></button>
     </div>
 </div>
 

@@ -349,7 +349,7 @@ const app = {
         }
         app._firstNav = false;
 
-        if (page === 'home') app.loadPosts();
+        if (page === 'home') { app.loadPosts(); app.loadStatuses(); }
         if (page === 'profile') app.loadProfile();
         if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); }
         if (page === 'friends') { app.loadFriends(); app.loadFriendsPosts(); }
@@ -2190,6 +2190,7 @@ const app = {
         document.getElementById('profileName').textContent = app.currentUser.username;
         document.getElementById('profileEmail').textContent = app.currentUser.email;
         document.getElementById('profileBadge').style.display = app.currentUser.verified ? 'inline-flex' : 'none';
+        app.statusPaintPrivacy();
         
         db.ref('posts').orderByChild('userId').equalTo(app.currentUser.uid).once('value', async (snap) => {
             let uCount = 0, uLikes = 0;
@@ -2667,6 +2668,395 @@ const app = {
             if (!failed.length) { app.navigate('home'); }
         });
     },
+
+    // ============ شيت الإضافة: منشور أو حالة ============
+    openAddSheet() {
+        if (!app.currentUser) { app.showCustomPopup('error', 'تسجيل الدخول', 'سجّل دخول الأول عشان تضيف حاجة.'); return; }
+        const el = document.getElementById('addSheet');
+        if (!el) return;
+        el.classList.add('show');
+        app.ovPush('addsheet');
+    },
+    closeAddSheet() {
+        const el = document.getElementById('addSheet');
+        if (el) el.classList.remove('show');
+        app.ovPop('addsheet');
+    },
+    pickAddMode(mode) {
+        app.closeAddSheet();
+        setTimeout(() => {
+            if (mode === 'status') app.openStatusAdd();
+            else app.openAddPostModal();
+        }, 80);
+    },
+
+    // ============ الحالات (تختفي بعد 24 ساعة) ============
+    STATUS_TTL: 24 * 60 * 60 * 1000,
+    STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
+    STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
+    statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
+    statusAgo(ts) {
+        const n = Number(ts) || 0;
+        if (!n) return '';
+        const diff = Math.max(0, Date.now() - n);
+        const m = Math.floor(diff / 60000);
+        if (m < 1) return 'الآن';
+        if (m < 60) return 'من ' + m + ' دقيقة';
+        const h = Math.floor(m / 60);
+        return 'من ' + h + ' ساعة';
+    },
+    statusSeenMap() {
+        try { return JSON.parse(localStorage.getItem('ash3ari_seen_status') || '{}') || {}; } catch (e) { return {}; }
+    },
+    statusMarkSeen(sid) {
+        const m = app.statusSeenMap();
+        m[sid] = 1;
+        try { localStorage.setItem('ash3ari_seen_status', JSON.stringify(m)); } catch (e) {}
+    },
+
+    // ===== خصوصية الحالة =====
+    statusPrivacyValue() {
+        const v = (app.currentUser || {}).statusPrivacy;
+        return (v === 'all' || v === 'me') ? v : 'friends';
+    },
+    statusPaintPrivacy() {
+        const l1 = document.getElementById('statusPrivacyLabel');
+        if (l1) l1.textContent = app.STATUS_PRIV_LABEL[app.statusPrivacyValue()];
+        const l2 = document.getElementById('stAddPrivacy');
+        if (l2) l2.textContent = app.STATUS_PRIV_LABEL[app.statusPrivacyValue()];
+    },
+    openStatusPrivacy() {
+        const box = document.getElementById('statusPrivacy');
+        if (!box) return;
+        const cur = app.statusPrivacyValue();
+        Array.prototype.forEach.call(box.querySelectorAll('.sheet-opt'), o => {
+            o.classList.toggle('on', o.getAttribute('data-priv') === cur);
+        });
+        box.classList.add('show');
+        app.ovPush('statuspriv');
+    },
+    closeStatusPrivacy() {
+        const b = document.getElementById('statusPrivacy');
+        if (b) b.classList.remove('show');
+        app.ovPop('statuspriv');
+    },
+    async setStatusPrivacy(v) {
+        if (!app.currentUser) return;
+        if (['friends', 'all', 'me'].indexOf(v) === -1) return;
+        try {
+            await db.ref('users/' + app.currentUser.uid + '/statusPrivacy').set(v);
+        } catch (e) {
+            app.showCustomPopup('error', 'ماحصلش', 'خصوصية الحالة ماتغيرتش، جرّب تاني.');
+            return;
+        }
+        app.currentUser.statusPrivacy = v;
+        app.statusPaintPrivacy();
+        app.closeStatusPrivacy();
+        app.loadStatuses();
+    },
+
+    // ===== تحميل الحالات ورسم الشريط =====
+    async loadStatuses() {
+        const bar = document.getElementById('statusBar');
+        if (!bar) return;
+        app.statusPaintPrivacy();
+        if (!app.currentUser) { bar.innerHTML = ''; return; }
+        const me = app.currentUser.uid;
+        const now = Date.now();
+        const expired = [];
+        const grab = async (uid) => {
+            const live = [];
+            try {
+                const snap = await db.ref('statuses/' + uid).once('value');
+                snap.forEach(c => {
+                    const it = Object.assign({ id: c.key }, c.val() || {});
+                    if (Number(it.expiresAt || 0) > now) live.push(it);
+                    else expired.push({ uid: uid, id: it.id });
+                });
+            } catch (e) {}
+            live.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+            return live;
+        };
+        app._statusMine = await grab(me);
+        let friends = {};
+        try { const f = await db.ref('friends/' + me).once('value'); friends = f.val() || {}; } catch (e) {}
+        const uids = Object.keys(friends).filter(u => u && u !== me);
+        const rows = await Promise.all(uids.map(async (uid) => {
+            const live = await grab(uid);
+            if (!live.length) return null;
+            const f = friends[uid] || {};
+            return { uid: uid, name: f.name || live[0].username || 'شاعر', image: f.image || live[0].userImage || '', items: live };
+        }));
+        app._statusFriends = rows.filter(Boolean);
+        app.renderStatusBar();
+        // اللي عدّت عليه 24 ساعة بيتشال فعلاً من قاعدة البيانات، مش بيتخبّى بس
+        expired.forEach(x => {
+            db.ref('statuses/' + x.uid + '/' + x.id).remove()
+                .then(() => db.ref('statusViews/' + x.uid + '/' + x.id).remove().catch(() => {}))
+                .catch(() => {});
+        });
+    },
+    renderStatusBar() {
+        const bar = document.getElementById('statusBar');
+        if (!bar) return;
+        if (!app.currentUser) { bar.innerHTML = ''; return; }
+        const seen = app.statusSeenMap();
+        const dImg = app.statusDImg;
+        const mine = app._statusMine || [];
+        let html = '';
+        const meImg = app.currentUser.profileImage || dImg;
+        if (mine.length) {
+            const allSeen = mine.every(s => seen[s.id]);
+            html += '<div class="st-item" onclick="app.openStatusViewer(\'' + app.currentUser.uid + '\')">'
+                + '<div class="st-ring ' + (allSeen ? '' : 'unseen') + '"><img src="' + app.escapeHtml(meImg) + '" alt="" onerror="this.src=\'' + dImg + '\'"></div>'
+                + '<div class="st-plus" onclick="event.stopPropagation();app.openStatusAdd()"><i class="fas fa-plus"></i></div>'
+                + '<div class="st-name mine">حالتي</div></div>';
+        } else {
+            html += '<div class="st-item" onclick="app.openStatusAdd()"><div class="st-add"><i class="fas fa-plus"></i></div><div class="st-name mine">حالتي</div></div>';
+        }
+        (app._statusFriends || []).forEach(g => {
+            const unseen = g.items.some(s => !seen[s.id]);
+            html += '<div class="st-item" onclick="app.openStatusViewer(\'' + g.uid + '\')">'
+                + '<div class="st-ring ' + (unseen ? 'unseen' : '') + '"><img src="' + app.escapeHtml(g.image || dImg) + '" alt="" onerror="this.src=\'' + dImg + '\'"></div>'
+                + '<div class="st-name">' + app.escapeHtml(g.name) + '</div></div>';
+        });
+        bar.innerHTML = html;
+    },
+
+    // ===== إضافة حالة =====
+    openStatusAdd() {
+        if (!app.currentUser) { app.showCustomPopup('error', 'تسجيل الدخول', 'سجّل دخول الأول عشان تضيف حالة.'); return; }
+        app._stBg = app.STATUS_COLORS[0];
+        app._stImage = null;
+        const ta = document.getElementById('stAddText');
+        if (ta) ta.value = '';
+        const prev = document.getElementById('stAddPreview');
+        if (prev) { prev.classList.remove('has-img'); prev.style.background = app._stBg; }
+        const img = document.getElementById('stAddImg');
+        if (img) img.src = '';
+        const file = document.getElementById('stAddFile');
+        if (file) file.value = '';
+        app.statusPaintColors();
+        app.statusPaintPrivacy();
+        const box = document.getElementById('statusAdd');
+        if (box) { box.classList.add('show'); app.ovPush('statusadd'); }
+        setTimeout(() => { const t = document.getElementById('stAddText'); if (t) t.focus(); }, 140);
+    },
+    closeStatusAdd() {
+        const b = document.getElementById('statusAdd');
+        if (b) b.classList.remove('show');
+        app.ovPop('statusadd');
+    },
+    statusPaintColors() {
+        const box = document.getElementById('stColors');
+        if (!box) return;
+        box.innerHTML = app.STATUS_COLORS.map(c =>
+            '<button type="button" class="' + (c === app._stBg ? 'on' : '') + '" style="background:' + c + '" onclick="app.pickStatusColor(\'' + c + '\')" aria-label="لون"></button>'
+        ).join('');
+    },
+    pickStatusColor(c) {
+        app._stBg = c;
+        const prev = document.getElementById('stAddPreview');
+        if (prev && !app._stImage) prev.style.background = c;
+        app.statusPaintColors();
+    },
+    statusAddPhoto(input) {
+        const f = input && input.files && input.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            app._stImage = e.target.result;
+            const img = document.getElementById('stAddImg');
+            if (img) img.src = app._stImage;
+            const prev = document.getElementById('stAddPreview');
+            if (prev) prev.classList.add('has-img');
+        };
+        reader.readAsDataURL(f);
+    },
+    async publishStatus() {
+        const me = app.currentUser;
+        if (!me) return;
+        const ta = document.getElementById('stAddText');
+        const text = String((ta && ta.value) || '').trim();
+        if (!text && !app._stImage) {
+            app.showCustomPopup('error', 'حالة فاضية', 'اكتب حاجة أو اختار صورة الأول.');
+            return;
+        }
+        const btn = document.getElementById('stSendBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'جاري النشر...'; }
+        try {
+            let imageUrl = '';
+            if (app._stImage) {
+                const blob = await app.dataUrlToBlob(app._stImage);
+                const up = blob ? await app.uploadPhoto(blob) : null;
+                if (up && up.url) imageUrl = app.cdnUrl(up.url, 1000);
+            }
+            const ref = db.ref('statuses/' + me.uid).push();
+            const now = Date.now();
+            await ref.set({
+                userId: me.uid,
+                username: me.username || 'شاعر',
+                userImage: me.profileImage || '',
+                kind: imageUrl ? 'image' : 'text',
+                text: text,
+                imageUrl: imageUrl,
+                bg: app._stBg || app.STATUS_COLORS[0],
+                createdAt: now,
+                expiresAt: now + app.STATUS_TTL
+            });
+            app._stImage = null;
+            app.closeStatusAdd();
+            await app.loadStatuses();
+            app.openStatusViewer(me.uid);
+        } catch (e) {
+            app.showCustomPopup('error', 'الحالة ماتنشرتش', 'جرّب تاني بعد لحظة.');
+        }
+        if (btn) { btn.disabled = false; btn.textContent = 'نشر الحالة'; }
+    },
+
+    // ===== عارض الحالة =====
+    openStatusViewer(uid) {
+        if (!app.currentUser || !uid) return;
+        const isMine = uid === app.currentUser.uid;
+        const group = isMine
+            ? { uid: uid, name: 'حالتي', image: app.currentUser.profileImage || '', items: app._statusMine || [] }
+            : (app._statusFriends || []).filter(g => g.uid === uid)[0];
+        if (!group || !group.items || !group.items.length) return;
+        app._stvGroup = group;
+        app._stvMine = isMine;
+        app._stvIndex = 0;
+        const el = document.getElementById('statusViewer');
+        if (!el) return;
+        el.classList.add('show');
+        app.ovPush('statusv');
+        const del = document.getElementById('stvDel');
+        if (del) del.style.display = isMine ? 'flex' : 'none';
+        app.renderStatusAt(0);
+    },
+    renderStatusAt(i) {
+        const g = app._stvGroup;
+        if (!g) return;
+        const items = g.items;
+        if (i < 0) i = 0;
+        if (i >= items.length) { app.closeStatusViewer(); return; }
+        app._stvIndex = i;
+        const it = items[i];
+        const bars = document.getElementById('stvBars');
+        if (bars) bars.innerHTML = items.map((x, k) => '<div class="stv-bar"><i class="' + (k < i ? 'done' : '') + '" id="stvbar-' + k + '"></i></div>').join('');
+        const avatar = document.getElementById('stvAvatar');
+        if (avatar) avatar.src = g.image || it.userImage || app.statusDImg;
+        const nameEl = document.getElementById('stvName');
+        if (nameEl) nameEl.textContent = app._stvMine ? 'حالتي' : (g.name || it.username || 'شاعر');
+        const timeEl = document.getElementById('stvTime');
+        if (timeEl) timeEl.textContent = app.statusAgo(it.createdAt);
+        const body = document.getElementById('stvBody');
+        if (body) {
+            if (it.kind === 'image' && it.imageUrl) {
+                body.style.background = '#101010';
+                body.innerHTML = '<img src="' + app.escapeHtml(it.imageUrl) + '" alt="">'
+                    + (it.text ? '<div class="stv-cap">' + app.escapeHtml(it.text) + '</div>' : '');
+            } else {
+                body.style.background = it.bg || '#7a4a1e';
+                body.innerHTML = '<div>' + app.escapeHtml(it.text || '') + '</div>';
+            }
+        }
+        const foot = document.getElementById('stvFoot');
+        if (foot) {
+            foot.innerHTML = app._stvMine
+                ? '<button type="button" class="stv-viewers" onclick="app.showStatusViewers()"><i class="fas fa-eye"></i> <span id="stvViewCount">...</span></button>'
+                : '<span class="stv-hint">اضغط يمين أو شمال للتنقل</span>';
+        }
+        if (app._stvMine) app.statusPaintViewCount(it.id);
+        else app.markStatusSeen(g.uid, it.id);
+        const bar = document.getElementById('stvbar-' + i);
+        if (bar) requestAnimationFrame(() => bar.classList.add('fill'));
+        clearTimeout(app._stvTimer);
+        app._stvTimer = setTimeout(() => app.statusNext(), 5000);
+    },
+    statusNext() {
+        const g = app._stvGroup;
+        if (!g) return;
+        if (app._stvIndex + 1 < g.items.length) app.renderStatusAt(app._stvIndex + 1);
+        else app.closeStatusViewer();
+    },
+    statusPrev() {
+        if (app._stvIndex > 0) app.renderStatusAt(app._stvIndex - 1);
+        else app.renderStatusAt(0);
+    },
+    closeStatusViewer() {
+        clearTimeout(app._stvTimer);
+        const el = document.getElementById('statusViewer');
+        if (el) el.classList.remove('show');
+        app.ovPop('statusv');
+        app._stvGroup = null;
+    },
+    async markStatusSeen(ownerUid, sid) {
+        if (!app.currentUser || !ownerUid || ownerUid === app.currentUser.uid) return;
+        app.statusMarkSeen(sid);
+        try {
+            await db.ref('statusViews/' + ownerUid + '/' + sid + '/' + app.currentUser.uid).set({
+                at: Date.now(),
+                name: app.currentUser.username || '',
+                image: app.currentUser.profileImage || ''
+            });
+        } catch (e) {}
+        app.renderStatusBar();
+    },
+    async statusPaintViewCount(sid) {
+        const el = document.getElementById('stvViewCount');
+        if (!el || !app.currentUser) return;
+        try {
+            const s = await db.ref('statusViews/' + app.currentUser.uid + '/' + sid).once('value');
+            const n = s.numChildren() || 0;
+            el.textContent = n ? (n + ' مشاهدة') : 'لسه محدش شاف';
+        } catch (e) { el.textContent = 'لسه محدش شاف'; }
+    },
+    async showStatusViewers() {
+        const g = app._stvGroup;
+        if (!g || !app._stvMine || !app.currentUser) return;
+        const it = g.items[app._stvIndex];
+        if (!it) return;
+        let rows = [];
+        try {
+            const s = await db.ref('statusViews/' + app.currentUser.uid + '/' + it.id).once('value');
+            s.forEach(c => rows.push(Object.assign({ uid: c.key }, c.val() || {})));
+        } catch (e) {}
+        rows.sort((a, b) => (b.at || 0) - (a.at || 0));
+        const dImg = app.statusDImg;
+        const cnt = document.getElementById('stvCount');
+        if (cnt) cnt.textContent = rows.length;
+        const list = document.getElementById('stvList');
+        if (list) {
+            list.innerHTML = rows.length
+                ? rows.map(r => '<div class="stv-row"><img src="' + app.escapeHtml(r.image || dImg) + '" alt="" onerror="this.src=\'' + dImg + '\'"><div class="n">' + app.escapeHtml(r.name || 'شاعر') + '</div><div class="t">' + app.statusAgo(r.at) + '</div></div>').join('')
+                : '<div style="padding:18px 6px;color:#9a8b7a;font-size:13px;">لسه محدش شاف الحالة دي.</div>';
+        }
+        const box = document.getElementById('statusViewers');
+        if (box) { box.classList.add('show'); app.ovPush('stvlist'); }
+    },
+    closeStatusViewers() {
+        const b = document.getElementById('statusViewers');
+        if (b) b.classList.remove('show');
+        app.ovPop('stvlist');
+    },
+    deleteStatus() {
+        const g = app._stvGroup;
+        if (!g || !app._stvMine || !app.currentUser) return;
+        const it = g.items[app._stvIndex];
+        if (!it) return;
+        app.showCustomPopup('confirm', 'حذف الحالة', 'هتتشال من عندك ومن عند اللي شافوها. متأكد؟', async () => {
+            try {
+                await db.ref('statuses/' + app.currentUser.uid + '/' + it.id).remove();
+                db.ref('statusViews/' + app.currentUser.uid + '/' + it.id).remove().catch(() => {});
+            } catch (e) {
+                app.showCustomPopup('error', 'ماحصلش', 'الحالة ماتحذفتش، جرّب تاني.');
+                return;
+            }
+            app.closeStatusViewer();
+            await app.loadStatuses();
+        });
+    },
+
 
     // ============ البحث المتقدم ============
     loadAllPostsForSearch() {
@@ -4174,6 +4564,11 @@ const app = {
         if (id === 'chatmenu') { const m = document.getElementById('chatMenu'); if (m) m.classList.remove('show'); return; }
         if (id === 'poemmenu') { const m = document.getElementById('poemMenu'); if (m) m.classList.remove('show'); return; }
         if (id === 'attach') { const m = document.getElementById('attachSheet'); if (m) m.classList.remove('show'); return; }
+        if (id === 'addsheet') return app.closeAddSheet();
+        if (id === 'statusadd') return app.closeStatusAdd();
+        if (id === 'statusv') return app.closeStatusViewer();
+        if (id === 'stvlist') return app.closeStatusViewers();
+        if (id === 'statuspriv') return app.closeStatusPrivacy();
     },
     // ============ نظام الإشعارات ============
     listenToUnreadNotificationsCount() {

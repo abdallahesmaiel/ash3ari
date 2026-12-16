@@ -148,6 +148,34 @@
       }
     },
 
+    // الحالات: صاحبها بيكتبها ويحذفها، واللي بيشوفها حسب خصوصية الحالة
+    // (أصدقاء / الجميع / أنا فقط). والحالة اللي عدّت 24 ساعة أي حد داخل
+    // يقدر يمسحها عشان تختفي فعلاً من قاعدة البيانات مش تتخبّى بس.
+    "statuses": {
+      "$uid": {
+        ".read": "auth.uid === $uid || (auth != null && (root.child('users/' + $uid + '/statusPrivacy').val() === 'all' || (root.child('users/' + $uid + '/statusPrivacy').val() !== 'me' && root.child('friends/' + $uid + '/' + auth.uid).exists())))",
+        "$sid": {
+          ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2' || (data.exists() && data.child('expiresAt').val() < now && newData.val() === null)",
+          ".validate": "newData.val() === null || newData.child('expiresAt').val() > now"
+        }
+      }
+    },
+
+    // المشاهدين: كل واحد بيسجّل مشاهدته هو بس، وصاحب الحالة والأدمن بس
+    // اللي بيشوفوا اللستة.
+    "statusViews": {
+      "$uid": {
+        ".read": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        "$sid": {
+          ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2' || !root.child('statuses/' + $uid + '/' + $sid).exists()",
+          "$viewer": {
+            ".read": "auth.uid === $viewer || auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+            ".write": "auth.uid === $viewer && auth.uid !== $uid"
+          }
+        }
+      }
+    },
+
     // لوحة الأدمن: للأدمن بس.
     "adminNotifications": {
       ".read": "auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
