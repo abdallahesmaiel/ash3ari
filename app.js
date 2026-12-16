@@ -78,6 +78,8 @@ const app = {
         // زر الرجوع في الموبايل يرجع للصفحة السابقة داخل التطبيق
         window.addEventListener('popstate', (e) => {
             if (!app.currentUser) return;
+            // زر الرجوع بيلغي تحديد الرسالة الأول، من غير ما يخرج من المحادثة
+            if (app._selMsg) { app.clearMsgSel(); try { history.pushState({ page: app._currentPage }, '', '#' + app._currentPage); } catch (err) {} return; }
             if (app._ovSkip) { app._ovSkip = false; return; }
             const stack = app._ovStack || [];
             if (stack.length) {
@@ -2835,7 +2837,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a2',
+    BUILD: '2026-12-16 a3',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4977,20 +4979,23 @@ const app = {
         box.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.msg')) e.preventDefault(); });
     },
     // وضع التحديد زي واتساب: الضغط الطويل بيحدد الرسالة والشريط العلوي بيتحول لأزرار
+    // التحديد بيلوّن الرسالة بس. الهيدر بيفضل زي ما هو، والتلات نقط بتتصرف
+    // حسب الحالة: رسالة محددة = قائمة الرسالة، مفيش تحديد = قائمة المحادثة.
     selectMsg(id) {
         const m = (app._chatRows || {})[id];
         if (!m) return;
         app._selMsg = id;
         document.querySelectorAll('#chatInner .msg').forEach(el => el.classList.toggle('sel', el.getAttribute('data-mid') === id));
-        const bar = document.getElementById('chatSelBar');
-        if (bar) bar.classList.add('show');
         if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
+    },
+    // زر الرجوع في المحادثة: بيلغي التحديد الأول، وبعدها بس بيخرج للرسايل
+    chatBack() {
+        if (app._selMsg) { app.clearMsgSel(); return; }
+        app.navigate('chats');
     },
     clearMsgSel() {
         app._selMsg = null;
         document.querySelectorAll('#chatInner .msg.sel').forEach(el => el.classList.remove('sel'));
-        const bar = document.getElementById('chatSelBar');
-        if (bar) bar.classList.remove('show');
     },
     selAction(kind) {
         const id = app._selMsg;
