@@ -1830,7 +1830,9 @@ const app = {
             const users = snap.val() || {};
             const byName = {};
             const verified = {};
+            const testUids = app.TEST_UIDS || [];
             Object.keys(users).forEach(uid => {
+                if (testUids.indexOf(uid) !== -1) return; // حسابات التجربة مش بتظهر في الإشارات
                 const u = users[uid] || {};
                 if (u.verified === true) verified[uid] = true;
                 const name = String(u.username || '').trim();
@@ -1871,7 +1873,8 @@ const app = {
             const snap = await db.ref('users').once('value');
             const users = snap.val() || {};
             const list = [];
-            Object.keys(users).forEach(uid => { const n = ((users[uid] || {}).username || '').trim(); if (n) list.push({ uid, name: n }); });
+            const testUids2 = app.TEST_UIDS || [];
+            Object.keys(users).forEach(uid => { if (testUids2.indexOf(uid) !== -1) return; const n = ((users[uid] || {}).username || '').trim(); if (n) list.push({ uid, name: n }); });
             list.sort((a, b) => b.name.length - a.name.length);
             list.forEach(u => {
                 if (u.uid === app.currentUser.uid || ids.indexOf(u.uid) !== -1) return;
@@ -2176,8 +2179,10 @@ const app = {
         try { const snap = await db.ref('users').once('value'); users = snap.val() || {}; } catch(e) {}
         const mine = app._friends || {}, reqs = app._friendReqs || {}, sent = app._friendSent || {};
         const results = [];
+        const testUids = app.TEST_UIDS || [];
         Object.keys(users).forEach(uid => {
             if (uid === app.currentUser.uid) return;
+            if (testUids.indexOf(uid) !== -1) return; // حسابات التجربة مش بتظهر في البحث
             const u = users[uid] || {};
             const name = String(u.username || '');
             if (!name || name.toLowerCase().indexOf(q.toLowerCase()) === -1) return;
@@ -2791,7 +2796,7 @@ const app = {
     // ============ الحالات (تختفي بعد 24 ساعة) ============
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
-    BUILD: '2026-12-16 n',
+    BUILD: '2026-12-16 o',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -6111,6 +6116,9 @@ const app = {
                 await killIfExists('friendRequests/' + uid, 'friendRequests');
                 await killIfExists('friendRequestsSent/' + uid, 'friendRequestsSent');
                 await killIfExists('pushSubscriptions/' + uid, 'pushSubscriptions');
+                // حالات حسابات التجربة ومشاهداتها
+                await killIfExists('statuses/' + uid, 'users');
+                await killIfExists('statusViews/' + uid, 'users');
             }
             for (const pid of posts) await kill('posts/' + pid, 'posts');
             // أي قصيدة تانية لسه متبقية من حساب تجريبي (من غير استعلام محتاج فهرس)
