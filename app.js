@@ -836,7 +836,7 @@ const app = {
 
                 <div class="post-stats">
                     <div class="rx-cluster">${uniqueReactions.length ? '<span class="rx-icons">' + uniqueReactions.slice(0, 3).join('') + '</span>' : ''}<span class="rx-count">${likesCount ? likesCount + ' تفاعل' : 'لسه مفيش تفاعل'}</span></div>
-                    <div class="stats-right"><span class="stat-comments" onclick="${commentBtn}">${commentsCount} تعليق</span><span class="stat-views"><i class="fas fa-eye"></i> <span data-views-for="${p.id}">0</span> قراءة</span></div>
+                    <div class="stats-right"><span class="stat-comments" onclick="${commentBtn}">${commentsCount} تعليق</span><span class="stat-views"><i class="fas fa-eye"></i> <span data-views-for="${p.id}">${app.viewCount((app._views || {})[p.id])}</span> قراءة</span></div>
                 </div>
 
                 <div class="post-actions">
@@ -923,7 +923,7 @@ const app = {
     // عدد القراءات: كل حساب بيتحسب مرة واحدة بس لكل قصيدة، مربوط بالـ uid
     // القارئ بيتحسب مرة واحدة بس: المفتاح هو uid بتاعه، فمهما فتح القصيدة تاني
     // بيفضل قارئ واحد. المفاتيح اللي مش uid (بقايا تجارب قديمة) وحسابات التجربة
-    // مش بتتحسب، والقراءة بتاعت صاحب القصيدة نفسها مش بتتحسب عليه.
+    // مش بتتحسب. وقراية صاحب القصيدة نفسه بتتحسب زي أي قارئ، مرة واحدة بس.
     viewCount(v) {
         if (v == null) return 0;
         if (typeof v === 'number') return v;
@@ -943,13 +943,11 @@ const app = {
         if (!postId) return;
         const me = app.currentUser;
         if (!me || !me.uid) return;
-        // صاحب القصيدة مش بيتحسب له قراءة على قصيدته
         const post = app.findPost(postId)
             || (app.allPostsStatic || []).filter((x) => x.id === postId)[0]
             || (app._profilePosts || []).filter((x) => x.id === postId)[0];
         // القصيدة اللي مش معروفة لسه: منعدّهاش، أحسن ما نعدّ قراءة مش حقيقية
         if (!post) return;
-        if (post.userId === me.uid) return;
         // مرة واحدة في الجلسة دي عشان مش نكتب نفس الحاجة كل ما القصيدة تظهر
         app._viewedNow = app._viewedNow || {};
         if (app._viewedNow[postId]) return;
@@ -1468,7 +1466,7 @@ const app = {
                     '<div class="reply-chip" id="replyChip-' + scope + '-' + postId + '"></div>' +
                     '<div class="mention-pick" id="mentionPick-' + scope + '-' + postId + '"></div>' +
                     '<div class="comment-input-wrap">' +
-                        '<input type="text" id="commentInput-' + scope + '-' + postId + '" placeholder="اكتب ردك... واكتب @ لإشارة صاحب">' +
+                        '<input type="text" enterkeyhint="send" id="commentInput-' + scope + '-' + postId + '" placeholder="اكتب ردك... واكتب @ لإشارة صاحب">' +
                         '<button onclick="app.addComment(\'' + postId + '\',\'' + scope + '\')"><i class="fas fa-paper-plane"></i></button>' +
                     '</div>' +
                 '</div>';
@@ -1492,6 +1490,8 @@ const app = {
         const sc = document.getElementById('ovScroll');
         if (sc) sc.scrollTop = 0;
         app.loadComments(postId, 'overlay');
+        // فتح القصيدة من لينك أو من الشيت بيعدّ قراءة على طول، والرقم بيتحدّث في نفس اللحظة
+        app.countView(postId);
     },
     closeCommentsOverlay() {
         const postId = app._ovPostId;
@@ -1867,7 +1867,17 @@ const app = {
         app._mentionIdx = 0;
     },
     onCommentKeydown(e) {
-        if (!app._mentionCtx) return;
+        if (!app._mentionCtx) {
+            // من غير قائمة إشارة: زر الإرسال في كيبورد الموبايل يبعت التعليق
+            const inp = e.target;
+            if (e.key !== 'Enter' || !inp || !inp.id || inp.id.indexOf('commentInput-') !== 0) return;
+            e.preventDefault();
+            const rest = inp.id.slice('commentInput-'.length);
+            const cut = rest.indexOf('-');
+            if (cut < 1) return;
+            app.addComment(rest.slice(cut + 1), rest.slice(0, cut));
+            return;
+        }
         const list = app._mentionCtx.people || [];
         if (e.key === 'ArrowDown') { e.preventDefault(); app._mentionIdx = Math.min((app._mentionIdx || 0) + 1, list.length - 1); app.showMentionMenu(); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); app._mentionIdx = Math.max((app._mentionIdx || 0) - 1, 0); app.showMentionMenu(); }
@@ -2904,7 +2914,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a29',
+    BUILD: '2026-12-16 a30',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
