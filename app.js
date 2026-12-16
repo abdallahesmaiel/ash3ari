@@ -103,8 +103,13 @@ const app = {
             if (app._ovSkip) { app._ovSkip = false; return; }
             // نفس الترتيب في كل مرة، وأي طبقة اتقفلت بنرجّع حالة للتاريخ
             // عشان الضغطة اللي بعدها تلاقي طبقة تانية تقفلها
-            if (app.handleBack()) {
-                try { history.pushState({ page: app._currentPage }, '', '#' + app._currentPage); } catch (err) {}
+            const closedKind = app.handleBack();
+            if (closedKind) {
+                // الطبقات اللي بتحجز سجل تاريخ (ovPush) أو اللي بتتنقل لصفحة بتحجز سجل بنفسها،
+                // فمش بنزوّد سجل جديد — غير كده زرار الرجوع كان بيلف في مكانه ومش بيخرج من الصفحة
+                if (closedKind === 'sel' || closedKind === 'sheet') {
+                    try { history.pushState({ page: app._currentPage }, '', '#' + app._currentPage); } catch (err) {}
+                }
                 return;
             }
             const stack = app._ovStack || [];
@@ -3315,7 +3320,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a49',
+    BUILD: '2026-12-16 a50',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4899,7 +4904,19 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         app._usersLiveRef = db.ref('users');
         app._usersLiveRef.on('value', (snap) => {
             app._usersAll = snap.val() || {};
-            app.onUsersChanged();
+            // بنعيد الرسم بس لما اسم حد أو صورته تتغير فعلاً.
+            // الـ presence (متصل / آخر ظهور) بيتكتب في نفس العقدة كل شوية، وكان بيعيد رسم
+            // المحادثة كلها من الأول مع كل كتابة، فالرسايل بتتقل وانت بتنزل وتطلع فيها.
+            let sig = '';
+            const all = app._usersAll;
+            Object.keys(all).sort().forEach(k => {
+                const u = all[k] || {};
+                sig += k + '|' + String(u.username || '') + '|' + String(u.profileImage || '') + ';';
+            });
+            if (sig === app._usersSig) return;
+            app._usersSig = sig;
+            clearTimeout(app._usersTimer);
+            app._usersTimer = setTimeout(() => { try { app.onUsersChanged(); } catch (e) {} }, 150);
         });
     },
     // أي تغيير في الأسماء: نعيد رسم اللي ظاهر قدام المستخدم على طول
@@ -5566,7 +5583,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             ov.classList.remove('show');
             app._msgSheetId = null;
             app._ovStack = (app._ovStack || []).filter(id => id !== 'msgmenu' && id !== 'chatmenu');
-            return true;
+            return 'sheet';
         }
         const stack = app._ovStack || [];
         if (stack.length) {
@@ -5574,12 +5591,13 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             app._ovFromHistory = true;
             try { app.closeOverlayById(id); } catch (e) {}
             app._ovFromHistory = false;
-            return true;
+            // الطبقات دي بتحجز سجل تاريخ بنفسها (ovPush)، فالرجوع بياخده ومش محتاجين نزوّد واحد
+            return 'ov';
         }
-        if (app._selMsg) { app.clearMsgSel(); return true; }
-        if (app._currentPage === 'chat') { app.navigate('chats'); return true; }
-        if (app._currentPage === 'chats') { app.navigate('home'); return true; }
-        return false;
+        if (app._selMsg) { app.clearMsgSel(); return 'sel'; }
+        if (app._currentPage === 'chat') { app.navigate('chats'); return 'page'; }
+        if (app._currentPage === 'chats') { app.navigate('home'); return 'page'; }
+        return '';
     },
     // زر الرجوع اللي جوه المحادثة بيمشي بنفس الترتيب
     chatBack() {
@@ -5764,11 +5782,18 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         app.hideReactBar();
         return sheet;
     },
-    closeMsgSheet() {
+    // silent = بنقفل الشيت من غير history.back، لأن طبقة تانية هتاخد مكانه في نفس سجل التاريخ.
+    // من غير كده كنا بنعمل history.back وبعدها history.pushState في نفس اللحظة، والاتنين بيتلخبطوا
+    // وزر الرجوع يقف مكانه أو يخرج من الموقع.
+    closeMsgSheet(silent) {
         const ov = document.getElementById('msgSheetOv');
         if (ov) ov.classList.remove('show');
         app._msgSheetId = null;
-        app.ovPop('msgmenu');
+        if (silent) {
+            app._ovStack = (app._ovStack || []).filter(id => id !== 'msgmenu' && id !== 'chatmenu');
+        } else {
+            app.ovPop('msgmenu');
+        }
         if (app._selMsg && app._currentPage === 'chat') app.showReactBar();
     },
     msgReactRowHtml(id) {
@@ -5778,11 +5803,12 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         return '<div class="ms-react">' + list.map(e => '<button class="ms-emo' + (mineReaction === e ? ' on' : '') + '" onclick="app.reactToMsg(\'' + id + '\', \'' + e + '\')">' + e + '</button>').join('') + '</div>';
     },
     msgAction(kind, id) {
-        app.closeMsgSheet();
+        // إعادة التوجيه بتفتح طبقة جديدة فوق الشيت، فبنقفل الشيت من غير سجل تاريخ ونسيب الطبقة الجديدة تاخده
+        app.closeMsgSheet(kind === 'fwd');
         const menu = document.getElementById('msgMenu');
         if (menu) menu.classList.remove('show');
         if (kind === 'reply') return app.setChatReply(id);
-        if (kind === 'fwd') return app.openForward(id);
+        if (kind === 'fwd') return app.openForward(id, true);
         if (kind === 'copy') return app.copyMsgText(id);
         if (kind === 'edit') return app.openMsgEdit(id);
         if (kind === 'pin') return app.toggleMsgPin(id);
@@ -6729,7 +6755,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         others.forEach(o => app.pushNotify(o.uid, { notificationId: o.nid, body: (me.username || '') + ': ' + preview }));
     },
     // ===== إعادة توجيه رسالة، زي واتساب =====
-    async openForward(id) {
+    async openForward(id, reuseHistory) {
         const m = (app._chatRows || {})[id];
         if (!m || m.deletedForAll) return;
         app._fwdMsgId = id;
@@ -6739,7 +6765,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const search = document.getElementById('fwdSearch'); if (search) search.value = '';
         const box = document.getElementById('fwdModal');
         if (box) box.classList.add('active');
-        app.ovPush('fwd');
+        app.ovPush('fwd', reuseHistory);
         app.renderFwdList();
     },
     closeForward() {
@@ -6894,10 +6920,12 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     },
 
     // ===== أوفرلايات بترجع بزرار الرجوع في الموبايل =====
-    ovPush(id) {
+    // reuse = الطبقة اللي قبلها اتقفلت من غير history.back، فالطبقة دي بتاخد نفس سجل التاريخ
+    ovPush(id, reuse) {
         app._ovStack = app._ovStack || [];
         if (app._ovStack.indexOf(id) !== -1) return;
         app._ovStack.push(id);
+        if (reuse) return;
         try { history.pushState({ ov: id }, ''); } catch (e) {}
     },
     ovPop(id) {
