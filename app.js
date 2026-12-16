@@ -3114,6 +3114,7 @@ const app = {
         }
         clearTimeout(app._stvTimer);
         app._stvMs = ms;
+        app._stvFullMs = ms;
         app._stvRemain = ms;
         app._stvStartAt = Date.now();
         app._stvPaused = false;
@@ -3482,9 +3483,9 @@ const app = {
         app._stvRemain = Math.max(200, (app._stvMs || 0) - (Date.now() - (app._stvStartAt || 0)));
         const bar = document.getElementById('stvbar-' + app._stvIndex);
         if (bar) {
-            const w = bar.getBoundingClientRect().width;
-            const pw = bar.parentNode ? bar.parentNode.getBoundingClientRect().width : w;
-            const pct = pw ? Math.min(100, (w / pw) * 100) : 0;
+            // النسبة بتتحسب من الوقت اللي فات، مش من عرض الشريط، عشان تقف بالظبط مكانها
+            const full = app._stvFullMs || app._stvMs || 1;
+            const pct = Math.max(0, Math.min(100, 100 * (1 - app._stvRemain / full)));
             bar.style.transition = 'none';
             bar.classList.remove('fill');
             bar.style.width = pct + '%';
