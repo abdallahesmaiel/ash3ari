@@ -414,6 +414,13 @@
         .vdur { font-size: 11px; opacity: 0.85; flex: 0 0 auto; }
 
 
+        /* تبويبات صفحة الأصدقاء */
+        .friends-tabs { display: flex; gap: 8px; margin: 6px 0 14px; }
+        .friends-tabs .ftab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 8px; border-radius: 12px; border: 1px solid #eee7de; background: #fff; color: var(--dark); font-family: 'Cairo', sans-serif; font-size: 13px; font-weight: 700; }
+        .friends-tabs .ftab.on { background: var(--primary-dark); color: #fff; border-color: var(--primary-dark); }
+        .fpane { display: none; }
+        .fpane.show { display: block; }
+
         /* ===== بلاطات صفحة الحساب ===== */
         /* كروت الأرقام في صف واحد أفقي على شاشة الموبايل */
         .profile-tiles { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 6px; margin: 18px 0 8px; }
@@ -1268,13 +1275,22 @@
             <input class="search-input" id="friendSearchInput" placeholder="اكتب اسم الشاعر اللي تعرفه...">
             <button class="search-btn" onclick="app.searchFriends()"><i class="fas fa-magnifying-glass"></i> دوّر</button>
         </div>
-        <div id="friendsPostsWrap" style="display:none;">
-            <h3 class="friends-title">منشورات أصدقائي</h3>
-            <div id="friendsPosts"></div>
+        <div class="friends-tabs">
+            <button class="ftab on" data-ftab="friends" onclick="app.friendsTab('friends')"><i class="fas fa-user-check"></i> الأصدقاء</button>
+            <button class="ftab" data-ftab="suggest" onclick="app.friendsTab('suggest')"><i class="fas fa-user-plus"></i> اقتراح أصدقاء</button>
         </div>
-        <div id="friendSearchResults"></div>
-        <div id="friendRequests"></div>
-        <div id="friendsList"></div>
+        <div class="fpane show" data-fpane="friends">
+            <div id="friendsPostsWrap" style="display:none;">
+                <h3 class="friends-title">منشورات أصدقائي</h3>
+                <div id="friendsPosts"></div>
+            </div>
+            <div id="friendSearchResults"></div>
+            <div id="friendRequests"></div>
+            <div id="friendsList"></div>
+        </div>
+        <div class="fpane" data-fpane="suggest">
+            <div id="friendSuggestions"></div>
+        </div>
     </div>
 </div>
 
@@ -1759,6 +1775,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216a47" defer></script>
+<script src="app.js?v=20261216a48" defer></script>
 </body>
 </html>

@@ -466,7 +466,7 @@ const app = {
         if (page === 'home') { app.loadPosts(true); app.loadStatuses(); }
         if (page === 'profile') app.loadProfile();
         if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); }
-        if (page === 'friends') { app.loadFriends(); app.loadFriendsPosts(); }
+        if (page === 'friends') { app.loadFriends(); app.loadFriendsPosts(); if (app._friendsTab === 'suggest') app.renderFriendSuggestions(); }
         if (page === 'chats') app.loadChats();
         if (page === 'favs') app.loadFavs();
         if (page === 'poet') app.loadPoet();
@@ -2533,6 +2533,77 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if (fEl) fEl.innerHTML = followers.length ? followers.map(p => app.followRowHtml(p)).join('') : '<p class="friends-hint">لسه مفيش حد بيتابعك.</p>';
         if (gEl) gEl.innerHTML = following.length ? following.map(p => app.followRowHtml(p)).join('') : '<p class="friends-hint">لسه مش بتتابع حد.</p>';
     },
+    // تبويبات صفحة الأصدقاء: الأصدقاء / اقتراح أصدقاء
+    friendsTab(name) {
+        app._friendsTab = name || 'friends';
+        document.querySelectorAll('#page-friends .friends-tabs .ftab').forEach(b => b.classList.toggle('on', b.getAttribute('data-ftab') === app._friendsTab));
+        document.querySelectorAll('#page-friends .fpane').forEach(pn => pn.classList.toggle('show', pn.getAttribute('data-fpane') === app._friendsTab));
+        if (app._friendsTab === 'suggest') app.renderFriendSuggestions();
+    },
+    // اقتراحات مبنية على الحقيقة: أصدقاء مشتركين وناس بنتابعهم نفسهم
+    async renderFriendSuggestions() {
+        const wrap = document.getElementById('friendSuggestions');
+        if (!wrap || !app.currentUser) return;
+        wrap.innerHTML = '<div class="loading-spinner"><i class="fas fa-circle-notch fa-spin"></i></div>';
+        try {
+            const [fSnap, uSnap] = await Promise.all([db.ref('friends').once('value'), db.ref('users').once('value')]);
+            const allFriends = fSnap.val() || {};
+            const users = uSnap.val() || {};
+            app._usersAll = users;
+            const me = app.currentUser.uid;
+            const myFriends = allFriends[me] || {};
+            const myFollowing = (users[me] || {}).following || {};
+            const dismissed = (users[me] || {}).dismissedSuggestions || {};
+            const sent = app._friendSent || {};
+            const reqs = app._friendReqs || {};
+            const rows = [];
+            Object.keys(users).forEach(uid => {
+                if (!uid || uid === me || myFriends[uid] || dismissed[uid] || sent[uid] || reqs[uid]) return;
+                const u = users[uid] || {};
+                if (u.isTest === true) return;
+                const theirFriends = allFriends[uid] || {};
+                const mutual = Object.keys(myFriends).filter(f => theirFriends[f]).length;
+                const theirFollowing = u.following || {};
+                const common = Object.keys(myFollowing).filter(f => theirFollowing[f]).length;
+                if (!mutual && !common) return;
+                rows.push({ uid: uid, name: u.username || 'شاعر', image: u.profileImage || '', mutual: mutual, common: common, score: mutual * 3 + common * 2 });
+            });
+            rows.sort((a, b) => b.score - a.score);
+            const top = rows.slice(0, 12);
+            if (!top.length) {
+                wrap.innerHTML = '<p class="friends-hint">مفيش اقتراحات دلوقتي. لما تتابع ناس أو يبقى عندك أصدقاء، هنجيب لك ناس بينكم حاجة مشتركة.</p>';
+                return;
+            }
+            wrap.innerHTML = top.map(s2 => {
+                const why = s2.mutual
+                    ? ('عندكم ' + s2.mutual + (s2.mutual === 1 ? ' صديق مشترك' : ' أصدقاء مشتركين'))
+                    : ('بتتابعوا ' + s2.common + (s2.common === 1 ? ' شخص نفسه' : ' أشخاص نفسهم'));
+                return app.friendRow({ uid: s2.uid, name: s2.name, image: s2.image, sub: why },
+                    '<button class="friend-btn ghost" onclick="app.suggestFollow(\'' + s2.uid + '\')"><i class="fas fa-plus"></i> متابعة</button>' +
+                    '<button class="friend-btn ghost" onclick="app.suggestAddFriend(\'' + s2.uid + '\')"><i class="fas fa-user-plus"></i> إضافة صديق</button>' +
+                    '<button class="friend-btn ghost" onclick="app.dismissSuggestion(\'' + s2.uid + '\')">إزالة</button>');
+            }).join('');
+        } catch (e) {
+            wrap.innerHTML = '<p class="friends-hint">مش قادر أجيب الاقتراحات دلوقتي.</p>';
+        }
+    },
+    async suggestAddFriend(uid) {
+        await app.sendFriendRequest(uid);
+        app.toast('اتبعت طلب صداقة');
+        app.renderFriendSuggestions();
+    },
+    async suggestFollow(uid) {
+        const users = app._usersAll || {};
+        const name = (users[uid] && users[uid].username) || '';
+        if (await app.followUser(uid, name)) { app.toast('بقيت بتتابع ' + name); app.renderFriendSuggestions(); }
+    },
+    async dismissSuggestion(uid) {
+        if (!app.currentUser || !uid) return;
+        try {
+            await db.ref('users/' + app.currentUser.uid + '/dismissedSuggestions/' + uid).set(true);
+            app.renderFriendSuggestions();
+        } catch (e) { app.failAction('ماحصلش', e); }
+    },
     // ============ الأصدقاء ============
     loadFriends() {
         if (!app.currentUser) return;
@@ -3238,7 +3309,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a47',
+    BUILD: '2026-12-16 a48',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4835,6 +4906,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 if (app._chatRows) app.renderChatMessages(Object.keys(app._chatRows).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
             } else if (page === 'home') app.renderPosts();
             else if (page === 'profile') { app.renderFollowLists(); }
+            else if (page === 'friends') { if (app._friendsTab === 'suggest') app.renderFriendSuggestions(); }
             else if (page === 'search') { const r = document.getElementById('searchResults'); if (r && r.innerHTML.trim()) app.performSearch(); }
             else if (page === 'poet' && app._poetUid) app.loadPoet();
         } catch (e) {}
