@@ -2900,52 +2900,64 @@ const app = {
         if (vidEl) { vidEl.src = url; vidEl.load(); }
         if (imgEl) imgEl.removeAttribute('src');
         if (prev) { prev.classList.add('has-video'); prev.classList.remove('has-img'); }
-        app.statusTrimLoading('جاري قراءة الفيديو...');
-        const probe = document.createElement('video');
-        probe.preload = 'metadata';
-        probe.muted = true;
-        probe.playsInline = true;
-        // بعض المقاطع (خصوصاً من الآيفون) بتدي مدة غير معروفة أول مرة، فبنستنى لحد ما تبقى معروفة
-        const whenReady = (cb) => {
-            let done = false;
-            const finish = () => {
-                if (done) return;
-                const d = Number(probe.duration);
-                if (!isFinite(d) || d <= 0) return;
-                done = true;
-                cb(d);
-            };
-            probe.onloadedmetadata = finish;
-            probe.ondurationchange = finish;
-            probe.onloadeddata = finish;
-            probe.ontimeupdate = finish;
-            try { probe.currentTime = 1e6; } catch (e) {}
-            setTimeout(() => { try { probe.currentTime = 0; } catch (e) {} finish(); }, 900);
-            setTimeout(() => {
-                if (done) return;
-                done = true;
-                cb(0);
-            }, 2600);
-        };
-        whenReady((dur) => {
-            if (!dur) {
-                URL.revokeObjectURL(url);
-                app.statusPrepareOnServer(f);
-                return;
-            }
+        app.statusTrimLoading('جاري قراءة مدة الفيديو...');
+        app.statusReadVideo(url).then((dur) => {
+            if (!dur || !isFinite(dur) || dur <= 0) { app.statusPrepareOnServer(f); return; }
             app._stMedia = { kind: 'video', dataUrl: url, duration: Math.round(dur * 10) / 10 };
-            if (vidEl) { vidEl.src = url; vidEl.load(); }
-            if (imgEl) imgEl.removeAttribute('src');
-            if (prev) { prev.classList.add('has-video'); prev.classList.remove('has-img'); }
             app.statusOpenTrimmer(app._stMedia);
+        }).catch(() => { app.statusPrepareOnServer(f); });
+        return;
+    },
+    // قراءة مدة الفيديو: بنجرب أكتر من مصدر وبنسيب وقت كافي، لأن الملفات الطويلة
+    // من الموبايل بترجع مدة ناقصة أو غير معروفة في أول لحظة، وده اللي كان بيخلي
+    // المقطع دقيقتين يطلع 6 ثواني. بناخد أكبر مدة بنلاقيها، مش أول واحدة.
+    statusReadVideo(url) {
+        return new Promise((resolve) => {
+            const v = document.createElement('video');
+            v.preload = 'auto';
+            v.muted = true;
+            v.playsInline = true;
+            v.setAttribute('playsinline', '');
+            v.setAttribute('webkit-playsinline', '');
+            v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+            document.body.appendChild(v);
+            let best = 0, done = false, timer = null;
+            const cleanup = () => {
+                clearTimeout(timer);
+                try { v.pause(); } catch (e) {}
+                try { v.removeAttribute('src'); v.load(); } catch (e) {}
+                try { v.remove(); } catch (e) {}
+            };
+            const consider = () => {
+                const d = Number(v.duration);
+                if (isFinite(d) && d > best) best = d;
+                try {
+                    if (v.seekable && v.seekable.length) {
+                        const end = Number(v.seekable.end(v.seekable.length - 1));
+                        if (isFinite(end) && end > best) best = end;
+                    }
+                } catch (e) {}
+            };
+            const finish = (val) => {
+                if (done) return;
+                done = true;
+                cleanup();
+                resolve(Number(val) || 0);
+            };
+            const attempt = () => {
+                consider();
+                if (best > 0.5) { finish(best); return; }
+                try { v.currentTime = 1e9; } catch (e) {}
+            };
+            v.onloadedmetadata = attempt;
+            v.onloadeddata = attempt;
+            v.ondurationchange = () => { consider(); if (best > 0.5) finish(best); };
+            v.onseeked = () => { consider(); if (best > 0.5) finish(best); };
+            v.onerror = () => finish(best);
+            timer = setTimeout(() => finish(best), 12000);
+            v.src = url;
+            try { v.load(); } catch (e) {}
         });
-        probe.onerror = () => {
-            // الموبايل مش قادر يقرأ المقطع (مثلاً HEVC من كاميرا سامسونج): بنرفعه زي ما هو
-            // وكلاوديناري يحوّله mp4 ويقولنا مدته، وبعدها التقطيع بيشتغل على النسخة المحوّلة
-            URL.revokeObjectURL(url);
-            app.statusPrepareOnServer(f);
-        };
-        probe.src = url;
     },
     async publishStatus() {
         const me = app.currentUser;
@@ -3164,15 +3176,24 @@ const app = {
     videoDurationFromUrl(url) {
         return new Promise((resolve) => {
             const v = document.createElement('video');
-            v.preload = 'metadata';
+            v.preload = 'auto';
             v.muted = true;
             v.playsInline = true;
-            let done = false;
-            const fin = (val) => { if (done) return; done = true; resolve(val); };
-            v.onloadedmetadata = () => fin(isFinite(v.duration) && v.duration > 0 ? v.duration : 0);
-            v.ondurationchange = () => { if (isFinite(v.duration) && v.duration > 0) fin(v.duration); };
-            v.onerror = () => fin(0);
-            setTimeout(() => fin(0), 9000);
+            let done = false, best = 0;
+            const fin = (val) => { if (done) return; done = true; resolve(Number(val) || 0); };
+            const consider = () => {
+                const d = Number(v.duration);
+                if (isFinite(d) && d > best) best = d;
+                if (best > 0.5) fin(best);
+            };
+            v.onloadedmetadata = consider;
+            v.onloadeddata = consider;
+            v.ondurationchange = consider;
+            v.onseeked = consider;
+            v.onerror = () => fin(best);
+            try { v.currentTime = 1e9; } catch (e) {}
+            // الملفات الطويلة على السيرفر بتاخد وقت أطول في قراءة المدة
+            setTimeout(() => fin(best), 20000);
             v.src = url;
         });
     },
@@ -3215,7 +3236,7 @@ const app = {
         if (!strip) return;
         strip.innerHTML = '';
         app.statusTrimScroll();
-        const frames = 8;
+        const frames = 6;
         const v = document.createElement('video');
         v.src = media.dataUrl;
         v.muted = true;
@@ -3228,7 +3249,7 @@ const app = {
                 await new Promise((res) => {
                     v.onseeked = res;
                     try { v.currentTime = Math.min(target, Math.max(0, media.duration - 0.08)); } catch (e) {}
-                    setTimeout(res, 700);
+                    setTimeout(res, 1200);
                 });
                 const c = document.createElement('canvas');
                 c.width = 64;
