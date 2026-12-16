@@ -3324,7 +3324,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a56',
+    BUILD: '2026-12-17 a57',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -6178,7 +6178,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 body = app.escapeHtml(m.text || '');
             }
             if (m.deletedForAll) { who = ''; body = '<span class="mdeleted">تم حذف هذه الرسالة</span>'; }
-            if (m.forwarded && !m.deletedForAll) body = '<span class="mfwd"><i class="fas fa-share"></i> محوّلة</span>' + body;
+            if (m.forwarded && !m.deletedForAll) body = '<span class="mfwd"><i class="fas fa-share"></i> تمت إعادة التوجيه</span>' + body;
             if (m.reactions && !m.deletedForAll) {
                 const emo = {};
                 Object.keys(m.reactions).forEach(k => { const e = m.reactions[k]; if (e) emo[e] = (emo[e] || 0) + 1; });
@@ -6792,23 +6792,68 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         others.forEach(o => app.pushNotify(o.uid, { notificationId: o.nid, body: (me.username || '') + ': ' + preview }));
     },
     // ===== إعادة توجيه رسالة، زي واتساب =====
+    // ===== إعادة التوجيه زي واتساب: اختيار مستلمين (لحد 5) ثم تأكيد ثم إرسال =====
+    fwdRecipients() {
+        const me = (app.currentUser || {}).uid;
+        const idx = app._chatIndex || {};
+        const rows = Object.keys(idx).map(cid => Object.assign({ cid: cid }, idx[cid] || {})).filter(c => !c.hidden);
+        rows.sort((a, b) => (Number(b.previewAt) || 0) - (Number(a.previewAt) || 0));
+        const out = [];
+        const seen = {};
+        rows.forEach(c => {
+            if (c.type === 'group') {
+                const key = 'g:' + c.cid;
+                if (seen[key]) return; seen[key] = 1;
+                out.push({ key: key, name: c.title || 'مجموعة', image: '', group: true });
+                return;
+            }
+            const other = Object.keys(c.members || {}).find(u => u !== me) || '';
+            if (!other) return;
+            const key = 'u:' + other;
+            if (seen[key]) return; seen[key] = 1;
+            out.push({ key: key, name: app.liveName(other, c.title) || 'شاعر', image: app.liveImage(other, c.image) || '', group: false });
+        });
+        return out;
+    },
     async openForward(id, reuseHistory) {
         const m = (app._chatRows || {})[id];
         if (!m || m.deletedForAll) return;
         app._fwdMsgId = id;
-        if (!app._friends && app.currentUser) {
-            try { const fs = await db.ref('friends/' + app.currentUser.uid).once('value'); app._friends = fs.val() || {}; } catch (e) { app._friends = {}; }
+        app._fwdPicked = {};
+        if (!app._chatIndex || !Object.keys(app._chatIndex).length) {
+            try { const ci = await db.ref('userConversations/' + app.currentUser.uid).once('value'); app._chatIndex = ci.val() || {}; } catch (e) {}
         }
         const search = document.getElementById('fwdSearch'); if (search) search.value = '';
+        const cap = document.getElementById('fwdCaption'); if (cap) cap.value = '';
+        app.fwdShowStep('pick');
         const box = document.getElementById('fwdModal');
         if (box) box.classList.add('active');
-        // شريط الريأكشن بتاع الرسالة المحددة بيبقى ظاهر تحت طبقة التحويل، فبنخفيه هنا
         app.hideReactBar();
         app.ovPush('fwd', reuseHistory);
         app.renderFwdList();
     },
+    fwdShowStep(step) {
+        app._fwdStep = step;
+        const pick = document.getElementById('fwdPick'), conf = document.getElementById('fwdConfirm');
+        const title = document.getElementById('fwdTitle');
+        if (pick) pick.style.display = step === 'pick' ? '' : 'none';
+        if (conf) conf.style.display = step === 'confirm' ? '' : 'none';
+        if (title) title.textContent = step === 'confirm' ? 'تأكيد الإعادة' : 'إعادة التوجيه إلى';
+        if (step === 'confirm') app.renderFwdConfirm();
+    },
+    fwdNext() {
+        if (!Object.keys(app._fwdPicked || {}).length) return;
+        app.fwdShowStep('confirm');
+    },
+    // الرجوع: من التأكيد لاختيار المستلمين، ومن الاختيار يقفل الطبقة — ومفيش إرسال
+    fwdBack() {
+        if (app._fwdStep === 'confirm') { app.fwdShowStep('pick'); return; }
+        app.closeForward();
+    },
     closeForward() {
         app._fwdMsgId = null;
+        app._fwdPicked = {};
+        app._fwdStep = 'pick';
         const box = document.getElementById('fwdModal');
         if (box) box.classList.remove('active');
         app.ovPop('fwd');
@@ -6817,48 +6862,87 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const list = document.getElementById('fwdList');
         if (!list) return;
         const q = String((document.getElementById('fwdSearch') || {}).value || '').trim().toLowerCase();
-        const friends = app._friends || {};
-        const me = app.currentUser && app.currentUser.uid;
-        const rows = Object.keys(friends)
-            .filter(uid => uid !== me)
-            .map(uid => ({ uid: uid, name: String((friends[uid] || {}).name || ''), image: (friends[uid] || {}).image || '' }))
-            .filter(f => f.name && (!q || f.name.toLowerCase().indexOf(q) !== -1));
+        const all = app.fwdRecipients();
+        const rows = all.filter(r => !q || r.name.toLowerCase().indexOf(q) !== -1);
         if (!rows.length) {
-            list.innerHTML = '<div class="tag-empty">' + (Object.keys(friends).length ? 'مفيش اسم بالشكل ده.' : 'لسه مفيش أصدقاء. ابعت طلب صداقة الأول.') + '</div>';
+            list.innerHTML = '<div class="tag-empty">' + (all.length ? 'مفيش اسم بالشكل ده.' : 'لسه مفيش محادثات. ابدأ محادثة الأول وبعدين ابعت.') + '</div>';
+            app.fwdUpdateFoot();
             return;
         }
-        const dImg = app._chatDImg || '';
-        list.innerHTML = rows.map(f =>
-            '<button type="button" class="fwd-row" onclick="app.forwardMsgTo(\'' + f.uid + '\')">' +
-                '<img src="' + app.escapeHtml(f.image || dImg) + '" alt="">' +
-                '<span>' + app.escapeHtml(f.name) + '</span>' +
-                '<i class="fas fa-angle-left"></i>' +
-            '</button>').join('');
+        list.innerHTML = rows.map(r => {
+            const on = !!app._fwdPicked[r.key];
+            return '<button type="button" class="fwd-row' + (on ? ' on' : '') + '" onclick="app.fwdToggle(\'' + r.key + '\')">' +
+                '<img src="' + app.escapeHtml(r.image || app._chatDImg) + '" alt="">' +
+                '<span>' + app.escapeHtml(r.name) + '</span>' +
+                '<i class="' + (on ? 'fas fa-circle-check' : 'far fa-circle') + ' fwd-tick"></i>' +
+            '</button>';
+        }).join('');
+        app.fwdUpdateFoot();
     },
-    async forwardMsgTo(otherUid) {
+    fwdToggle(key) {
+        app._fwdPicked = app._fwdPicked || {};
+        if (app._fwdPicked[key]) delete app._fwdPicked[key];
+        else {
+            if (Object.keys(app._fwdPicked).length >= 5) { app.toast('أقصى عدد 5 في المرة'); return; }
+            app._fwdPicked[key] = true;
+        }
+        app.renderFwdList();
+    },
+    fwdUpdateFoot() {
+        const n = Object.keys(app._fwdPicked || {}).length;
+        const btn = document.getElementById('fwdNextBtn');
+        const c = document.getElementById('fwdCount');
+        if (btn) { btn.disabled = !n; btn.classList.toggle('on', !!n); }
+        if (c) c.textContent = n ? ('تم اختيار ' + n) : 'اختر مستلماً واحداً أو أكثر';
+    },
+    renderFwdConfirm() {
+        const m = (app._chatRows || {})[app._fwdMsgId] || {};
+        const all = app.fwdRecipients();
+        const names = Object.keys(app._fwdPicked || {}).map(k => { const r = all.find(x => x.key === k); return r ? r.name : ''; }).filter(Boolean);
+        const t = document.getElementById('fwdTargets');
+        if (t) t.textContent = names.length > 2 ? (names.slice(0, 2).join('، ') + ' +' + (names.length - 2)) : names.join('، ');
+        const box = document.getElementById('fwdPreview');
+        if (!box) return;
+        let inner = '<div class="fwd-bubble">';
+        inner += '<span class="mfwd"><i class="fas fa-share"></i> تمت إعادة التوجيه</span>';
+        if (m.imageUrl) inner += '<img class="fwd-img" src="' + app.escapeHtml(m.imageUrl) + '" alt="">';
+        else if (m.videoUrl) inner += '<video class="fwd-img" src="' + app.escapeHtml(m.videoUrl) + '" muted playsinline></video>';
+        if (m.audioUrl) inner += '<div class="fwd-audio"><i class="fas fa-microphone"></i> رسالة صوتية</div>';
+        if (m.text) inner += '<div class="fwd-text">' + app.escapeHtml(m.text) + '</div>';
+        inner += '</div>';
+        box.innerHTML = inner;
+    },
+    async fwdSend() {
         const me = app.currentUser, mid = app._fwdMsgId, m = (app._chatRows || {})[mid];
-        if (!me || !m || !otherUid) return;
-        const cid = await app.ensureDirectConversation(otherUid);
-        if (!cid) { app.showCustomPopup('error', 'المحوّلة ماوصلتش', 'حاول تاني بعد لحظة.'); return; }
-        const now = Date.now();
-        const msg = { senderId: me.uid, senderName: me.username || '', text: String(m.text || ''), createdAt: now, forwarded: true };
-        ['imageUrl','videoUrl','fileUrl','fileName','fileSize','audioUrl','audioDur','lat','lng','contactTel','contactUid','contactName','contactImage'].forEach(k => {
-            if (m[k] !== undefined && m[k] !== null && m[k] !== '') msg[k] = m[k];
-        });
-        let preview = msg.text.slice(0, 60);
-        if (msg.audioUrl) preview = '🎤 رسالة صوتية';
-        else if (msg.imageUrl) preview = '📷 صورة';
-        else if (msg.fileUrl) preview = '📎 ' + (msg.fileName || 'ملف');
-        else if (msg.lat !== undefined) preview = '📍 الموقع';
-        else if (msg.contactTel) preview = '👤 ' + (msg.contactName || msg.contactTel);
-        else if (msg.contactUid) preview = '👤 ' + (msg.contactName || 'جهة اتصال');
-        if (!preview) preview = 'رسالة محوّلة';
-        try { await db.ref('messages/' + cid).push(msg); }
-        catch (e) { app.showCustomPopup('error', 'المحوّلة ماوصلتش', 'حاول تاني بعد لحظة.'); return; }
+        const keys = Object.keys(app._fwdPicked || {});
+        if (!me || !m || !keys.length) return;
+        const cap = String((document.getElementById('fwdCaption') || {}).value || '').trim();
+        // نقفل الطبقة على طول زي واتساب، وبعدها نبعت
         app.closeForward();
-        const f = (app._friends || {})[otherUid] || {};
-        app.toast('اتبعتت لـ ' + (f.name || 'صاحبك'));
-        app.deliverChatBookkeeping(cid, preview, now);
+        let done = 0;
+        for (const key of keys) {
+            const isGroup = key.slice(0, 2) === 'g:';
+            const target = key.slice(2);
+            let cid = null;
+            try { cid = isGroup ? target : await app.ensureDirectConversation(target); } catch (e) { cid = null; }
+            if (!cid) continue;
+            const now = Date.now();
+            const msg = { senderId: me.uid, senderName: me.username || '', text: String(m.text || ''), createdAt: now, forwarded: true };
+            ['imageUrl', 'videoUrl', 'fileUrl', 'fileName', 'fileSize', 'audioUrl', 'audioDur', 'lat', 'lng', 'contactTel', 'contactUid', 'contactName', 'contactImage'].forEach(k => {
+                if (m[k] !== undefined && m[k] !== null && m[k] !== '') msg[k] = m[k];
+            });
+            if (cap) msg.text = cap + (msg.text ? '\n' + msg.text : '');
+            let preview = String(msg.text || '').slice(0, 60);
+            if (msg.audioUrl) preview = '🎤 رسالة صوتية';
+            else if (msg.imageUrl) preview = '📷 صورة';
+            else if (msg.fileUrl) preview = '📎 ' + (msg.fileName || 'ملف');
+            else if (msg.lat !== undefined) preview = '📍 الموقع';
+            if (!preview) preview = 'رسالة محوّلة';
+            try { await db.ref('messages/' + cid).push(msg); done++; } catch (e) { continue; }
+            try { app.deliverChatBookkeeping(cid, preview, now); } catch (e) {}
+        }
+        if (done) app.toast('تمت إعادة التوجيه');
+        else app.showCustomPopup('error', 'المحوّلة ماوصلتش', 'حاول تاني بعد لحظة.');
     },
     // شريط صغير بيظهر تحت زي واتساب
     toast(text) {
@@ -6985,7 +7069,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     closeOverlayById(id) {
         if (id === 'media') return app.closeMediaViewer();
         if (id === 'composer') return app.closeAddPostModal();
-        if (id === 'fwd') return app.closeForward();
+        if (id === 'fwd') return app.fwdBack();
         if (id === 'type') { const b = document.getElementById('typeSelect'); if (b) b.classList.remove('open'); return; }
         if (id === 'msgmenu' || id === 'chatmenu') {
             const ov = document.getElementById('msgSheetOv');

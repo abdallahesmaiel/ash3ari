@@ -938,6 +938,21 @@
         .fwd-search input { flex: 1; border: none; outline: none; font-family: 'Cairo', sans-serif; font-size: 14px; background: transparent; }
         .fwd-list { max-height: 58vh; overflow-y: auto; padding: 6px; }
         .fwd-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 8px; border: none; background: transparent; border-radius: 10px; cursor: pointer; font-family: 'Cairo', sans-serif; }
+        .fwd-row.on { background: #f7f1e8; }
+        .fwd-tick { color: var(--secondary); font-size: 17px; }
+        .fwd-row.on .fwd-tick { color: var(--primary); }
+        .fwd-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-top: 1px solid #efe6da; }
+        .fwd-foot span { font-size: 12px; color: #6b6257; font-family: 'Cairo', sans-serif; }
+        .fwd-next { border: none; background: var(--primary); color: #fff; font-family: 'Cairo', sans-serif; font-weight: 700; font-size: 13.5px; padding: 8px 18px; border-radius: 999px; opacity: .45; cursor: default; }
+        .fwd-next.on { opacity: 1; cursor: pointer; }
+        .fwd-prev { padding: 12px; display: flex; justify-content: center; background: #fbf7f1; max-height: 34vh; overflow: auto; }
+        .fwd-bubble { background: #fff; border-radius: 14px; padding: 8px 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); max-width: 88%; font-family: 'Cairo', sans-serif; }
+        .fwd-bubble .fwd-text { font-size: 14px; line-height: 1.6; color: var(--dark); white-space: pre-wrap; word-break: break-word; }
+        .fwd-bubble .fwd-img { width: 100%; border-radius: 10px; display: block; margin-bottom: 6px; max-height: 180px; object-fit: cover; }
+        .fwd-bubble .fwd-audio { font-size: 13px; color: #6b6257; margin-bottom: 4px; }
+        .fwd-cap { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid #efe6da; }
+        .fwd-cap i { color: var(--primary); font-size: 13px; }
+        .fwd-cap input { flex: 1; border: none; outline: none; font-family: 'Cairo', sans-serif; font-size: 14px; background: transparent; }
         .fwd-row:active { background: #f7f1e8; }
         .fwd-row img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #e9dfd2; flex: none; }
         .fwd-row span { flex: 1; text-align: right; font-size: 14px; font-weight: 700; color: var(--dark); }
@@ -1731,12 +1746,20 @@
 <div class="modal-overlay" id="fwdModal">
     <div class="modal fwd-modal">
         <div class="cmp-head">
+            <button type="button" class="cmp-x" onclick="app.fwdBack()" aria-label="رجوع"><i class="fas fa-angle-right"></i></button>
+            <div class="cmp-head-title" id="fwdTitle">إعادة التوجيه إلى</div>
             <button type="button" class="cmp-x" onclick="app.closeForward()" aria-label="إغلاق"><i class="fas fa-xmark"></i></button>
-            <div class="cmp-head-title">إعادة توجيه إلى</div>
-            <span class="cmp-head-spacer"></span>
         </div>
-        <div class="fwd-search"><i class="fas fa-magnifying-glass"></i><input id="fwdSearch" placeholder="دوّر على اسم صاحبك..." oninput="app.renderFwdList()"></div>
-        <div class="fwd-list" id="fwdList"></div>
+        <div id="fwdPick">
+            <div class="fwd-search"><i class="fas fa-magnifying-glass"></i><input id="fwdSearch" placeholder="دوّر على اسم صاحبك..." oninput="app.renderFwdList()"></div>
+            <div class="fwd-list" id="fwdList"></div>
+            <div class="fwd-foot"><span id="fwdCount">اختر مستلماً واحداً أو أكثر</span><button type="button" class="fwd-next" id="fwdNextBtn" onclick="app.fwdNext()" disabled>التالي</button></div>
+        </div>
+        <div id="fwdConfirm" style="display:none">
+            <div class="fwd-prev" id="fwdPreview"></div>
+            <div class="fwd-cap"><i class="fas fa-pen"></i><input id="fwdCaption" placeholder="أضف تعليقاً..."></div>
+            <div class="fwd-foot"><span id="fwdTargets"></span><button type="button" class="fwd-next on" onclick="app.fwdSend()"><i class="fas fa-paper-plane"></i> إرسال</button></div>
+        </div>
     </div>
 </div>
 
@@ -1784,6 +1807,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261217a56" defer></script>
+<script src="app.js?v=20261217a57" defer></script>
 </body>
 </html>
