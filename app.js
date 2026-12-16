@@ -2895,17 +2895,23 @@ const app = {
             reader.readAsDataURL(f);
             return;
         }
-        const url = URL.createObjectURL(f);
+        // نسخة خاصة بينا من الملف، مش مرجع للـ input اللي المتصفح ممكن يفرغه
+        let blob = f;
+        try { blob = f.slice ? f.slice(0, f.size, f.type || 'video/mp4') : f; } catch (e) { blob = f; }
+        app._stFileBlob = blob;
+        app._stFileKey = 'st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        app.statusStoreFile(app._stFileKey, blob);
+        const url = URL.createObjectURL(blob);
         // أداة القص تظهر فوراً، والفريمات والمقابض تتملي لما نعرف مدة الفيديو
         if (vidEl) { vidEl.src = url; vidEl.load(); }
         if (imgEl) imgEl.removeAttribute('src');
         if (prev) { prev.classList.add('has-video'); prev.classList.remove('has-img'); }
         app.statusTrimLoading('جاري قراءة مدة الفيديو...');
         app.statusReadVideo(url).then((dur) => {
-            if (!dur || !isFinite(dur) || dur <= 0) { app.statusPrepareOnServer(f); return; }
-            app._stMedia = { kind: 'video', dataUrl: url, duration: Math.round(dur * 10) / 10 };
+            if (!dur || !isFinite(dur) || dur <= 0) { app.statusPrepareOnServer(blob); return; }
+            app._stMedia = { kind: 'video', dataUrl: url, blob: blob, duration: Math.round(dur * 10) / 10 };
             app.statusOpenTrimmer(app._stMedia);
-        }).catch(() => { app.statusPrepareOnServer(f); });
+        }).catch(() => { app.statusPrepareOnServer(blob); });
         return;
     },
     // قراءة مدة الفيديو: بنجرب أكتر من مصدر وبنسيب وقت كافي، لأن الملفات الطويلة
@@ -3015,7 +3021,7 @@ const app = {
                         // بنقول للمستخدم بصراحة إن الصيغة دي بتترفع كاملة ليه
                         const hintEl = document.querySelector('.st-trim-max');
                         if (hintEl) hintEl.textContent = 'الصيغة دي مش بتتقري على الجهاز، فالفيديو بيرفع كله والقص بيتم على السيرفر';
-                        const blob = await fetch(media.dataUrl).then(r => r.blob()).catch(() => null);
+                        const blob = await app.statusRecoverFile(media);
                         if (blob && blob.size) {
                             up = await app.uploadVideoWithProgress(blob, (p) => {
                                 app.statusSetProgress(3 + Math.round(p * 0.92), 'جاري رفع الفيديو كله... ' + p + '%');
@@ -3028,7 +3034,7 @@ const app = {
                                 else app.statusDiag('الرفع', up.error.status, up.error.message);
                             }
                         } else {
-                            app.statusDiag('قراءة الفيديو', 'nofile', 'مقدرناش نقرا الملف من الجهاز');
+                            app.statusDiag('قراءة الفيديو', 'nofile', 'الملف اتشال من ذاكرة المتصفح، اختار الفيديو تاني');
                         }
                         if (up && up.url) { videoUrl = app.statusTrimUrl(up.url, tr.start, tr.end); duration = len; }
                     }
@@ -3065,6 +3071,8 @@ const app = {
             app._stMedia = null;
             app._stTrim = null;
             app._stUploaded = null;
+            app.statusDropFile(app._stFileKey);
+            app._stFileKey = null;
             app.closeStatusAdd();
             await app.loadStatuses();
             app.openStatusViewer(me.uid);
@@ -3402,6 +3410,68 @@ const app = {
     statusDiag(stage, code, msg) {
         app._stDiag = { stage: stage || '', code: String(code || '').slice(0, 140), msg: String(msg || '').slice(0, 140) };
     },
+    // بنحفظ نسخة من الملف اللي اختاره في IndexedDB، لأن أندرويد بيفقد مرجع الملف
+    // اللي جاي من المعرض لما الصفحة تتبعت للخلفية، وده اللي كان بيخلي النشر يفشل
+    // بـ «مقدرناش نقرا الملف من الجهاز» بعد ما الشيت يقعد مفتوح شوية.
+    statusFileDb() {
+        return new Promise((res) => {
+            try {
+                const r = indexedDB.open('ash3ari-status-files', 1);
+                r.onupgradeneeded = () => {
+                    const d = r.result;
+                    if (!d.objectStoreNames.contains('files')) d.createObjectStore('files');
+                };
+                r.onsuccess = () => res(r.result);
+                r.onerror = () => res(null);
+                setTimeout(() => res(null), 4000);
+            } catch (e) { res(null); }
+        });
+    },
+    async statusStoreFile(key, blob) {
+        if (!key || !blob) return false;
+        const dbx = await app.statusFileDb();
+        if (!dbx) return false;
+        return new Promise((res) => {
+            try {
+                const tx = dbx.transaction('files', 'readwrite');
+                tx.objectStore('files').put(blob, key);
+                tx.oncomplete = () => res(true);
+                tx.onerror = () => res(false);
+            } catch (e) { res(false); }
+        });
+    },
+    async statusLoadFile(key) {
+        if (!key) return null;
+        const dbx = await app.statusFileDb();
+        if (!dbx) return null;
+        return new Promise((res) => {
+            try {
+                const tx = dbx.transaction('files', 'readonly');
+                const rq = tx.objectStore('files').get(key);
+                rq.onsuccess = () => res(rq.result || null);
+                rq.onerror = () => res(null);
+            } catch (e) { res(null); }
+        });
+    },
+    async statusDropFile(key) {
+        app._stFileBlob = null;
+        if (!key) return;
+        const dbx = await app.statusFileDb();
+        if (!dbx) return;
+        try { dbx.transaction('files', 'readwrite').objectStore('files').delete(key); } catch (e) {}
+    },
+    // بيرجّع الملف من أي مكان متاح: النسخة اللي في الذاكرة، أو اللي في IndexedDB، أو الرابط
+    async statusRecoverFile(media) {
+        if (app._stFileBlob && app._stFileBlob.size) return app._stFileBlob;
+        const stored = await app.statusLoadFile(app._stFileKey);
+        if (stored && stored.size) { app._stFileBlob = stored; return stored; }
+        const url = media && media.dataUrl;
+        if (url && !/^https?:/i.test(url)) {
+            const b = await fetch(url).then((r) => r.blob()).catch(() => null);
+            if (b && b.size) { app._stFileBlob = b; return b; }
+        }
+        return null;
+    },
     statusCanCutLocally() {
         try {
             return !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && app.statusRecorderMime());
@@ -3419,7 +3489,12 @@ const app = {
                 return;
             }
             const v = document.createElement('video');
-            v.src = media.dataUrl;
+            let srcUrl = media.dataUrl;
+            let ownUrl = false;
+            if (media.blob && media.blob.size) {
+                try { srcUrl = URL.createObjectURL(media.blob); ownUrl = true; } catch (e) { srcUrl = media.dataUrl; }
+            }
+            v.src = srcUrl;
             v.playsInline = true;
             v.setAttribute('playsinline', '');
             v.setAttribute('webkit-playsinline', '');
@@ -3434,6 +3509,7 @@ const app = {
                 try { if (canvasStream) canvasStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
                 try { v.removeAttribute('src'); v.load(); } catch (e) {}
                 try { v.remove(); } catch (e) {}
+                if (ownUrl) { try { URL.revokeObjectURL(srcUrl); } catch (e) {} }
             };
             const fail = (why) => { if (finished) return; finished = true; cleanup(); reject(new Error(why || 'cut')); };
             const done = (blob) => { if (finished) return; finished = true; cleanup(); resolve(blob); };
