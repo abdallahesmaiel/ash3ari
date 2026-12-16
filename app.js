@@ -2892,12 +2892,36 @@ const app = {
         const url = URL.createObjectURL(f);
         const probe = document.createElement('video');
         probe.preload = 'metadata';
-        probe.onloadedmetadata = () => {
-            const dur = Number(probe.duration) || 0;
-            if (!dur || isNaN(dur)) {
+        probe.muted = true;
+        probe.playsInline = true;
+        // بعض المقاطع (خصوصاً من الآيفون) بتدي مدة غير معروفة أول مرة، فبنستنى لحد ما تبقى معروفة
+        const whenReady = (cb) => {
+            let done = false;
+            const finish = () => {
+                if (done) return;
+                const d = Number(probe.duration);
+                if (!isFinite(d) || d <= 0) return;
+                done = true;
+                cb(d);
+            };
+            probe.onloadedmetadata = finish;
+            probe.ondurationchange = finish;
+            probe.onloadeddata = finish;
+            probe.ontimeupdate = finish;
+            try { probe.currentTime = 1e6; } catch (e) {}
+            setTimeout(() => { try { probe.currentTime = 0; } catch (e) {} finish(); }, 900);
+            setTimeout(() => {
+                if (done) return;
+                done = true;
+                cb(0);
+            }, 2600);
+        };
+        whenReady((dur) => {
+            if (!dur) {
                 URL.revokeObjectURL(url);
                 input.value = '';
-                app.showCustomPopup('error', 'الفيديو مش مقروء', 'جرّب مقطع تاني أو صورة.');
+                app._stMedia = null;
+                app.showCustomPopup('error', 'مدة الفيديو مش معروفة', 'مش قادرين نقرأ مدة المقطع ده. جرّب مقطع تاني أو صورة.');
                 return;
             }
             if (dur > 15.6) {
@@ -2913,7 +2937,7 @@ const app = {
             if (vidEl) { vidEl.src = url; vidEl.load(); }
             if (imgEl) imgEl.removeAttribute('src');
             if (prev) { prev.classList.add('has-video'); prev.classList.remove('has-img'); }
-        };
+        });
         probe.onerror = () => {
             URL.revokeObjectURL(url);
             input.value = '';
