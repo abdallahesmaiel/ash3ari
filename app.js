@@ -2613,6 +2613,13 @@ const app = {
                 if(postsSnap.exists()){
                     postsSnap.forEach(c => { db.ref(`posts/${c.key}`).remove(); });
                 }
+                // الحالات بتتشال واحدة واحدة (القواعد بتسمح لصاحبها يمسح كل حالة لوحدها)
+                try {
+                    const stSnap = await db.ref('statuses/' + uid).once('value');
+                    const jobs = [];
+                    stSnap.forEach(c => jobs.push(db.ref('statuses/' + uid + '/' + c.key).remove().catch(() => {})));
+                    await Promise.all(jobs);
+                } catch (e) {}
                 await db.ref(`users/${uid}`).remove();
                 await db.ref(`notifications/${uid}`).remove();
                 await db.ref(`verifications/${uid}`).remove();
