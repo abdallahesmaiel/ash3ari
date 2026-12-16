@@ -3017,7 +3017,13 @@ const app = {
                             up = await app.uploadVideoWithProgress(blob, (p) => {
                                 app.statusSetProgress(3 + Math.round(p * 0.92), 'جاري رفع الفيديو كله... ' + p + '%');
                             });
-                            if (up && up.error) app.statusDiag('رفع الفيديو كله', up.error.status, up.error.message);
+                            if (up && up.error) {
+                                // بنحتفظ بأول فشل (هو الأهم) وبنضيف فشل الخطة الاحتياطية جنبه
+                                const prev = app._stDiag || {};
+                                const extra = 'الاحتياطي: ' + (up.error.status || '') + ' ' + (up.error.message || '');
+                                if (prev.stage) app.statusDiag(prev.stage, prev.code, (prev.msg ? prev.msg + ' · ' : '') + extra);
+                                else app.statusDiag('الرفع', up.error.status, up.error.message);
+                            }
                         } else {
                             app.statusDiag('قراءة الفيديو', 'nofile', 'مقدرناش نقرا الملف من الجهاز');
                         }
