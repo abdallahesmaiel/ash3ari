@@ -942,6 +942,7 @@
 .st-send { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .st-send.busy::before { content: ''; width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; animation: stspin .8s linear infinite; flex: none; }
 @keyframes stspin { to { transform: rotate(360deg); } }
+.st-add-preview img:not([src]) { display: none; }
 .st-prog { display: none; padding: 10px 2px 0; }
 .st-prog.show { display: block; }
 .st-prog-track { height: 6px; border-radius: 6px; background: #efe3d0; overflow: hidden; }

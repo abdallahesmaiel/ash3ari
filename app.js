@@ -3286,7 +3286,8 @@ const app = {
         }
         if (wrap) wrap.classList.add('show');
         if (bar) bar.style.width = Math.max(2, Math.min(100, Math.round(pct))) + '%';
-        if (txt) txt.textContent = label || '';
+        // الشريط بيوري المرحلة بس، والزرار بيوري النسبة عشان مفيش رقم مكرر مرتين
+        if (txt) txt.textContent = String(label || '').replace(/\s*\d+%\s*$/, '');
         if (btn) { btn.disabled = true; btn.classList.add('busy'); btn.textContent = label || 'جاري النشر...'; }
     },
     // أنسب صيغة يقدر المتصفح يسجّل بيها
