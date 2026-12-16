@@ -3806,6 +3806,11 @@ const app = {
         if (!secureUrl) return '';
         const s = Math.max(0, Math.round(start * 10) / 10);
         const e = Math.max(s + 0.5, Math.round(end * 10) / 10);
+        // لو المقطع كله هو المختار (فيديو أقصر من 15 ثانية) مفيش داعي لأي قص
+        const dur = Number(app._stMedia && app._stMedia.duration) || 0;
+        if (s <= 0.2 && dur > 0 && e >= dur - 0.3) {
+            return secureUrl.replace('/upload/', '/upload/f_mp4,vc_h264,ac_aac,q_auto,w_720/');
+        }
         const t = 'so_' + s + ',eo_' + e + ',f_mp4,vc_h264,ac_aac,q_auto,w_720';
         return secureUrl.replace('/upload/', '/upload/' + t + '/');
     },
