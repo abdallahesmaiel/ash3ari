@@ -2665,7 +2665,10 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const shown = row.connected.slice(0, 2).map(u => '<span class="sug-name" onclick="event.stopPropagation();app.openPoet(\'' + u + '\')">' + app.escapeHtml(nameOf(u)) + '</span>');
         const more = row.connected.length - shown.length;
         const rest = more > 0 ? (' و' + more + ' ' + (more === 1 ? 'آخر' : 'آخرين')) : '';
-        return shown.join(' و') + rest + (row.mutual ? ' أصدقاء عند الحساب ده' : ' بيتابعوه');
+        const tail = row.mutual
+            ? (row.connected.length === 1 ? ' صديق مشترك' : ' أصدقاء مشتركين')
+            : ' بيتابعوه';
+        return shown.join(' و') + rest + tail;
     },
     async renderFriendSuggestions() {
         const wrap = document.getElementById('friendSuggestions');
@@ -3458,7 +3461,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a72',
+    BUILD: '2026-12-17 a73',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
