@@ -939,6 +939,14 @@
 .st-add-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .st-send { background: linear-gradient(135deg, #c99b4a, #8b4513); color: #fff; border: none; border-radius: 12px; padding: 10px 24px; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 14px; }
 .st-send:disabled { opacity: .55; }
+.st-send { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.st-send.busy::before { content: ''; width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; animation: stspin .8s linear infinite; flex: none; }
+@keyframes stspin { to { transform: rotate(360deg); } }
+.st-prog { display: none; padding: 10px 2px 0; }
+.st-prog.show { display: block; }
+.st-prog-track { height: 6px; border-radius: 6px; background: #efe3d0; overflow: hidden; }
+.st-prog-bar { height: 100%; width: 0%; border-radius: 6px; background: linear-gradient(90deg, #c99b4a, #8b4513); transition: width .25s ease; }
+.st-prog-txt { margin-top: 7px; font-size: 12.5px; color: #7a4a1e; font-weight: 700; text-align: center; }
 .st-priv-hint { color: #9a8b7a; font-size: 11.5px; margin-top: 10px; text-align: center; }
 
 /* ===== عارض الحالة ===== */
@@ -1486,6 +1494,10 @@
             <input type="file" id="stAddFile" accept="image/*,video/*" style="display:none" onchange="app.statusAddPick(this)">
             <button type="button" class="cmp-tool" id="stAddPickBtn" onclick="document.getElementById('stAddFile').click()"><i class="fas fa-image"></i> اختر من المعرض</button>
             <button type="button" class="st-send" id="stSendBtn" onclick="app.publishStatus()">نشر الحالة</button>
+        </div>
+        <div class="st-prog" id="stProg">
+            <div class="st-prog-track"><div class="st-prog-bar" id="stProgBar"></div></div>
+            <div class="st-prog-txt" id="stProgTxt"></div>
         </div>
         <div class="st-priv-hint">خصوصية الحالة: <strong id="stAddPrivacy">الأصدقاء</strong> · بتختفي لوحدها بعد 24 ساعة</div>
     </div>

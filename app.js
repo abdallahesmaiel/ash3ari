@@ -2952,8 +2952,7 @@ const app = {
             app.showCustomPopup('error', 'حالة فاضية', 'اكتب حاجة أو اختار صورة أو فيديو الأول.');
             return;
         }
-        const btn = document.getElementById('stSendBtn');
-        if (btn) { btn.disabled = true; btn.textContent = 'جاري النشر...'; }
+        app.statusSetProgress(3, 'جاري النشر...');
         try {
             let kind = 'text', imageUrl = '', videoUrl = '', duration = 0;
             if (media && media.kind === 'image') {
@@ -2961,21 +2960,47 @@ const app = {
                 const up = blob ? await app.uploadPhoto(blob) : null;
                 if (up && up.url) { kind = 'image'; imageUrl = app.cdnUrl(up.url, 1000); }
             } else if (media && media.kind === 'video') {
-                let up = app._stUploaded;
-                if (!up) {
-                    const blob = await fetch(media.dataUrl).then(r => r.blob()).catch(() => null);
-                    up = blob ? await app.uploadAudio(blob) : null;
+                const tr = app._stTrim || { start: 0, end: Math.min(15, media.duration || 15) };
+                const len = Math.round((tr.end - tr.start) * 10) / 10;
+                if (media.remote && app._stUploaded) {
+                    // المقطع اللي الموبايل مش قادر يقراه: اترفع وقت الاختيار، وبنقصه على كلاوديناري
+                    videoUrl = app.statusTrimUrl(app._stUploaded.url, tr.start, tr.end);
+                    duration = len;
+                    app.statusSetProgress(90, 'جاري نشر الحالة...');
+                } else {
+                    // الأساسي: بنقص على الموبايل، واللي بيترفع هو الجزء المختار بس
+                    let seg = null;
+                    if (app.statusCanCutLocally()) {
+                        try {
+                            seg = await app.statusCutLocally(media, tr.start, tr.end, (p) => {
+                                app.statusSetProgress(3 + Math.round(p * 0.5), 'جاري قص المقطع... ' + p + '%');
+                            });
+                        } catch (e) { seg = null; }
+                    }
+                    let up = null;
+                    if (seg && seg.size > 0) {
+                        up = await app.uploadVideoWithProgress(seg, (p) => {
+                            app.statusSetProgress(53 + Math.round(p * 0.45), 'جاري رفع الحالة... ' + p + '%');
+                        });
+                        if (up && up.url) { videoUrl = app.statusVideoUrl(up.url); duration = len; }
+                    }
+                    if (!videoUrl) {
+                        // لو القص على الموبايل فشل: بنرفع المقطع كله ونقصه على كلاوديناري (خطة احتياطية)
+                        const blob = await fetch(media.dataUrl).then(r => r.blob()).catch(() => null);
+                        up = blob ? await app.uploadVideoWithProgress(blob, (p) => {
+                            app.statusSetProgress(3 + Math.round(p * 0.92), 'جاري رفع الحالة... ' + p + '%');
+                        }) : null;
+                        if (up && up.url) { videoUrl = app.statusTrimUrl(up.url, tr.start, tr.end); duration = len; }
+                    }
                 }
-                if (!up || !up.url) {
-                    if (btn) { btn.disabled = false; btn.textContent = 'نشر الحالة'; }
+                if (!videoUrl) {
+                    app.statusSetProgress(null);
                     app.showCustomPopup('error', 'الفيديو ماترفعش', 'جرّب تاني بعد لحظة، أو اختار صورة.');
                     return;
                 }
                 kind = 'video';
-                const tr = app._stTrim || { start: 0, end: Math.min(15, media.duration || 15) };
-                videoUrl = app.statusTrimUrl(up.url, tr.start, tr.end);
-                duration = Math.round((tr.end - tr.start) * 10) / 10;
             }
+            app.statusSetProgress(96, 'جاري نشر الحالة...');
             const ref = db.ref('statuses/' + me.uid).push();
             const now = Date.now();
             await ref.set({
@@ -3001,7 +3026,7 @@ const app = {
         } catch (e) {
             app.showCustomPopup('error', 'الحالة ماتنشرتش', 'جرّب تاني بعد لحظة.');
         }
-        if (btn) { btn.disabled = false; btn.textContent = 'نشر الحالة'; }
+        app.statusSetProgress(null);
     },
 
     // ===== عارض الحالة =====
@@ -3096,11 +3121,14 @@ const app = {
         const btn = document.getElementById('stAddPickBtn');
         if (btn) { btn.disabled = true; btn.textContent = 'جاري تجهيز الفيديو...'; }
         try {
-            const up = await app.uploadAudio(file);
+            const up = await app.uploadVideoWithProgress(file, (p) => {
+                app.statusSetProgress(Math.round(p * 0.85), 'جاري رفع الفيديو... ' + p + '%');
+            });
             if (!up || !up.url) {
                 app.showCustomPopup('error', 'الفيديو ماترفعش', 'جرّب تاني بعد لحظة، أو اختار صورة.');
                 return;
             }
+            app.statusSetProgress(90, 'جاري تحويل الفيديو...');
             const playUrl = up.url.replace('/upload/', '/upload/f_mp4,q_auto,w_720/');
             const dur = await app.videoDurationFromUrl(playUrl);
             if (!dur) {
@@ -3117,6 +3145,7 @@ const app = {
             if (prev) { prev.classList.add('has-video'); prev.classList.remove('has-img'); }
             app.statusOpenTrimmer(app._stMedia);
         } finally {
+            app.statusSetProgress(null);
             if (btn) { btn.disabled = false; btn.textContent = 'اختر من المعرض'; }
         }
     },
@@ -3140,6 +3169,8 @@ const app = {
         app._stTrim = { start: 0, end: Math.min(15, media.duration), total: media.duration };
         const box = document.getElementById('stTrim');
         if (box) box.classList.add('show');
+        const maxEl = document.querySelector('.st-trim-max');
+        if (maxEl) maxEl.textContent = media.remote ? 'الجهاز مش بيقرا الفيديو ده، فالقص بيتم على السيرفر' : 'أقصى مدة 15 ثانية';
         app.statusPaintTrim();
         app.statusTrimBind();
         const strip = document.getElementById('stTrimStrip');
@@ -3239,6 +3270,164 @@ const app = {
         app._stTrimTimer = setTimeout(() => {
             try { v.pause(); v.currentTime = t.start; } catch (e) {}
         }, Math.max(400, (t.end - t.start) * 1000));
+    },
+    // شريط التقدم في شيت الحالة: بيوري إن الرفع شغال فعلاً وقد إيه فاضل
+    statusSetProgress(pct, label) {
+        const wrap = document.getElementById('stProg');
+        const bar = document.getElementById('stProgBar');
+        const txt = document.getElementById('stProgTxt');
+        const btn = document.getElementById('stSendBtn');
+        if (pct === null || pct === undefined) {
+            if (wrap) wrap.classList.remove('show');
+            if (bar) bar.style.width = '0%';
+            if (txt) txt.textContent = '';
+            if (btn) { btn.disabled = false; btn.classList.remove('busy'); btn.textContent = 'نشر الحالة'; }
+            return;
+        }
+        if (wrap) wrap.classList.add('show');
+        if (bar) bar.style.width = Math.max(2, Math.min(100, Math.round(pct))) + '%';
+        if (txt) txt.textContent = label || '';
+        if (btn) { btn.disabled = true; btn.classList.add('busy'); btn.textContent = label || 'جاري النشر...'; }
+    },
+    // أنسب صيغة يقدر المتصفح يسجّل بيها
+    statusRecorderMime() {
+        if (!window.MediaRecorder) return '';
+        const list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4',
+            'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+        for (let i = 0; i < list.length; i++) {
+            try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {}
+        }
+        return '';
+    },
+    statusCanCutLocally() {
+        try {
+            return !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && app.statusRecorderMime());
+        } catch (e) { return false; }
+    },
+    // قص المقطع على الموبايل نفسه: بنرسم فريمات الفيديو على كانفس ونسجّل الصوت والصورة
+    // بـ MediaRecorder، فاللي بيطلع ملف صغير فيه الجزء المختار بس (مش الفيديو كله).
+    // التكلفة: القص بياخد وقت المقطع نفسه (15 ثانية كأقصى حد) لأن التسجيل بيحصل في الزمن الحقيقي.
+    statusCutLocally(media, start, end, onProgress) {
+        return new Promise((resolve, reject) => {
+            const mime = app.statusRecorderMime();
+            if (!mime || !window.MediaRecorder) { reject(new Error('norecorder')); return; }
+            const v = document.createElement('video');
+            v.src = media.dataUrl;
+            v.playsInline = true;
+            v.preload = 'auto';
+            v.muted = true;
+            if (!/^blob:/.test(media.dataUrl)) v.crossOrigin = 'anonymous';
+            let finished = false, booted = false;
+            const fail = (why) => { if (finished) return; finished = true; reject(new Error(why || 'cut')); };
+            const done = (blob) => { if (finished) return; finished = true; resolve(blob); };
+            v.onerror = () => fail('decode');
+            const grabAudio = () => {
+                try {
+                    const cs = v.captureStream ? v.captureStream() : (v.mozCaptureStream ? v.mozCaptureStream() : null);
+                    return cs ? cs.getAudioTracks() : [];
+                } catch (e) { return []; }
+            };
+            const boot = async () => {
+                if (!v.videoWidth || !v.videoHeight) throw new Error('nodims');
+                const scale = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(2, Math.round(v.videoWidth * scale / 2) * 2);
+                canvas.height = Math.max(2, Math.round(v.videoHeight * scale / 2) * 2);
+                const ctx = canvas.getContext('2d');
+                try { ctx.drawImage(v, 0, 0, canvas.width, canvas.height); } catch (e) {}
+                const vStream = canvas.captureStream(30);
+                try { v.currentTime = Math.max(0, start - 0.1); } catch (e) {}
+                await v.play();
+                let audioTracks = grabAudio();
+                if (!audioTracks.length) {
+                    // لو الصوت مش بيتسجل والإيفيه مكتوم، بنفتح الصوت (هيسمعه مرة واحدة وقت القص)
+                    try { v.muted = false; } catch (e) {}
+                    await new Promise((r) => setTimeout(r, 150));
+                    audioTracks = grabAudio();
+                }
+                const mixed = new MediaStream([].concat(vStream.getVideoTracks(), audioTracks));
+                const rec = new MediaRecorder(mixed, { mimeType: mime, videoBitsPerSecond: 2500000 });
+                const chunks = [];
+                rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+                const stopped = new Promise((r) => { rec.onstop = r; });
+                rec.start(250);
+                const span = Math.max(0.2, end - start);
+                await new Promise((res) => {
+                    const t0 = Date.now();
+                    const tick = () => {
+                        if (finished) return res();
+                        try { ctx.drawImage(v, 0, 0, canvas.width, canvas.height); } catch (e) {}
+                        const at = v.currentTime - start;
+                        if (onProgress) onProgress(Math.min(99, Math.max(0, Math.round((at / span) * 100))));
+                        if (v.ended || at >= span - 0.04 || Date.now() - t0 > (span * 1000) + 4000) return res();
+                        requestAnimationFrame(tick);
+                    };
+                    requestAnimationFrame(tick);
+                });
+                try { v.pause(); } catch (e) {}
+                await new Promise((r) => setTimeout(r, 150));
+                try { rec.stop(); } catch (e) {}
+                await stopped;
+                try { vStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+                try { audioTracks.forEach((t) => t.stop()); } catch (e) {}
+                const blob = new Blob(chunks, { type: mime.split(';')[0] });
+                if (!blob.size) throw new Error('empty');
+                done(blob);
+            };
+            const ready = () => {
+                if (booted) return;
+                booted = true;
+                boot().catch((e) => fail(e && e.message));
+            };
+            if (v.readyState >= 2) ready();
+            else {
+                v.onloadeddata = ready;
+                setTimeout(() => { if (v.readyState >= 2) ready(); else fail('timeout'); }, 6000);
+            }
+        });
+    },
+    // رفع الفيديو مع نسبة تقدم حقيقية من XHR (fetch مش بيقول نسبة الرفع)
+    uploadVideoWithProgress(blob, onProgress) {
+        return (async () => {
+            if (!blob || !auth.currentUser) return null;
+            try {
+                const idToken = await auth.currentUser.getIdToken();
+                const signRes = await fetch('https://ash3ari.vercel.app/api/sign-upload', {
+                    method: 'POST',
+                    headers: { Authorization: 'Bearer ' + idToken }
+                });
+                if (!signRes.ok) return null;
+                const sign = await signRes.json();
+                const form = new FormData();
+                form.append('file', blob, 'status.' + (String(blob.type || '').indexOf('mp4') >= 0 ? 'mp4' : 'webm'));
+                form.append('api_key', sign.api_key);
+                form.append('timestamp', sign.timestamp);
+                form.append('folder', sign.folder);
+                form.append('signature', sign.signature);
+                return await new Promise((resolve) => {
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST', 'https://api.cloudinary.com/v1_1/' + sign.cloud_name + '/video/upload');
+                    xhr.upload.onprogress = (e) => {
+                        if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+                    };
+                    xhr.onload = () => {
+                        try {
+                            const out = JSON.parse(xhr.responseText);
+                            if (xhr.status >= 200 && xhr.status < 300 && out && out.secure_url) resolve({ url: out.secure_url, publicId: out.public_id });
+                            else resolve(null);
+                        } catch (e) { resolve(null); }
+                    };
+                    xhr.onerror = () => resolve(null);
+                    xhr.ontimeout = () => resolve(null);
+                    xhr.send(form);
+                });
+            } catch (e) { return null; }
+        })();
+    },
+    // رابط المقطع اللي اترفع بعد القص: بنخليه mp4 عشان يتشغل على أي موبايل
+    statusVideoUrl(secureUrl) {
+        if (!secureUrl) return '';
+        return secureUrl.replace('/upload/', '/upload/f_mp4,q_auto,w_720/');
     },
     // رابط التقطيع على كلاوديناري: بيتسلّم المقاطع المختارة بس، من غير إعادة ترميز على الموبايل
     statusTrimUrl(secureUrl, start, end) {
