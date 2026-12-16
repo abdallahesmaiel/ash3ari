@@ -2700,7 +2700,7 @@ const app = {
     // ============ الحالات (تختفي بعد 24 ساعة) ============
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
-    BUILD: '2026-12-16 f',
+    BUILD: '2026-12-16 g',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -3046,6 +3046,9 @@ const app = {
                         const blob = await app.statusRecoverFile(media);
                         if (blob && blob.size) {
                             for (let attempt = 0; attempt < 3 && !(up && up.url); attempt++) {
+                                // لو الأجزاء نفسها استنفدت محاولاتها، مفيش فايدة نعيد اللفة كلها:
+                                // الحالة محفوظة، فالرسالة بتطلب منه يدوس نشر تاني ويكمل من نفس المكان
+                                if (up && up.resumeAt !== undefined) break;
                                 if (attempt) app.statusSetProgress(3, 'الشبكة قطعت، بنعيد الرفع... محاولة ' + (attempt + 1));
                                 up = await app.uploadVideoWithProgress(blob, (p) => {
                                     app.statusSetProgress(3 + Math.round(p * 0.92), 'جاري رفع الفيديو كله... ' + p + '%');
@@ -3863,7 +3866,7 @@ const app = {
                 st.upId = 'st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
                 continue;
             }
-            if (st.fail > 7) return { error: { status: r.status || 0, message: r.message || 'الشبكة قطعت الرفع' }, resumeAt: st.offset, total: total };
+            if (st.fail > 5) return { error: { status: r.status || 0, message: r.message || 'الشبكة قطعت الرفع' }, resumeAt: st.offset, total: total };
             if (onProgress) onProgress(Math.min(99, Math.round((st.offset / total) * 100)));
             await new Promise((res) => setTimeout(res, Math.min(12000, Math.round(800 * Math.pow(1.9, st.fail)))));
         }
