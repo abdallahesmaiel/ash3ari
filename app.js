@@ -897,7 +897,8 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const hiddenUsers = prefs.hiddenUsers || {};
         const hideFriends = prefs.hideFriends === true;
         const friendsMap = app._friends || {};
-        const isHidden = (p) => !!hiddenUsers[p.userId] || (hideFriends && !!friendsMap[p.userId]);
+        const hiddenPosts = prefs.hiddenPosts || {};
+        const isHidden = (p) => !!hiddenPosts[p.id] || !!hiddenUsers[p.userId] || (hideFriends && !!friendsMap[p.userId]);
         const hiddenCount = app.allPosts.filter(isHidden).length;
         const feedPosts = hiddenCount ? app.allPosts.filter(p => !isHidden(p)) : app.allPosts;
         const hiddenNote = hiddenCount
@@ -1225,6 +1226,21 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             app.toast('اتخفت منشوراته من الفيد');
         } catch (e) { app.failAction('الإخفاء ماحصلش', e); }
     },
+    shareFromMenu(postId) {
+        const menu = document.getElementById('poemMenu');
+        if (menu) menu.classList.remove('show');
+        app.openShareModal(postId);
+    },
+    // إخفاء قصيدة واحدة بس من الفيد
+    async hideSinglePost(postId) {
+        const menu = document.getElementById('poemMenu');
+        if (menu) menu.classList.remove('show');
+        if (!postId || !app.currentUser) return;
+        try {
+            await db.ref('users/' + app.currentUser.uid + '/feedPrefs/hiddenPosts/' + postId).set(true);
+            app.toast('اتخفت القصيدة من الفيد');
+        } catch (e) { app.failAction('الإخفاء ماحصلش', e); }
+    },
     async hideFriendsPosts() {
         const menu = document.getElementById('poemMenu');
         if (menu) menu.classList.remove('show');
@@ -1340,9 +1356,15 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const hideBtn = (!mine && post.userId)
             ? '<button data-hide-uid="' + post.userId + '" onclick="app.hidePostsFrom(this.getAttribute(\'data-hide-uid\'))"><i class="fas fa-eye-slash"></i> إخفاء المنشورات من ' + authorName + '</button>'
             : '';
+        const shareBtn = '<button onclick="app.shareFromMenu(\'' + postId + '\')"><i class="fas fa-share-nodes"></i> مشاركة</button>';
+        const hideOneBtn = (!mine && postId)
+            ? '<button onclick="app.hideSinglePost(\'' + postId + '\')"><i class="fas fa-eye-slash"></i> إخفاء القصيدة دي بس</button>'
+            : '';
         menu.innerHTML = '<button onclick="app.copyPostLinkToast(\'' + postId + '\')"><i class="fas fa-link"></i> نسخ</button>' +
+            shareBtn +
+            hideOneBtn +
             hideBtn +
-            '<button onclick="app.hideFriendsPosts()"><i class="fas fa-user-group"></i> إخفاء المنشورات من الأصدقاء</button>' +
+            (mine ? '' : '<button onclick="app.hideFriendsPosts()"><i class="fas fa-user-group"></i> إخفاء المنشورات من الأصدقاء</button>') +
             (mine ? '<button onclick="app.editPost(\'' + postId + '\')"><i class="fas fa-pen"></i> تعديل القصيدة</button>' +
                 '<button class="danger" onclick="app.confirmDeletePost(\'' + postId + '\')"><i class="fas fa-trash-can"></i> حذف القصيدة</button>' : '');
         const r = (ev.currentTarget || ev.target).getBoundingClientRect();
@@ -3188,7 +3210,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a40',
+    BUILD: '2026-12-16 a41',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
