@@ -116,6 +116,8 @@ const app = {
                 return;
             }
             const page = (e.state && e.state.page) || (location.hash || '').replace('#', '') || 'home';
+            // لو السجل خلص وإحنا جوه محادثة: الرجوع ينزل لقايمة الرسايل بدل ما يقفل الموقع
+            if (app._currentPage === 'chat' && (page === 'chat' || !e.state)) { app.navigate('chats'); return; }
             if (document.getElementById('page-' + page)) app.navigate(page, true);
         });
 
@@ -2867,7 +2869,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a13',
+    BUILD: '2026-12-16 a14',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4519,7 +4521,9 @@ const app = {
             }
         };
         paint();
+        app._chatEntryFrom = app._currentPage;
         app.navigate('chat');
+        app.ensureChatHistory();
         app.applyChatTheme();
         db.ref('conversations/' + cid + '/meta').once('value').then(s => {
             const meta = s.val() || {};
@@ -5062,8 +5066,17 @@ const app = {
     chatBack() {
         if (!app.handleBack()) app.navigate('chats');
     },
-    clearMsgSel() {
-        app._selMsg = null;
+    // لازم تحت المحادثة سجل للرسايل وتحته الرئيسية، عشان زرار الرجوع ما يخرجش من الموقع
+    // وإحنا لسه جوه المحادثة. أي باب دخل منه غير قايمة الرسايل بيتحوّل لقايمة الرسايل.
+    ensureChatHistory() {
+        try {
+            const from = app._chatEntryFrom;
+            if (from === 'chats' || from === 'chat') return;
+            history.replaceState({ page: 'chats' }, '', '#chats');
+            history.pushState({ page: 'chat' }, '', '#chat');
+        } catch (e) {}
+    },
+    clearMsgSel() {        app._selMsg = null;
         document.querySelectorAll('#chatInner .msg.sel').forEach(el => el.classList.remove('sel'));
         app.hideReactBar();
     },
