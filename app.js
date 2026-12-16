@@ -3005,14 +3005,14 @@ const app = {
                         // لو القص على الموبايل فشل: بنرفع المقطع كله ونقصه على كلاوديناري (خطة احتياطية)
                         const blob = await fetch(media.dataUrl).then(r => r.blob()).catch(() => null);
                         up = blob ? await app.uploadVideoWithProgress(blob, (p) => {
-                            app.statusSetProgress(3 + Math.round(p * 0.92), 'جاري رفع الحالة... ' + p + '%');
+                            app.statusSetProgress(3 + Math.round(p * 0.92), 'جاري رفع الفيديو كله... ' + p + '%');
                         }) : null;
                         if (up && up.url) { videoUrl = app.statusTrimUrl(up.url, tr.start, tr.end); duration = len; }
                     }
                 }
                 if (!videoUrl) {
                     app.statusSetProgress(null);
-                    app.showCustomPopup('error', 'الفيديو ماترفعش', 'جرّب تاني بعد لحظة، أو اختار صورة.');
+                    app.showCustomPopup('error', 'الفيديو ماترفعش', 'جرّب تنشر تاني بعد لحظة.');
                     return;
                 }
                 kind = 'video';
@@ -3403,7 +3403,17 @@ const app = {
                 const ctx = canvas.getContext('2d');
                 try { ctx.drawImage(v, 0, 0, canvas.width, canvas.height); } catch (e) {}
                 const vStream = canvas.captureStream(30);
-                try { v.currentTime = Math.max(0, start - 0.1); } catch (e) {}
+                // القفز لنقطة في نص الفيديو بياخد وقت، والمتصفح ممكن يوقف على فريم قبلها
+                // أو بعدها. لازم نستنى القفزة تخلص ونقيس من مكان الفيديو الحقيقي، وإلا
+                // المقطع المسجّل يطلع أقصر من المدة اللي اختارها (كان بيطلع 6 ثواني بدل 15).
+                await new Promise((res) => {
+                    let done = false;
+                    const fin = () => { if (done) return; done = true; res(); };
+                    try { v.addEventListener('seeked', fin, { once: true }); } catch (e) {}
+                    try { v.currentTime = Math.max(0, start); } catch (e) { fin(); }
+                    setTimeout(fin, 6000);
+                });
+                const realStart = Number(v.currentTime) || 0;
                 await v.play();
                 let audioTracks = grabAudio();
                 if (!audioTracks.length) {
@@ -3433,9 +3443,9 @@ const app = {
                     const tick = () => {
                         if (finished) return res();
                         try { ctx.drawImage(v, 0, 0, canvas.width, canvas.height); } catch (e) {}
-                        const at = v.currentTime - start;
+                        const at = v.currentTime - realStart;
                         if (onProgress) onProgress(Math.min(99, Math.max(0, Math.round((at / span) * 100))));
-                        if (v.ended || at >= span - 0.04 || Date.now() - t0 > (span * 1000) + 4000) return res();
+                        if (v.ended || at >= span - 0.04 || Date.now() - t0 > (span * 1000) + 5000) return res();
                         requestAnimationFrame(tick);
                     };
                     requestAnimationFrame(tick);
@@ -3447,7 +3457,7 @@ const app = {
                 try { vStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
                 try { audioTracks.forEach((t) => t.stop()); } catch (e) {}
                 const blob = new Blob(chunks, { type: mime.split(';')[0] });
-                if (!blob.size) throw new Error('empty');
+                if (!blob.size || blob.size < 2048) throw new Error('empty');
                 done(blob);
             };
             const ready = () => {
