@@ -2800,7 +2800,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 r',
+    BUILD: '2026-12-16 s',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4936,13 +4936,15 @@ const app = {
         const mine = m.senderId === app.currentUser.uid;
         const hasText = !!String(m.text || '').trim() && !m.imageUrl && !m.fileUrl && !m.audioUrl && m.lat === undefined;
         const pinned = !!(m.pinnedBy && m.pinnedBy[app.currentUser.uid]);
+        const fresh = app.msgWithinEditWindow(m);
         const items = [];
         if (!m.deletedForAll) items.push({ k: 'reply', icon: 'fa-reply', text: 'رد' });
+        if (!m.deletedForAll) items.push({ k: 'fwd', icon: 'fa-share', text: 'إعادة توجيه' });
         if (hasText && !m.deletedForAll) items.push({ k: 'copy', icon: 'fa-copy', text: 'نسخ' });
         if (!m.deletedForAll) items.push({ k: 'pin', icon: 'fa-thumbtack', text: pinned ? 'إلغاء التثبيت' : 'تثبيت' });
-        items.push({ k: 'del', icon: 'fa-trash-can', text: 'حذف', danger: true });
-        if (!m.deletedForAll) items.push({ k: 'fwd', icon: 'fa-share', text: 'تحويل' });
         items.push({ k: 'info', icon: 'fa-circle-info', text: 'معلومات' });
+        if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
+        items.push({ k: 'del', icon: 'fa-trash-can', text: 'حذف', danger: true });
         sheet.innerHTML = app.msgReactRowHtml(id) + items.map(it => '<button class="' + (it.danger ? 'danger' : '') + '" onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
         ov.classList.add('show');
         app.ovPush('msgmenu');
@@ -5033,10 +5035,18 @@ const app = {
         const m = (app._chatRows || {})[id];
         if (!m) return;
         const mine = m.senderId === app.currentUser.uid;
-        app._chatReply = { id: id, name: mine ? 'إنت' : ((app._chatMeta || {}).title || 'الطرف التاني'), text: String(m.text || (m.imageUrl ? 'صورة' : m.fileUrl ? 'ملف' : m.audioUrl ? 'رسالة صوتية' : '')).slice(0, 90) };
+        // الرد على صورة لازم يبان فيه الصورة نفسها مش كلمة «صورة»
+        app._chatReply = {
+            id: id,
+            name: mine ? 'إنت' : ((app._chatMeta || {}).title || 'الطرف التاني'),
+            text: String(m.text || (m.imageUrl ? '' : m.fileUrl ? 'ملف' : m.audioUrl ? 'رسالة صوتية' : '')).slice(0, 90),
+            image: m.imageUrl || ''
+        };
         const chip = document.getElementById('chatReplyChip');
         if (chip) {
-            chip.innerHTML = '<div class="rc-body"><span class="rc-name">' + app.escapeHtml(app._chatReply.name) + '</span><span class="rc-text">' + app.escapeHtml(app._chatReply.text) + '</span></div><button class="rc-x" onclick="app.clearChatReply()" aria-label="إلغاء">×</button>';
+            const rp = app._chatReply;
+            chip.innerHTML = (rp.image ? '<img class="rc-img" src="' + app.escapeHtml(rp.image) + '" alt="">' : '') +
+                '<div class="rc-body"><span class="rc-name">' + app.escapeHtml(rp.name) + '</span><span class="rc-text">' + app.escapeHtml(rp.text || (rp.image ? 'صورة' : '')) + '</span></div><button class="rc-x" onclick="app.clearChatReply()" aria-label="إلغاء">×</button>';
             chip.classList.add('show');
         }
         const input = document.getElementById('chatInput');
@@ -5263,9 +5273,13 @@ const app = {
         const me = app.currentUser.uid;
         const isGroup = (app._chatMeta || {}).type === 'group';
         const clearedAt = (app._chatCleared || {})[app._chatCid] || 0;
+        const vanishSec = app.chatDisappear();
+        const vanishBefore = vanishSec ? (Date.now() - vanishSec * 1000) : 0;
         if (clearedAt) rows = rows.filter(m => Number(m.createdAt || 0) > clearedAt);
         const hiddenForMe = ((app._chatIndex || {})[app._chatCid] || {}).hiddenMsgs || {};
         rows = rows.filter(m => !hiddenForMe[m.id]);
+        // الرسائل ذاتية الاختفاء: الأقدم من المدة المختارة مش بتتعرض
+        if (vanishBefore) rows = rows.filter(m => Number(m.createdAt || 0) >= vanishBefore);
         if (!rows.length) { box.innerHTML = '<div class="chat-empty">لسه مفيش رسائل هنا. اكتب أول رسالة.</div>'; return; }
         let lastDay = '';
         box.innerHTML = rows.map(m => {
@@ -5307,7 +5321,8 @@ const app = {
             if (m.replyTo && !m.deletedForAll) {
                 // الدوسة على الرد بتوديك للرسالة الأصلية، زي واتساب
                 const rid = String(m.replyTo.id || '').replace(/[^A-Za-z0-9_\-]/g, '');
-                body = '<span class="mreply"' + (rid ? ' data-reply-to="' + rid + '" onclick="event.stopPropagation();app.jumpToMessage(\'' + rid + '\')"' : '') + '><b>' + app.escapeHtml(m.replyTo.name || '') + '</b>' + app.escapeHtml(String(m.replyTo.text || '').slice(0, 90)) + '</span>' + body;
+                const rimg = m.replyTo.image ? '<img class="mr-img" src="' + app.escapeHtml(m.replyTo.image) + '" alt="">' : '';
+                body = '<span class="mreply"' + (rid ? ' data-reply-to="' + rid + '" onclick="event.stopPropagation();app.jumpToMessage(\'' + rid + '\')"' : '') + '>' + rimg + '<b>' + app.escapeHtml(m.replyTo.name || '') + '</b>' + app.escapeHtml(String(m.replyTo.text || (m.replyTo.image ? 'صورة' : '')).slice(0, 90)) + '</span>' + body;
             }
             const isMedia = !!(m.imageUrl || m.videoUrl || m.pending);
             let daySep = '';
@@ -5445,14 +5460,18 @@ const app = {
         if (!sheet || !ov) return;
         const isGroup = (app._chatMeta || {}).type === 'group';
         const muted = !!((app._chatIndex || {})[app._chatCid] || {}).muted;
+        const other = app.chatOtherUids()[0];
+        const blocked = !!(other && (app._myBlocks || {})[other]);
         const items = [
             { k: isGroup ? 'groupinfo' : 'contact', icon: 'fa-address-card', text: isGroup ? 'معلومات المجموعة' : 'عرض جهة الاتصال' },
             { k: 'search', icon: 'fa-magnifying-glass', text: 'بحث' },
             { k: 'media', icon: 'fa-image', text: 'وسائط وروابط ومستندات' },
             { k: 'mute', icon: muted ? 'fa-bell' : 'fa-bell-slash', text: muted ? 'تشغيل الإشعارات' : 'كتم الإشعارات' },
-            { k: 'theme', icon: 'fa-droplet', text: 'سمة الدردشة' },
-            { k: 'more', icon: 'fa-chevron-down', text: 'المزيد' }
+            { k: 'disappear', icon: 'fa-clock', text: 'الرسائل ذاتية الاختفاء' },
+            { k: 'theme', icon: 'fa-droplet', text: 'سمة الدردشة' }
         ];
+        if (!isGroup && other) items.push({ k: 'block', icon: blocked ? 'fa-circle-check' : 'fa-user-slash', text: blocked ? 'إلغاء الحظر' : 'حظر', danger: !blocked });
+        items.push({ k: 'more', icon: 'fa-chevron-down', text: 'المزيد' });
         sheet.innerHTML = '<div class="ms-head">خيارات المحادثة</div>' + items.map(it => '<button onclick="app.chatMenuPick(\'' + it.k + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
         ov.classList.add('show');
         app.ovPush('chatmenu');
@@ -5528,6 +5547,27 @@ const app = {
         app.applyChatTheme();
         app.closeMsgSheet();
     },
+    // الرسائل ذاتية الاختفاء: بنختار مدة، والرسايل الأقدم منها بتختفي من العرض
+    openChatDisappear() {
+        const sheet = document.getElementById('msgSheet');
+        const ov = document.getElementById('msgSheetOv');
+        if (!sheet || !ov) return;
+        const cur = Number(app.chatDisappear());
+        const opts = [[0, 'متوقف'], [86400, '٢٤ ساعة'], [604800, '٧ أيام'], [7776000, '٩٠ يوم']];
+        sheet.innerHTML = '<div class="ms-head">الرسائل ذاتية الاختفاء</div>' + opts.map(o =>
+            '<button class="' + (cur === o[0] ? 'on' : '') + '" onclick="app.setChatDisappear(' + o[0] + ')"><i class="fas ' + (cur === o[0] ? 'fa-circle-check' : 'fa-clock') + '"></i> ' + o[1] + '</button>').join('');
+        ov.classList.add('show');
+        app.ovPush('chatmenu');
+    },
+    chatDisappear() {
+        try { return Number(localStorage.getItem('ash3ari_chat_disappear_' + app._chatCid) || 0) || 0; } catch (e) { return 0; }
+    },
+    setChatDisappear(sec) {
+        try { localStorage.setItem('ash3ari_chat_disappear_' + app._chatCid, String(Number(sec) || 0)); } catch (e) {}
+        app.closeMsgSheet();
+        app.renderChatMessages(Object.keys(app._chatRows || {}).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
+        app.showCustomPopup('success', 'اتظبط', sec ? 'الرسايل الأقدم من ' + (sec === 86400 ? '٢٤ ساعة' : sec === 604800 ? '٧ أيام' : '٩٠ يوم') + ' مش هتظهر عندك.' : 'الرسائل ذاتية الاختفاء اتقفلت.');
+    },
     // المزيد: حظر ومسح وحذف وخروج من المجموعة
     openChatMore() {
         const sheet = document.getElementById('msgSheet');
@@ -5563,6 +5603,7 @@ const app = {
         if (kind === 'media') { app.showChatMedia(); return; }
         if (kind === 'theme') { app.openChatTheme(); return; }
         if (kind === 'more') { app.openChatMore(); return; }
+        if (kind === 'disappear') { app.openChatDisappear(); return; }
         if (kind === 'mute') {
             const muted = !!((app._chatIndex || {})[cid] || {}).muted;
             await db.ref('userConversations/' + me + '/' + cid + '/muted').set(!muted).catch(() => {});
@@ -5735,7 +5776,7 @@ const app = {
         if (input) input.value = '';
         app.chatInputChanged();
         const msg = { senderId: me.uid, senderName: me.username || '', text: clean, createdAt: now };
-        if (app._chatReply) msg.replyTo = { id: app._chatReply.id, name: app._chatReply.name, text: app._chatReply.text };
+        if (app._chatReply) msg.replyTo = { id: app._chatReply.id, name: app._chatReply.name, text: app._chatReply.text, image: app._chatReply.image || '' };
         if (extra) Object.assign(msg, extra);
         try {
             await db.ref('messages/' + cid).push(msg);
