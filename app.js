@@ -3012,6 +3012,9 @@ const app = {
                     }
                     if (!videoUrl) {
                         // لو القص على الموبايل فشل: بنرفع المقطع كله ونقصه على كلاوديناري (خطة احتياطية)
+                        // بنقول للمستخدم بصراحة إن الصيغة دي بتترفع كاملة ليه
+                        const hintEl = document.querySelector('.st-trim-max');
+                        if (hintEl) hintEl.textContent = 'الصيغة دي مش بتتقري على الجهاز، فالفيديو بيرفع كله والقص بيتم على السيرفر';
                         const blob = await fetch(media.dataUrl).then(r => r.blob()).catch(() => null);
                         if (blob && blob.size) {
                             up = await app.uploadVideoWithProgress(blob, (p) => {
