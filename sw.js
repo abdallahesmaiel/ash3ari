@@ -12,15 +12,18 @@ async function signedInUid() {
   try {
     const c = await caches.open('ash3ari-state');
     const r = await c.match('/uid');
-    return r ? (await r.text()).trim() : '';
-  } catch (e) { return ''; }
+    if (!r) return null;            // مفيش سجل خالص: جهاز جديد، منمنعش حاجة
+    return (await r.text()).trim(); // فاضي = مفيش حساب داخل على الجهاز
+  } catch (e) { return null; }
 }
 self.addEventListener('push', (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch (e) { payload = { body: event.data ? event.data.text() : '' }; }
   const run = async () => {
     const current = await signedInUid();
-    if (payload.uid && current && payload.uid !== current) return; // مش حساب الجهاز ده
+    // الإشعار بيتعرض بس لو الحساب اللي الإشعار ليه هو اللي داخل على الجهاز دلوقتي.
+    // ومفيش حساب داخل = مفيش إشعارات.
+    if (payload.uid && current !== null && payload.uid !== current) return;
     await self.registration.showNotification(payload.title || 'أشعاري', {
       body: payload.body || '',
       icon: 'icon-192.png',
