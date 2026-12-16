@@ -159,6 +159,7 @@ const app = {
                 app.listenToAdminAlerts();
                 app.loadFriends();
                 app.listenFollowing();
+                app.listenUsersLive();
                 app.listenFeedPrefs();
                 app.loadChats();
                 app.bindCommentFocus();
@@ -839,9 +840,9 @@ const app = {
         return `<div class="post-card${(p.image || p.imageUrl) ? ' has-image' : ''}" id="${cardId}">
                 <div class="post-header">
                     <div class="ph-id">
-                        <img src="${app.escapeHtml(p.userImage || dImg)}" loading="lazy" decoding="async" onerror="this.src='${dImg}'" role="button" tabindex="0" aria-label="ملف الشاعر" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">
+                        <img src="${app.escapeHtml(app.liveImage(p.userId, p.userImage) || dImg)}" loading="lazy" decoding="async" onerror="this.src='${dImg}'" role="button" tabindex="0" aria-label="ملف الشاعر" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}">
                         <div class="info">
-                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}"><span class="pname">${app.escapeHtml(p.username)}</span>${app.verifiedBadgeHtml(p.userId, p.verified)}${app.taggedLineHtml(p)}</div>
+                            <div class="name" role="button" tabindex="0" onclick="app.openPoet('${p.userId}')" onkeydown="if(event.key==='Enter'){app.openPoet('${p.userId}');}"><span class="pname">${app.escapeHtml(app.liveName(p.userId, p.username))}</span>${app.verifiedBadgeHtml(p.userId, p.verified)}${app.taggedLineHtml(p)}</div>
                             <div class="pmeta"><span>${app.postDateText(p.timestamp)}</span><svg class="meta-globe" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.4a15.6 15.6 0 0 0-1.3-3.4A8 8 0 0 1 18.9 8zM12 4c.8 1 1.5 2.4 1.9 4h-3.8C10.5 6.4 11.2 5 12 4zM4.3 14a8 8 0 0 1 0-4h2.6a17 17 0 0 0 0 4H4.3zm.8 2h2.4c.3 1.2.7 2.4 1.3 3.4A8 8 0 0 1 5.1 16zm2.4-8H5.1a8 8 0 0 1 3.7-3.4A15.6 15.6 0 0 0 7.5 8zM12 20c-.8-1-1.5-2.4-1.9-4h3.8c-.4 1.6-1.1 3-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.9 5.4c.6-1 1-2.2 1.3-3.4h2.4a8 8 0 0 1-3.7 3.4zm1.6-5.4a17 17 0 0 0 0-4h2.6a8 8 0 0 1 0 4h-2.6z"/></svg><span class="ptype">${app.escapeHtml(p.type || '')}</span></div>
                         </div>
                     </div>
@@ -1712,9 +1713,9 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const thread = (replies && replies.length) ? '<div class="comment-thread">' + replies.map(r => app.replyRow(postId, r, scope)).join('') + '</div>' : '';
         return '<div class="comment-wrapper" id="comment-' + scope + '-' + c.id + '">' +
             '<div class="comment-main">' +
-                '<img src="' + app.escapeHtml(c.userImage || dImg) + '" class="comment-img" loading="lazy" decoding="async" onclick="app.openPoet(\'' + (c.userId || '') + '\')" onerror="this.src=\'' + dImg + '\'">' +
+                '<img src="' + app.escapeHtml(app.liveImage(c.userId, c.userImage) || dImg) + '" class="comment-img" loading="lazy" decoding="async" onclick="app.openPoet(\'' + (c.userId || '') + '\')" onerror="this.src=\'' + dImg + '\'">' +
                 '<div class="comment-bubble">' +
-                    '<div class="comment-username" onclick="app.openPoet(\'' + (c.userId || '') + '\')"><span>' + app.escapeHtml(c.username) + '</span>' + app.verifiedBadgeHtml(c.userId, c.verified) + '</div>' +
+                    '<div class="comment-username" onclick="app.openPoet(\'' + (c.userId || '') + '\')"><span>' + app.escapeHtml(app.liveName(c.userId, c.username)) + '</span>' + app.verifiedBadgeHtml(c.userId, c.verified) + '</div>' +
                     '<div class="comment-text" id="ctext-' + scope + '-' + c.id + '">' + app.commentTextHtml(c.text, c.mentionNames) + '</div>' +
                     app.commentActionsHtml(postId, c, scope) +
                     thread +
@@ -1861,9 +1862,9 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIHZpZXdCb3g9IjAgMCAzMCAzMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIxNSIgY3k9IjE1IiByPSIxNSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
         const answered = (r.replyTo && r.replyTo.name) ? ' <span class="reply-to">↳ ' + app.escapeHtml(r.replyTo.name) + '</span>' : '';
         return '<div class="comment-reply-row" id="comment-' + scope + '-' + r.id + '">' +
-            '<img src="' + app.escapeHtml(r.userImage || dImg) + '" class="comment-img-sm" loading="lazy" decoding="async" onclick="app.openPoet(\'' + (r.userId || '') + '\')" onerror="this.src=\'' + dImg + '\'">' +
+            '<img src="' + app.escapeHtml(app.liveImage(r.userId, r.userImage) || dImg) + '" class="comment-img-sm" loading="lazy" decoding="async" onclick="app.openPoet(\'' + (r.userId || '') + '\')" onerror="this.src=\'' + dImg + '\'">' +
             '<div class="comment-reply-body">' +
-                '<div class="comment-username" onclick="app.openPoet(\'' + (r.userId || '') + '\')"><span>' + app.escapeHtml(r.username) + answered + '</span>' + app.verifiedBadgeHtml(r.userId, r.verified) + '</div>' +
+                '<div class="comment-username" onclick="app.openPoet(\'' + (r.userId || '') + '\')"><span>' + app.escapeHtml(app.liveName(r.userId, r.username)) + answered + '</span>' + app.verifiedBadgeHtml(r.userId, r.verified) + '</div>' +
                 '<div class="comment-text" id="ctext-' + scope + '-' + r.id + '">' + app.commentTextHtml(r.text, r.mentionNames) + '</div>' +
                 app.commentActionsHtml(postId, r, scope) +
             '</div>' +
@@ -3237,7 +3238,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a45',
+    BUILD: '2026-12-16 a46',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4806,6 +4807,48 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         app.navigate('home');
     },
 
+    // الاسم والصورة بيتقروا من بيانات الحساب الحالية، مش من نسخة قديمة متخزنة
+    liveName(uid, fallback) {
+        const u = (app._usersAll || {})[uid];
+        const n = u && String(u.username || '').trim();
+        return n || fallback || '';
+    },
+    liveImage(uid, fallback) {
+        const u = (app._usersAll || {})[uid];
+        return (u && u.profileImage) || fallback || '';
+    },
+    listenUsersLive() {
+        if (!app.currentUser || app._usersLiveRef) return;
+        app._usersLiveRef = db.ref('users');
+        app._usersLiveRef.on('value', (snap) => {
+            app._usersAll = snap.val() || {};
+            app.onUsersChanged();
+        });
+    },
+    // أي تغيير في الأسماء: نعيد رسم اللي ظاهر قدام المستخدم على طول
+    onUsersChanged() {
+        const page = app._currentPage;
+        try {
+            if (page === 'chats') app.renderChatList();
+            else if (page === 'chat') {
+                app.paintChatTitle();
+                if (app._chatRows) app.renderChatMessages(Object.keys(app._chatRows).sort().map(k => Object.assign({ id: k }, app._chatRows[k] || {})));
+            } else if (page === 'home') app.renderPosts();
+            else if (page === 'profile') { app.renderFollowLists(); }
+            else if (page === 'poet' && app._poetUid) app.loadPoet();
+        } catch (e) {}
+    },
+    paintChatTitle() {
+        const m = app._chatMeta || {};
+        const titleEl = document.getElementById('chatTitle');
+        if (!titleEl) return;
+        if (m.type === 'group') { titleEl.textContent = m.title || 'مجموعة'; return; }
+        const other = app.chatOtherUids()[0];
+        titleEl.textContent = app.liveName(other, m.title) || 'محادثة';
+        const avEl = document.getElementById('chatAvatar');
+        if (avEl && other) avEl.innerHTML = '<img src="' + app.escapeHtml(app.liveImage(other, m.image) || app._chatDImg) + '" alt="" onerror="this.src=\'' + app._chatDImg + '\'">';
+    },
+
     // ============ الدردشة ============
     _chatDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     chatCidFor(a, b) { return 'd_' + [a, b].sort().join('_'); },
@@ -4857,10 +4900,11 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         }
         wrap.innerHTML = rows.map(c => {
             const unread = c.senderId && c.senderId !== app.currentUser.uid && Number(c.previewAt || 0) > Number(c.lastReadAt || 0);
+            const otherUid = c.type === 'group' ? '' : (Object.keys(c.members || {}).find(u => u !== app.currentUser.uid) || '');
             const av = c.type === 'group'
                 ? '<div class="grp"><i class="fas fa-user-plus"></i></div>'
-                : '<img src="' + app.escapeHtml(c.image || app._chatDImg) + '" alt="" loading="lazy" decoding="async" onerror="this.src=\'' + app._chatDImg + '\'">';
-            const name = c.type === 'group' ? (c.title || 'مجموعة') : (c.title || 'شاعر');
+                : '<img src="' + app.escapeHtml(app.liveImage(otherUid, c.image) || app._chatDImg) + '" alt="" loading="lazy" decoding="async" onerror="this.src=\'' + app._chatDImg + '\'">';
+            const name = c.type === 'group' ? (c.title || 'مجموعة') : (app.liveName(otherUid, c.title) || 'شاعر');
             const prev = c.preview ? (c.senderId === app.currentUser.uid ? 'أنت: ' : '') + c.preview : 'ابدأ الكلام';
             return '<div class="chat-row" onclick="app.openChat(\'' + c.cid + '\')">' + av +
                 '<div class="cmeta"><div class="cname">' + app.escapeHtml(name) + '</div><div class="cprev">' + app.escapeHtml(prev) + '</div></div>' +
@@ -4887,6 +4931,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 const names = Object.values(m.members || {}).filter(Boolean);
                 memEl.textContent = isGroup ? (names.length ? names.join('، ') : '') : '';
             }
+            app.paintChatTitle();
         };
         paint();
         app._chatEntryFrom = app._currentPage;
@@ -5968,7 +6013,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         let lastDay = '';
         box.innerHTML = rows.map(m => {
             const mine = m.senderId === me;
-            let who = (isGroup && !mine && m.senderName) ? '<span class="mwho">' + app.escapeHtml(m.senderName) + '</span>' : '';
+            let who = (isGroup && !mine) ? (() => { const nm = app.liveName(m.senderId, m.senderName); return nm ? '<span class="mwho">' + app.escapeHtml(nm) + '</span>' : ''; })() : '';
             let body;
             if (m.pending) {
                 body = '<div class="mmedia"><img src="' + app.escapeHtml(m.imageUrl || '') + '" alt=""><span class="spin"><i class="fas fa-circle-notch fa-spin"></i></span></div>';
