@@ -2352,10 +2352,36 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     async poetFriendAction() {
         const uid = app._poetUid;
         const state = app._poetFriendState || 'add';
-        if (!uid || state === 'friend' || state === 'sent') return;
+        if (!uid) return;
+        const name = (app._poet || {}).name || 'الشاعر';
+        if (state === 'friend') {
+            app.showCustomPopup('confirm', 'إلغاء الصداقة', 'عايز تلغي الصداقة مع ' + name + '؟', async () => {
+                await app.removeFriend(uid);
+                app.updatePoetFriendBtn();
+            });
+            return;
+        }
+        if (state === 'sent') {
+            app.showCustomPopup('confirm', 'إلغاء طلب الصداقة', 'عايز تلغي طلب الصداقة اللي بعتّه لـ ' + name + '؟', async () => {
+                await app.cancelFriendRequest(uid);
+                app.updatePoetFriendBtn();
+            });
+            return;
+        }
         if (state === 'accept') await app.acceptFriend(uid);
         else await app.sendFriendRequest(uid);
         app.updatePoetFriendBtn();
+    },
+    async cancelFriendRequest(uid) {
+        const me = app.currentUser;
+        if (!me || !uid) return;
+        try {
+            await db.ref('friendRequestsSent/' + me.uid + '/' + uid).remove();
+            await db.ref('friendRequests/' + uid + '/' + me.uid).remove();
+            app._friendSent = app._friendSent || {};
+            delete app._friendSent[uid];
+            app.toast('طلب الصداقة اتلغى');
+        } catch (e) { app.failAction('إلغاء الطلب ماحصلش', e); }
     },
     sharePoet() {
         const poet = app._poet || {};
@@ -2475,11 +2501,13 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         }
         app.updatePoetFollowBtn();
     },
-    followRowHtml(p, isFollowingList) {
+    followRowHtml(p) {
         const when = p.at ? 'من ' + app.notifTime(p.at) : '';
+        // الحالة بتتحسب من المتابعة الفعلية، مش من القايمة اللي هو فيها
+        const following = !!(app._following || {})[p.uid];
         return app.friendRow(
             { uid: p.uid, name: p.name, image: p.image, sub: when },
-            isFollowingList
+            following
                 ? '<button class="friend-btn ghost" onclick="app.unfollowFromList(\'' + p.uid + '\')">إلغاء المتابعة</button>'
                 : '<button class="friend-btn ghost" onclick="app.followBack(\'' + p.uid + '\')">متابعة</button>'
         );
@@ -2501,8 +2529,8 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const followers = app.followersOf(app.currentUser ? app.currentUser.uid : '');
         if (tF) tF.textContent = followers.length;
         if (tG) tG.textContent = following.length;
-        if (fEl) fEl.innerHTML = followers.length ? followers.map(p => app.followRowHtml(p, false)).join('') : '<p class="friends-hint">لسه مفيش حد بيتابعك.</p>';
-        if (gEl) gEl.innerHTML = following.length ? following.map(p => app.followRowHtml(p, true)).join('') : '<p class="friends-hint">لسه مش بتتابع حد.</p>';
+        if (fEl) fEl.innerHTML = followers.length ? followers.map(p => app.followRowHtml(p)).join('') : '<p class="friends-hint">لسه مفيش حد بيتابعك.</p>';
+        if (gEl) gEl.innerHTML = following.length ? following.map(p => app.followRowHtml(p)).join('') : '<p class="friends-hint">لسه مش بتتابع حد.</p>';
     },
     // ============ الأصدقاء ============
     loadFriends() {
@@ -2530,7 +2558,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     friendRow(u, actionHtml) {
         const dImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
         return '<div class="friend-card">' +
-            '<img src="' + app.escapeHtml(u.image || dImg) + '" alt="" loading="lazy" decoding="async" onerror="this.src=\'' + dImg + '\'">' +
+            '<img src="' + app.escapeHtml(u.image || dImg) + '" alt="" loading="lazy" decoding="async" style="cursor:pointer" onclick="app.openPoet(\'' + (u.uid || '') + '\')" onerror="this.src=\'' + dImg + '\'">' +
             '<div class="friend-info" onclick="app.openPoet(\'' + (u.uid || '') + '\')" style="cursor:pointer"><strong>' + app.escapeHtml(u.name || '') + (u.verified ? ' <i class="fas fa-circle-check" style="color:#1877F2; font-size:11px;"></i>' : '') + '</strong>' +
             '<span>' + app.escapeHtml(u.sub || '') + '</span></div>' + (actionHtml || '') + '</div>';
     },
@@ -3209,7 +3237,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a44',
+    BUILD: '2026-12-16 a45',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
