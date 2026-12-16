@@ -54,6 +54,16 @@ const app = {
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') quietRefresh(); });
         window.addEventListener('online', quietRefresh);
 
+        // مكان الوقوف في الفيد بيتحفظ، عشان الريفريش ما يرجّعوش لأول الصفحة
+        let homeYSave = 0;
+        window.addEventListener('scroll', () => {
+            if (app._currentPage !== 'home') return;
+            const now = Date.now();
+            if (now - homeYSave < 400) return;
+            homeYSave = now;
+            try { sessionStorage.setItem('ash3ari_home_y', String(Math.round(window.scrollY || 0))); } catch (e) {}
+        }, { passive: true });
+
         // قائمة الإشارة اللي بتفتح مع @
         document.addEventListener('input', app.onCommentInput);
         document.addEventListener('keydown', app.onCommentKeydown);
@@ -115,8 +125,13 @@ const app = {
                 app.loadPeople();
                 app.listenFavs();
                 app._firstNav = true;
-                const wanted = (location.hash || '').replace('#', '');
-                app.navigate(app._poetUid ? 'poet' : (app._deepLinkPost ? 'home' : (document.getElementById('page-' + wanted) ? wanted : 'home')));
+                // أي فتح جديد للموقع بيبدأ من الفيد. المسار اللي كان محفوظ في الهاش
+                // (زي #chat أو #comments) مش بيتسترجع، عشان ما يفتحش على الرسايل لوحده.
+                app.navigate(app._poetUid ? 'poet' : 'home');
+                try { history.replaceState({ page: app._currentPage }, '', '#' + app._currentPage); } catch (e) {}
+                // ولو كان واقف في نص الفيد، نرجّعه لنفس المكان
+                const bootY = Number((function () { try { return sessionStorage.getItem('ash3ari_home_y') || 0; } catch (e) { return 0; } })());
+                if (bootY > 0) app._pendingRestore = bootY;
                 
                 app.bootSplash(false);
                 // رسالة الترحيب تظهر بعد تسجيل دخول حقيقي بس، مش كل ما يفتح الموقع
@@ -1412,8 +1427,12 @@ const app = {
             if (ref) { try { ref.ref.off('value', ref.cb); } catch (e) {} delete app._commentRefs[k]; }
         }
         app._ovPostId = null;
-        if (history.state && history.state.page === 'comments') history.back();
-        else app.navigate(app._ovFrom || 'home');
+        const backY = app._homeScroll || 0;
+        if (history.state && history.state.page === 'comments') {
+            try { history.replaceState({ page: 'home' }, '', '#home'); } catch (e) {}
+        }
+        app.navigate('home');
+        if (backY > 0) app._pendingRestore = backY;
     },
     focusOvComposer() {
         const input = document.querySelector('#page-comments .comment-input-wrap input');
@@ -2800,7 +2819,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 v',
+    BUILD: '2026-12-16 w',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
