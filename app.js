@@ -2970,15 +2970,27 @@ const app = {
         const foot = document.getElementById('stvFoot');
         if (foot) {
             foot.innerHTML = app._stvMine
-                ? '<button type="button" class="stv-viewers" onclick="app.showStatusViewers()"><i class="fas fa-eye"></i> <span id="stvViewCount">...</span></button>'
-                : '<span class="stv-hint">اضغط يمين أو شمال للتنقل</span>';
+                ? '<div class="stv-bar-foot"><button type="button" class="stv-viewers" onclick="app.showStatusViewers()"><i class="fas fa-eye"></i> <span id="stvViewCount">...</span></button></div>'
+                : '<div class="stv-bar-foot"><span class="stv-hint">اضغط يمين أو شمال للتنقل</span></div>';
         }
         if (app._stvMine) app.statusPaintViewCount(it.id);
         else app.markStatusSeen(g.uid, it.id);
         const bar = document.getElementById('stvbar-' + i);
-        if (bar) requestAnimationFrame(() => bar.classList.add('fill'));
+        const ms = app.statusDuration(it);
+        if (bar) {
+            bar.style.transitionDuration = ms + 'ms';
+            requestAnimationFrame(() => bar.classList.add('fill'));
+        }
         clearTimeout(app._stvTimer);
-        app._stvTimer = setTimeout(() => app.statusNext(), 5000);
+        app._stvTimer = setTimeout(() => app.statusNext(), ms);
+    },
+    // وقت عرض الحالة بيتحسب على قد كلامها: 2.5 ثانية + 60 مللي لكل حرف،
+    // وأقل حاجة 3 ثواني للنص و5 ثواني للصورة، وأكتر حاجة 15 ثانية.
+    statusDuration(it) {
+        const chars = String((it && it.text) || '').trim().length;
+        const base = 2500 + chars * 60;
+        const floor = (it && it.kind === 'image') ? 5000 : 3000;
+        return Math.max(floor, Math.min(15000, base));
     },
     statusNext() {
         const g = app._stvGroup;
