@@ -3324,7 +3324,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a55',
+    BUILD: '2026-12-17 a56',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -5713,7 +5713,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const id = app._selMsg;
         if (!id) return;
         if (kind === 'reply') { app.setChatReply(id); app.clearMsgSel(); return; }
-        if (kind === 'fwd') { app.clearMsgSel(); app.openForward(id); return; }
+        if (kind === 'fwd') { app.clearMsgSel(); app.closeMsgSheet(true); app.openForward(id, true); return; }
         if (kind === 'del') { app.askDeleteMsg(id); return; }
         if (kind === 'star') { app.toggleMsgPin(id); app.clearMsgSel(); return; }
         if (kind === 'info') { app.clearMsgSel(); app.showMsgInfo(id); return; }
@@ -5841,7 +5841,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const menu = document.getElementById('msgMenu');
         if (menu) menu.classList.remove('show');
         if (kind === 'reply') return app.setChatReply(id);
-        if (kind === 'fwd') return app.openForward(id, true);
+        if (kind === 'fwd') { app.clearMsgSel(); return app.openForward(id, true); }
         if (kind === 'copy') return app.copyMsgText(id);
         if (kind === 'edit') return app.openMsgEdit(id);
         if (kind === 'pin') return app.toggleMsgPin(id);
@@ -6977,7 +6977,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         st.splice(i, 1);
         // طبقة من غير سجل تاريخ خاص: مينفعش نعمل history.back، وإلا بنرجع خطوة مش بتاعتها
         // وده اللي كان بيطلّع من الصفحة أو يخرج من الموقع بدل ما يقفل الطبقة
-        if ((app._ovNoHist || {})[id]) { delete app._ovNoHist[id]; return; }
+        delete (app._ovNoHist || {})[id];
         if (app._ovFromHistory) return;
         app._ovSkip = true;
         try { history.back(); } catch (e) { app._ovSkip = false; }
