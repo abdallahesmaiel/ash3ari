@@ -937,6 +937,8 @@
 .ved .st-trim-sel { border-color: #e9c98b; }
 .ved-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 68px; height: 68px; border-radius: 50%; border: none; background: rgba(20,14,8,.5); color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; z-index: 2; cursor: pointer; }
 .ved-play.hide { display: none; }
+.ved-tri { width: 0; height: 0; border-left: 20px solid #fff; border-top: 12px solid transparent; border-bottom: 12px solid transparent; margin-inline-start: 6px; }
+.ved-bars { width: 18px; height: 20px; border-left: 6px solid #fff; border-right: 6px solid #fff; box-sizing: border-box; }
 .ved-bottom { position: relative; z-index: 2; margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px)); }
 .ved-caption { flex: 1; }
 .ved-caption input { width: 100%; background: rgba(20,14,8,.62); border: 1px solid rgba(201,155,74,.38); color: #fff; border-radius: 999px; padding: 12px 18px; font-family: inherit; font-size: 14px; outline: none; }
@@ -1523,7 +1525,7 @@
     <div class="ved-top">
         <button type="button" class="ved-round" onclick="app.closeVideoEdit()" aria-label="إغلاق"><i class="fas fa-xmark"></i></button>
         <div class="ved-pill"><span id="vedDur">0.0</span> ثانية</div>
-        <button type="button" class="ved-round" id="vedSound" onclick="app.toggleVideoSound()" aria-label="الصوت"><i class="fas fa-volume-xmark"></i></button>
+        <button type="button" class="ved-round" id="vedSound" onclick="app.toggleVideoSound()" aria-label="الصوت"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path id="vedSoundWave" d="M15.5 8.5a4.5 4.5 0 0 1 0 7" style="display:none"/><line id="vedSoundSlash" x1="4" y1="20" x2="20" y2="4"/></svg></button>
     </div>
     <div class="ved-strip-wrap">
         <div class="st-trim show" id="stTrim">
@@ -1539,7 +1541,7 @@
             </div>
         </div>
     </div>
-    <button type="button" class="ved-play" id="vedPlay" onclick="app.toggleVideoPlay()" aria-label="تشغيل"><i class="fas fa-play"></i></button>
+    <button type="button" class="ved-play" id="vedPlay" onclick="app.toggleVideoPlay()" aria-label="تشغيل"><span class="ved-tri"></span></button>
     <div class="ved-bottom">
         <div class="ved-caption"><input id="vedText" type="text" maxlength="300" placeholder="إضافة تعليق..."></div>
         <button type="button" class="ved-send" id="vedSend" onclick="app.publishVideoStatus()" aria-label="نشر"><i class="fas fa-paper-plane"></i></button>

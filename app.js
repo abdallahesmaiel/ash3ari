@@ -3257,7 +3257,11 @@ const app = {
         const sheet = document.getElementById('statusAdd');
         if (sheet) sheet.classList.remove('show');
         const play = document.getElementById('vedPlay');
-        if (play) play.classList.remove('hide');
+        if (play) { play.classList.remove('hide'); play.innerHTML = '<span class="ved-tri"></span>'; }
+        const wave = document.getElementById('vedSoundWave');
+        const slash = document.getElementById('vedSoundSlash');
+        if (wave) wave.style.display = 'none';
+        if (slash) slash.style.display = '';
         const txt = document.getElementById('vedText');
         const sheetText = document.getElementById('stAddText');
         if (txt && sheetText && !txt.value) txt.value = sheetText.value || '';
@@ -3279,10 +3283,10 @@ const app = {
         if (v.paused) {
             const p = v.play();
             if (p && p.catch) p.catch(() => {});
-            if (play) play.classList.add('hide');
+            if (play) { play.innerHTML = '<span class="ved-bars"></span>'; setTimeout(() => { const vv = document.getElementById('vedVideo'); if (play && vv && !vv.paused) play.classList.add('hide'); }, 600); }
         } else {
             v.pause();
-            if (play) play.classList.remove('hide');
+            if (play) { play.classList.remove('hide'); play.innerHTML = '<span class="ved-tri"></span>'; }
         }
     },
     toggleVideoSound() {
@@ -3290,7 +3294,11 @@ const app = {
         const btn = document.getElementById('vedSound');
         if (!v) return;
         v.muted = !v.muted;
-        if (btn) btn.innerHTML = '<i class="fas fa-' + (v.muted ? 'volume-xmark' : 'volume-high') + '"></i>';
+        const wave = document.getElementById('vedSoundWave');
+        const slash = document.getElementById('vedSoundSlash');
+        if (wave) wave.style.display = v.muted ? 'none' : '';
+        if (slash) slash.style.display = v.muted ? '' : 'none';
+        if (btn) btn.setAttribute('aria-label', v.muted ? 'تشغيل الصوت' : 'كتم الصوت');
     },
     publishVideoStatus() {
         const txt = document.getElementById('vedText');
