@@ -489,19 +489,24 @@ const app = {
 
     async loadCurrentUser(user) {
         app.currentUser = { uid: user.uid, email: user.email, username: 'شاعر', profileImage: '', verified: false };
-        let recExists = false;
-        try { const snap = await db.ref('users/' + user.uid).once('value'); recExists = snap.exists(); if (recExists) Object.assign(app.currentUser, snap.val()); } catch (e) {}
-        // حساب اتمسح سجله (أو لسه ما اتعملش): منسيبوش يلف في الموقع باسم «شاعر» من غير حساب حقيقي
-        if (!recExists) {
+        let rec = null;
+        try { const snap = await db.ref('users/' + user.uid).once('value'); if (snap.exists()) { rec = snap.val(); Object.assign(app.currentUser, rec); } } catch (e) {}
+        // سجل ناقص (اتمسح أو لسه ما اتعملش أو مفيهوش اسم): منسيبوش يلف في الموقع باسم «شاعر»
+        if (!rec || !rec.username) {
             const base = String(user.email || '').split('@')[0].replace(/[^A-Za-z0-9\u0600-\u06FF]/g, '').slice(0, 20) || 'شاعر';
             try {
-                await db.ref('users/' + user.uid).set({ uid: user.uid, username: base, profileImage: '', verified: false, createdAt: new Date().toISOString() });
+                await db.ref('users/' + user.uid).update({
+                    uid: user.uid, username: base,
+                    profileImage: (rec && rec.profileImage) || '',
+                    verified: !!(rec && rec.verified),
+                    createdAt: (rec && rec.createdAt) || new Date().toISOString()
+                });
                 app.currentUser.username = base;
                 setTimeout(() => app.toast('كمّل اسمك من صفحة حسابي'), 1600);
             } catch (e) {
                 app.currentUser = null;
                 try { await auth.signOut(); } catch (err) {}
-                setTimeout(() => app.showCustomPopup('error', 'حسابك مش مكتمل', 'سجل حسابك مش موجود ومقدرناش نعمله من جديد. جرّب تسجل تاني أو كلّم الإدارة.'), 700);
+                setTimeout(() => app.showCustomPopup('error', 'حسابك مش مكتمل', 'سجل حسابك ناقص ومقدرناش نكمله. جرّب تسجل تاني أو كلّم الإدارة.'), 700);
                 return;
             }
         }
@@ -2860,7 +2865,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a11',
+    BUILD: '2026-12-16 a12',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -6355,25 +6360,36 @@ const app = {
         });
     },
     async readNotif(id, postId, commentId, type, conversationId) {
-        await db.ref(`notifications/${app.currentUser.uid}/${id}`).update({ read: true });
+        try { await db.ref(`notifications/${app.currentUser.uid}/${id}`).update({ read: true }); } catch (e) {}
         if (type === 'friend_request' || type === 'friend_accept') { app.navigate('friends'); return; }
         if (type === 'message') {
             app.navigate('chats');
             if (conversationId) setTimeout(() => app.openChat(conversationId), 200);
             return;
         }
-        if(postId) {
+        if (postId) {
             app.navigate('home');
-            setTimeout(() => {
-                const el = document.getElementById('post-card-' + postId);
-                if(el) el.scrollIntoView({ behavior: 'smooth' });
-                const sect = document.getElementById('comments-feed-' + postId);
-                if (sect && !sect.classList.contains('open')) { sect.classList.add('open'); app.loadComments(postId, 'feed'); }
+            setTimeout(async () => {
+                let el = document.getElementById('post-card-' + postId);
+                // القصيدة مش في الصفحة (أقدم من اللي محمّل): نجيبها من الداتابيز بدل ما الدوسة تبقى من غير أي نتيجة
+                if (!el) {
+                    try {
+                        const snap = await db.ref('posts/' + postId).once('value');
+                        if (snap.exists()) {
+                            app.allPosts = [Object.assign({ id: postId }, snap.val())].concat(app.allPosts || []);
+                            app.renderPosts();
+                            el = document.getElementById('post-card-' + postId);
+                        }
+                    } catch (e) {}
+                }
+                if (el) el.scrollIntoView({ behavior: 'smooth' });
+                if (commentId) app.openCommentsOverlay(postId);
+                else if (!el) app.toast('القصيدة دي مش موجودة، يمكن اتمسحت');
                 if (commentId) {
                     setTimeout(() => {
                         const c = document.getElementById('comment-feed-' + commentId);
                         if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.classList.add('post-highlight'); setTimeout(() => c.classList.remove('post-highlight'), 2400); }
-                    }, 600);
+                    }, 900);
                 }
             }, 350);
         }
