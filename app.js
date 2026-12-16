@@ -2896,6 +2896,11 @@ const app = {
             return;
         }
         const url = URL.createObjectURL(f);
+        // أداة القص تظهر فوراً، والفريمات والمقابض تتملي لما نعرف مدة الفيديو
+        if (vidEl) { vidEl.src = url; vidEl.load(); }
+        if (imgEl) imgEl.removeAttribute('src');
+        if (prev) { prev.classList.add('has-video'); prev.classList.remove('has-img'); }
+        app.statusTrimLoading('جاري قراءة الفيديو...');
         const probe = document.createElement('video');
         probe.preload = 'metadata';
         probe.muted = true;
@@ -3126,6 +3131,7 @@ const app = {
     async statusPrepareOnServer(file) {
         const btn = document.getElementById('stAddPickBtn');
         if (btn) { btn.disabled = true; btn.textContent = 'جاري تجهيز الفيديو...'; }
+        app.statusTrimLoading('الجهاز مش بيقرا الفيديو ده، جاري تجهيزه...');
         try {
             const up = await app.uploadVideoWithProgress(file, (p) => {
                 app.statusSetProgress(Math.round(p * 0.85), 'جاري رفع الفيديو... ' + p + '%');
@@ -3170,11 +3176,37 @@ const app = {
             v.src = url;
         });
     },
+    // أداة القص بتظهر فوراً بعد ما يختار الفيديو، قبل أي قراءة أو رفع، عشان ما يبقاش
+    // فيه لحظة بيشوف فيها الفيديو من غير أداة قص.
+    statusTrimLoading(msg) {
+        const box = document.getElementById('stTrim');
+        if (box) box.classList.add('show');
+        const strip = document.getElementById('stTrimStrip');
+        if (strip) strip.innerHTML = '<div class="st-trim-wait">' + app.escapeHtml(msg || 'جاري قراءة الفيديو...') + '</div>';
+        ['stTrimSel', 'stTrimStart', 'stTrimEnd'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = 'none';
+        });
+        const len = document.getElementById('stTrimLen');
+        if (len) len.textContent = msg || 'جاري قراءة الفيديو...';
+        app.statusTrimScroll();
+    },
+    statusTrimScroll() {
+        const box = document.getElementById('stTrim');
+        if (!box) return;
+        setTimeout(() => {
+            try { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { try { box.scrollIntoView(); } catch (e2) {} }
+        }, 120);
+    },
     // ===== قص الفيديو زي واتساب: شريط فريمات ومقابض ونافذة 15 ثانية =====
     async statusOpenTrimmer(media) {
         app._stTrim = { start: 0, end: Math.min(15, media.duration), total: media.duration };
         const box = document.getElementById('stTrim');
         if (box) box.classList.add('show');
+        ['stTrimSel', 'stTrimStart', 'stTrimEnd'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = '';
+        });
         const maxEl = document.querySelector('.st-trim-max');
         if (maxEl) maxEl.textContent = media.remote ? 'الجهاز مش بيقرا الفيديو ده، فالقص بيتم على السيرفر' : 'أقصى مدة 15 ثانية';
         app.statusPaintTrim();
@@ -3182,6 +3214,7 @@ const app = {
         const strip = document.getElementById('stTrimStrip');
         if (!strip) return;
         strip.innerHTML = '';
+        app.statusTrimScroll();
         const frames = 8;
         const v = document.createElement('video');
         v.src = media.dataUrl;
