@@ -353,7 +353,7 @@ const app = {
 
     navigate(page, fromHistory = false) {
         // شريط التفاعل العائم بيتشال أول ما نسيب المحادثة
-        if (page !== 'chat') app.hideReactBar();
+        if (page !== 'chat') { app.hideReactBar(); if (app._emojiMode === 'insert') app.closeEmojiPanel(); }
         // مكان الفيد بيتسجل قبل إخفاء الصفحة، لأن إخفاءها بيرجّع التمرير لأولها
         if (app._currentPage === 'home' && page !== 'home') app._homeScroll = window.scrollY;
         if (app._currentPage === 'chat' && page !== 'chat') app.stopChatAll();
@@ -2869,7 +2869,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a19',
+    BUILD: '2026-12-16 a20',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -5955,18 +5955,12 @@ const app = {
             act.style.background = '';
             act.title = hasText ? 'إرسال' : 'رسالة صوتية';
         }
-        const pop = document.getElementById('emojiPop');
-        if (pop && !hasText) pop.classList.remove('show');
         app.markTyping();    },
     toggleEmoji() {
-        const pop = document.getElementById('emojiPop');
-        if (!pop) return;
-        if (!pop.dataset.ready) {
-            const list = ['😀','😁','😂','🤣','😊','😍','😘','😎','🤔','😅','🙏','👍','❤️','🔥','🌹','✨','🎉','😢','😡','😴','🤝','👏','💐','🕌','📖','✍️','🌙','☕','🙌','💔'];
-            pop.innerHTML = list.map(e => '<button type="button" onclick="app.insertEmoji(\'' + e + '\')">' + e + '</button>').join('');
-            pop.dataset.ready = '1';
-        }
-        pop.classList.toggle('show');
+        // نفس لوحة التفاعل بالظبط، بس بتكتب في صندوق الرسالة
+        const el = document.getElementById('emojiPanel');
+        if (el && el.classList.contains('show') && app._emojiMode === 'insert') { app.closeEmojiPanel(); return; }
+        app.openEmojiPanel('insert');
     },
     // ===== لوحة الإيموجي الكاملة (أقسام + الأخيرة) =====
     EMOJI_RECENT_KEY: 'ash3ari_emoji_recent',
@@ -6042,7 +6036,7 @@ const app = {
         let chars = [];
         if (app._emojiTab === 'recent') chars = app.emojiRecent();
         else { const g = data.groups.filter(x => x.k === app._emojiTab)[0]; chars = g ? g.s.split('|') : []; }
-        const head = reactMode ? '<div class="ep-react-head"><span>اختار تفاعل للرسالة</span><button class="ep-x" onclick="app.closeEmojiPanel()">×</button></div>' : '';
+        const head = '<div class="ep-react-head"><span>' + (reactMode ? 'اختار تفاعل للرسالة' : 'إيموجي') + '</span><button class="ep-x" onclick="app.closeEmojiPanel()">×</button></div>';
         el.innerHTML = head +
             '<div class="ep-tabs">' + tabs.map(t => '<button class="ep-tab' + (t.k === app._emojiTab ? ' on' : '') + '" onclick="app.renderEmojiPanel(\'' + t.k + '\')">' + t.n + '</button>').join('') + '</div>' +
             '<div class="ep-grid">' + (chars.length ? chars.map(e => '<button class="ep-emo" data-e="' + e + '">' + e + '</button>').join('') : '<div class="ep-empty">لسه مستخدمتش إيموجي. اختار من الأقسام اللي فوق.</div>') + '</div>';

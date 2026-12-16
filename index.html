@@ -553,10 +553,6 @@
         .cf-ico:active { background: #f1ece6; }
         .chat-act { width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--gradient-1); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 4px 12px rgba(139,69,19,.35); }
         .chat-act:active { transform: scale(0.96); }
-        .emoji-pop { display: none; flex-wrap: wrap; gap: 4px; background: #fff; border: 1px solid #eee7de; border-radius: 14px; padding: 8px; margin-top: 8px; max-height: 150px; overflow-y: auto; box-shadow: var(--shadow-sm); }
-        .emoji-pop.show { display: flex; }
-        .emoji-pop button { border: 0; background: none; font-size: 22px; line-height: 1; padding: 4px; border-radius: 8px; }
-        .emoji-pop button:active { background: #f1ece6; }
         /* لوحة الإيموجي الكاملة: أقسام + سكرول + الأخيرة */
         .emoji-panel { position: fixed; left: 8px; right: 8px; bottom: 76px; z-index: 61000; background: #fff; border: 1px solid #eee7de; border-radius: 16px; box-shadow: 0 10px 30px rgba(60,35,10,.18); display: none; flex-direction: column; max-height: 46vh; overflow: hidden; }
         .emoji-panel.show { display: flex; }
@@ -1338,7 +1334,6 @@
             <button onclick="app.attachLocation()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg> الموقع</button>
             <button onclick="app.attachContact()"><i class="fas fa-address-card"></i> جهة اتصال</button>
         </div>
-        <div class="emoji-pop" id="emojiPop"></div>
         <input type="file" id="chatPhotoInput" accept="image/*" style="display:none" onchange="app.sendChatPhoto(this)">
         <input type="file" id="chatCameraInput" accept="image/*" capture="environment" style="display:none" onchange="app.sendChatPhoto(this)">
         <input type="file" id="chatFileInput" style="display:none" onchange="app.sendChatFile(this)">
@@ -1741,6 +1736,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216a19" defer></script>
+<script src="app.js?v=20261216a20" defer></script>
 </body>
 </html>
