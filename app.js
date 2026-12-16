@@ -28,6 +28,12 @@ const app = {
         // لو الرابط جاي من مشاركة (?post=<id>) نفتح الرئيسية ونودّيه على القصيدة نفسها
         const deepMatch = (location.search || '').match(/[?&]post=([^&]+)/);
         app._deepLinkPost = deepMatch ? decodeURIComponent(deepMatch[1]) : '';
+        const chatMatch = (location.search || '').match(/[?&]chat=([^&]+)/);
+        const msgMatch = (location.search || '').match(/[?&]msg=([^&]+)/);
+        if (chatMatch) {
+            app._deepLinkChat = { cid: decodeURIComponent(chatMatch[1]), mid: msgMatch ? decodeURIComponent(msgMatch[1]) : '' };
+            try { history.replaceState(history.state, '', location.pathname + '#home'); } catch (e) {}
+        }
         const poetMatch = (location.search || '').match(/[?&]poet=([^&]+)/);
         if (poetMatch) app._poetUid = decodeURIComponent(poetMatch[1]);
 
@@ -121,6 +127,14 @@ const app = {
             if (document.getElementById('page-' + page)) app.navigate(page, true);
         });
 
+        // لو التطبيق مفتوح والدوسة جت من إشعار الموبايل، الـ service worker بيبعتلنا الرابط
+        if (navigator.serviceWorker) {
+            navigator.serviceWorker.addEventListener('message', (e) => {
+                const d = e.data || {};
+                if (d.type === 'ash3ari-open' && d.url) app.openDeepLink(d.url);
+            });
+        }
+
         auth.onAuthStateChanged(async (user) => {
             if (user) {
                 await app.loadCurrentUser(user);
@@ -136,6 +150,11 @@ const app = {
                 // أي فتح جديد للموقع بيبدأ من الفيد. المسار اللي كان محفوظ في الهاش
                 // (زي #chat أو #comments) مش بيتسترجع، عشان ما يفتحش على الرسايل لوحده.
                 app.navigate(app._poetUid ? 'poet' : 'home');
+                // إشعار الموبايل: نفتح المحادثة وننط للرسالة اللي عليها التفاعل
+                if (app._deepLinkChat) {
+                    const dl = app._deepLinkChat; app._deepLinkChat = null;
+                    setTimeout(() => { app.openChat(dl.cid); if (dl.mid) setTimeout(() => app.jumpToMessage(dl.mid), 1400); }, 350);
+                }
                 try { history.replaceState({ page: app._currentPage }, '', '#' + app._currentPage); } catch (e) {}
                 // ولو كان واقف في نص الفيد، نرجّعه لنفس المكان
                 const bootY = Number((function () { try { return sessionStorage.getItem('ash3ari_home_y') || 0; } catch (e) { return 0; } })());
@@ -351,6 +370,22 @@ const app = {
         }
     },
 
+    // فتح الموقع من إشعار الموبايل: ?chat=<cid>&msg=<mid>
+    openDeepLink(url) {
+        try {
+            const u = new URL(url || location.href, location.href);
+            const cid = u.searchParams.get('chat');
+            const mid = u.searchParams.get('msg');
+            const post = u.searchParams.get('post');
+            if (cid) {
+                app.openChat(cid);
+                if (mid) setTimeout(() => app.jumpToMessage(mid), 1400);
+                return true;
+            }
+            if (post) { app._deepLinkPost = post; app.navigate('home'); app.loadPosts(true); return true; }
+        } catch (e) {}
+        return false;
+    },
     navigate(page, fromHistory = false) {
         // شريط التفاعل العائم بيتشال أول ما نسيب المحادثة
         if (page !== 'chat') { app.hideReactBar(); if (app._emojiMode === 'insert') app.closeEmojiPanel(); }
@@ -2869,7 +2904,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a20',
+    BUILD: '2026-12-16 a21',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4522,8 +4557,10 @@ const app = {
         };
         paint();
         app._chatEntryFrom = app._currentPage;
+        app._chatForceBottomUntil = Date.now() + 2600;
         app.navigate('chat');
         app.ensureChatHistory();
+        app.scrollChatBottom();
         app.applyChatTheme();
         db.ref('conversations/' + cid + '/meta').once('value').then(s => {
             const meta = s.val() || {};
@@ -4645,6 +4682,17 @@ const app = {
         const me = (app.currentUser || {}).uid;
         return Object.keys((app._chatMeta || {}).members || {}).filter(u => u !== me);
     },
+    // ننزل لآخر رسالة، ونفضل ننزل تاني لحد ما الصور والوسايط تخلص تحميل
+    scrollChatBottom() {
+        const apply = () => {
+            const s = document.getElementById('chatMsgs');
+            if (!s) return;
+            const near = (s.scrollHeight - s.scrollTop - s.clientHeight) < 220;
+            if (near || Date.now() < (app._chatForceBottomUntil || 0)) s.scrollTop = s.scrollHeight;
+        };
+        apply();
+        [50, 150, 350, 700, 1200, 2000].forEach(t => setTimeout(apply, t));
+    },
     layoutChat() {
         const el = document.getElementById('page-chat');
         if (!el || !el.classList.contains('active')) return;
@@ -4657,8 +4705,7 @@ const app = {
         // الكيبورد مفتوح: الحقل يلزق فيه من غير فراغ
         const kbOpen = (window.innerHeight - h) > 120;
         el.classList.toggle('kb-open', kbOpen);
-        const box = document.getElementById('chatMsgs');
-        if (box) box.scrollTop = box.scrollHeight;
+        app.scrollChatBottom();
     },
     positionAttachSheet(sheet, anchor) {
         if (!sheet) return;
@@ -5227,14 +5274,10 @@ const app = {
         const me = app.currentUser || {};
         const cid = app._chatCid;
         const nid = Date.now() + '-rx-' + String(me.uid || '').slice(-4);
-        const rec = {
-            type: 'msg_reaction', fromUser: me.username || '', fromUid: me.uid,
-            emoji: emoji, conversationId: cid, msgId: id || m.id,
-            msgText: String(m.text || (m.imageUrl ? 'صورة' : m.videoUrl ? 'فيديو' : m.audioUrl ? 'رسالة صوتية' : m.fileUrl ? 'ملف' : '')).slice(0, 70),
-            read: false, createdAt: new Date().toISOString()
-        };
-        db.ref('notifications/' + m.senderId + '/' + nid).set(rec).catch(() => {});
-        app.pushNotify(m.senderId, { notificationId: nid, body: (me.username || '') + ' تفاعل ' + emoji + ' مع رسالتك' });
+        // إشعار موبايل بس: مش بيتسجل في صفحة الإشعارات ومش بيتحسب في عدادها
+        const msgId = id || m.id;
+        const url = './index.html?chat=' + encodeURIComponent(cid) + '&msg=' + encodeURIComponent(msgId);
+        app.pushNotify(m.senderId, { notificationId: nid, body: (me.username || '') + ' تفاعل ' + emoji + ' مع رسالتك', url: url });
     },
     // الشيت بيتنقل لآخر body، عشان ما يتربطش بأي أصل متحوّل جوه صفحة الشات
     // ويطلع فوق خالص ملزوق في أول الشاشة
@@ -5554,7 +5597,8 @@ const app = {
         const scroller = document.getElementById('chatMsgs');
         if (!box) return;
         // لو المستخدم راجع فوق يقرا، مفيش داعي نرجّعه لتحت مع كل تحديث
-        const nearBottom = !scroller || (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight) < 120;
+        const forced = Date.now() < (app._chatForceBottomUntil || 0);
+        const nearBottom = forced || !scroller || (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight) < 120;
         const keepTop = scroller ? scroller.scrollTop : 0;
         if (!rows.length) { box.innerHTML = '<div class="chat-empty">لسه مفيش رسائل هنا. اكتب أول رسالة.</div>'; return; }
         const me = app.currentUser.uid;
@@ -5627,7 +5671,7 @@ const app = {
             return daySep + '<div class="msg ' + (mine ? 'me' : 'them') + (m.deletedForAll ? ' deleted' : '') + (isMedia ? ' media' : '') + (m.pending ? ' pending' : '') + '" data-mid="' + m.id + '">' + who + body +
                 '<span class="mt">' + (m.editedAt ? '<span class="medited">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span><i class="mtail"></i></div>';
         }).join('');
-        if (scroller) scroller.scrollTop = nearBottom ? scroller.scrollHeight : keepTop;
+        if (scroller) { if (nearBottom) app.scrollChatBottom(); else scroller.scrollTop = keepTop; }
         app.paintChatPin(rows);
     },
     // شريط الرسالة المثبتة فوق الشات، زي واتساب
@@ -6424,7 +6468,7 @@ const app = {
     // إشعارات الرسايل مالهاش مكان هنا: ليها تابها وعدّادها
     notifIsVisible(v) {
         if (!v || !v.type) return false;
-        return v.type !== 'message';
+        return v.type !== 'message' && v.type !== 'msg_reaction';
     },
     notifTime(value) {
         const d = new Date(value);

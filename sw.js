@@ -25,7 +25,11 @@ self.addEventListener('notificationclick', (event) => {
   const target = (event.notification.data && event.notification.data.url) || './index.html';
   event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     const open = list.find((c) => c.url.indexOf(self.location.origin) === 0);
-    if (open) return open.focus();
+    if (open) {
+      // التطبيق مفتوح: بنبعتله الرابط عشان يفتح المحادثة والرسالة، وبعدها نركّز عليه
+      open.postMessage({ type: 'ash3ari-open', url: target });
+      return open.focus();
+    }
     return clients.openWindow(target);
   }));
 });
