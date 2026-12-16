@@ -435,6 +435,15 @@
         .poem-menu.show { display: block; }
         .poem-menu button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; font-family: 'Cairo', sans-serif; font-size: 13px; color: var(--dark); padding: 9px 12px; border-radius: 9px; text-align: right; }
         .poem-menu button.danger { color: var(--red); }
+
+        /* منع تحديد النص وقائمة النسخ بتاعة المتصفح في كل الموقع — صناديق الكتابة بس هي المستثناة */
+        html, body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        input, textarea, [contenteditable="true"] { -webkit-user-select: text; -moz-user-select: text; -ms-user-select: text; user-select: text; -webkit-touch-callout: default; }
+        /* قائمة الضغط الطويل على صورة */
+        .img-menu { position: fixed; z-index: 402; display: none; background: #fff; border: 1px solid #eee7de; border-radius: 14px; box-shadow: 0 10px 26px rgba(0,0,0,.22); padding: 5px; min-width: 168px; }
+        .img-menu.show { display: block; }
+        .img-menu button { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: none; font-family: 'Cairo', sans-serif; font-size: 13px; color: var(--dark); padding: 10px 13px; border-radius: 9px; text-align: right; }
+        .img-menu button:active { background: #f6efe6; }
         /* ===== مرفقات الدردشة وقائمة الرسالة ===== */
         .attach-sheet { position: fixed; z-index: 400; display: none; flex-direction: column; gap: 2px; background: #fff; border: 1px solid #eee7de; border-radius: 16px; box-shadow: 0 12px 30px rgba(0,0,0,.18); padding: 6px; min-width: 170px; }
         .attach-sheet.show { display: flex; }
@@ -1732,10 +1741,11 @@
 <!-- ============ FIREBASE AND APP SCRIPTS ============ -->
 
 <div class="poem-menu" id="poemMenu"></div>
+<div class="img-menu" id="imgMenu"></div>
 <div class="poem-menu" id="chatMenu"></div>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216a30" defer></script>
+<script src="app.js?v=20261216a31" defer></script>
 </body>
 </html>

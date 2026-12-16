@@ -70,6 +70,27 @@ const app = {
             try { sessionStorage.setItem('ash3ari_home_y', String(Math.round(window.scrollY || 0))); } catch (e) {}
         }, { passive: true });
 
+        // منع قائمة النسخ/البحث/التحديد بتاعة المتصفح في كل الموقع — صناديق الكتابة بس هي المستثناة
+        document.addEventListener('contextmenu', (e) => {
+            const t = e.target;
+            if (t && t.closest && t.closest('input, textarea, [contenteditable="true"]')) return;
+            e.preventDefault();
+            const img = t && t.closest ? t.closest('img') : null;
+            if (img && !(img.closest && img.closest('.crop-stage'))) app.showImageMenu(img, e.clientX, e.clientY);
+        });
+        document.addEventListener('selectstart', (e) => {
+            const t = e.target;
+            if (t && t.closest && t.closest('input, textarea, [contenteditable="true"]')) return;
+            e.preventDefault();
+        });
+        document.addEventListener('dragstart', (e) => {
+            const t = e.target;
+            if (t && t.closest && t.closest('input, textarea, [contenteditable="true"]')) return;
+            e.preventDefault();
+        });
+        // الضغط الطويل على أي صورة يطلّع «تنزيل الصورة»
+        app.initImagePress();
+
         // قائمة الإشارة اللي بتفتح مع @
         document.addEventListener('input', app.onCommentInput);
         document.addEventListener('keydown', app.onCommentKeydown);
@@ -827,7 +848,7 @@ const app = {
                             <div class="pmeta"><span>${app.postDateText(p.timestamp)}</span><svg class="meta-globe" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.4a15.6 15.6 0 0 0-1.3-3.4A8 8 0 0 1 18.9 8zM12 4c.8 1 1.5 2.4 1.9 4h-3.8C10.5 6.4 11.2 5 12 4zM4.3 14a8 8 0 0 1 0-4h2.6a17 17 0 0 0 0 4H4.3zm.8 2h2.4c.3 1.2.7 2.4 1.3 3.4A8 8 0 0 1 5.1 16zm2.4-8H5.1a8 8 0 0 1 3.7-3.4A15.6 15.6 0 0 0 7.5 8zM12 20c-.8-1-1.5-2.4-1.9-4h3.8c-.4 1.6-1.1 3-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.9 5.4c.6-1 1-2.2 1.3-3.4h2.4a8 8 0 0 1-3.7 3.4zm1.6-5.4a17 17 0 0 0 0-4h2.6a8 8 0 0 1 0 4h-2.6z"/></svg><span class="ptype">${app.escapeHtml(p.type || '')}</span></div>
                         </div>
                     </div>
-                    ${mine ? `<button class="poem-menu-btn" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>` : ''}
+                    <button class="poem-menu-btn" onclick="event.stopPropagation();app.poemMenu(event,'${p.id}')" title="خيارات">⋮</button>
                 </div>
                 <h3 class="post-title">${app.escapeHtml(p.title)}</h3>
                 <div class="post-content${String(p.content || '').length > 420 ? ' clamped' : ''}" id="pcontent-${scope}-${p.id}">${app.postContentHtml(p)}</div>
@@ -1117,6 +1138,127 @@ const app = {
         }
     },
 
+    // «نسخ» في قائمة النقط التلاتة: بينسخ لينك القصيدة ويطلّع رسالة صغيرة
+    async copyPostLinkToast(postId) {
+        const menu = document.getElementById('poemMenu');
+        if (menu) menu.classList.remove('show');
+        const url = app.sharePostUrl(postId);
+        let ok = false;
+        try { await navigator.clipboard.writeText(url); ok = true; } catch (e) { ok = false; }
+        if (!ok) {
+            // طريقة قديمة بتشتغل على متصفحات من غير clipboard API
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = url;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.top = '-1000px';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                ta.setSelectionRange(0, url.length);
+                ok = document.execCommand('copy');
+                ta.remove();
+            } catch (e) { ok = false; }
+        }
+        app.toast(ok ? 'اتنسخ لينك القصيدة' : 'مش قادر أنسخ، اللينك: ' + url);
+    },
+    // الضغط الطويل على أي صورة: قائمة فيها «تنزيل الصورة»
+    initImagePress() {
+        if (app._imgPressBound) return;
+        app._imgPressBound = true;
+        let timer = null, sx = 0, sy = 0;
+        const stop = () => { if (timer) { clearTimeout(timer); timer = null; } };
+        document.addEventListener('touchstart', (e) => {
+            const img = e.target && e.target.closest ? e.target.closest('img') : null;
+            if (!img || !img.getAttribute('src') || (img.closest && img.closest('.crop-stage'))) return;
+            const t = e.touches && e.touches[0];
+            if (!t) return;
+            sx = t.clientX; sy = t.clientY;
+            stop();
+            timer = setTimeout(() => {
+                timer = null;
+                app._imgPressAt = Date.now();
+                app.showImageMenu(img, sx, sy);
+                try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) {}
+            }, 500);
+        }, { passive: true });
+        document.addEventListener('touchmove', (e) => {
+            if (!timer) return;
+            const t = e.touches && e.touches[0];
+            if (!t) return;
+            if (Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12) stop();
+        }, { passive: true });
+        document.addEventListener('touchend', stop, { passive: true });
+        document.addEventListener('touchcancel', stop, { passive: true });
+        // الضغطة الطويلة ما تتحوّلش لضغطة عادية على الصورة
+        document.addEventListener('click', (e) => {
+            if (!app._imgPressAt || Date.now() - app._imgPressAt > 700) return;
+            const t = e.target;
+            if (!t || !t.closest || !t.closest('img')) return;
+            app._imgPressAt = 0;
+            e.preventDefault();
+            e.stopPropagation();
+        }, true);
+        // أي ضغطة بره القائمة تقفلها
+        document.addEventListener('click', (e) => {
+            const m = document.getElementById('imgMenu');
+            if (m && m.classList.contains('show') && !m.contains(e.target)) m.classList.remove('show');
+        }, true);
+    },
+    showImageMenu(img, x, y) {
+        const menu = document.getElementById('imgMenu');
+        if (!menu || !img) return;
+        app._imgMenuSrc = img.currentSrc || img.src || '';
+        if (!app._imgMenuSrc) return;
+        app._imgMenuName = app.imageFileName(app._imgMenuSrc);
+        menu.innerHTML = '<button onclick="app.downloadPressedImage()"><i class="fas fa-download"></i> تنزيل الصورة</button>';
+        menu.style.left = '8px';
+        menu.style.top = '8px';
+        menu.classList.add('show');
+        const r = menu.getBoundingClientRect();
+        const left = Math.max(8, Math.min(window.innerWidth - r.width - 8, (x || window.innerWidth / 2) - r.width / 2));
+        const top = Math.max(8, Math.min(window.innerHeight - r.height - 12, (y || window.innerHeight / 2) - r.height - 14));
+        menu.style.left = left + 'px';
+        menu.style.top = top + 'px';
+        app.ovPush('imgmenu');
+    },
+    imageFileName(src) {
+        let name = 'ash3ari.jpg';
+        try {
+            const clean = String(src).split('?')[0].split('#')[0];
+            const last = decodeURIComponent(clean.substring(clean.lastIndexOf('/') + 1));
+            if (last && /\.(jpe?g|png|webp|gif|avif)$/i.test(last)) name = last;
+            else if (last && last.indexOf('.') === -1) name = last + '.jpg';
+        } catch (e) {}
+        return name;
+    },
+    async downloadPressedImage() {
+        const src = app._imgMenuSrc || '';
+        const name = app._imgMenuName || 'ash3ari.jpg';
+        const menu = document.getElementById('imgMenu');
+        if (menu) menu.classList.remove('show');
+        if (!src) return;
+        app.toast('بننزّل الصورة...');
+        try {
+            const r = await fetch(src, { mode: 'cors' });
+            if (!r.ok) throw new Error('http ' + r.status);
+            const blob = await r.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = name;
+            a.rel = 'noopener';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 8000);
+            app.toast('اتنزلت الصورة');
+        } catch (e) {
+            try { window.open(src, '_blank'); } catch (err) {}
+            app.toast('لو مش اتنزلت، اضغط مطوّل على الصورة واختار حفظ');
+        }
+    },
     async copyPoemLink(postId) {
         document.getElementById('sharePostModal').classList.remove('active');
         const url = app.sharePostUrl(postId);
@@ -1209,11 +1351,15 @@ const app = {
     poemMenu(ev, postId) {
         const menu = document.getElementById('poemMenu');
         if (!menu) return;
-        menu.innerHTML = '<button onclick="app.editPost(\'' + postId + '\')"><i class="fas fa-pen"></i> تعديل القصيدة</button>' +
-            '<button class="danger" onclick="app.confirmDeletePost(\'' + postId + '\')"><i class="fas fa-trash-can"></i> حذف القصيدة</button>';
+        // «نسخ» لأي قصيدة، والتعديل والحذف لصاحبها بس
+        const post = app.findPost(postId) || {};
+        const mine = !!(app.currentUser && post.userId === app.currentUser.uid);
+        menu.innerHTML = '<button onclick="app.copyPostLinkToast(\'' + postId + '\')"><i class="fas fa-link"></i> نسخ</button>' +
+            (mine ? '<button onclick="app.editPost(\'' + postId + '\')"><i class="fas fa-pen"></i> تعديل القصيدة</button>' +
+                '<button class="danger" onclick="app.confirmDeletePost(\'' + postId + '\')"><i class="fas fa-trash-can"></i> حذف القصيدة</button>' : '');
         const r = (ev.currentTarget || ev.target).getBoundingClientRect();
         menu.style.left = Math.max(8, Math.min(window.innerWidth - 150, r.right - 140)) + 'px';
-        menu.style.top = Math.min(window.innerHeight - 110, r.bottom + 6) + 'px';
+        menu.style.top = Math.min(window.innerHeight - 160, r.bottom + 6) + 'px';
         menu.classList.add('show');
         app.ovPush('poemmenu');
         const close = (e) => { if (!menu.contains(e.target)) { menu.classList.remove('show'); document.removeEventListener('click', close, true); } };
@@ -2914,7 +3060,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a30',
+    BUILD: '2026-12-16 a31',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -6461,6 +6607,7 @@ const app = {
             return;
         }
         if (id === 'poemmenu') { const m = document.getElementById('poemMenu'); if (m) m.classList.remove('show'); return; }
+        if (id === 'imgmenu') { const m = document.getElementById('imgMenu'); if (m) m.classList.remove('show'); return; }
         if (id === 'attach') { const m = document.getElementById('attachSheet'); if (m) m.classList.remove('show'); return; }
         if (id === 'addsheet') return app.closeAddSheet();
         if (id === 'statusadd') return app.closeStatusAdd();
