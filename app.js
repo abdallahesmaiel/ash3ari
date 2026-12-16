@@ -2997,26 +2997,13 @@ const app = {
                     app.statusSetProgress(90, 'جاري نشر الحالة...');
                 } else {
                     // الأساسي: بنقص على الموبايل، واللي بيترفع هو الجزء المختار بس
-                    let seg = null;
-                    app.statusDiag('', '', '');
-                    // لو الجهاز مش بيدعم التسجيل من الأصل، مش بنحاول ومش بنعرض فشل قص
-                    if (app.statusCanCutLocally()) {
-                        try {
-                            seg = await app.statusCutLocally(media, tr.start, tr.end, (p) => {
-                                app.statusSetProgress(3 + Math.round(p * 0.5), 'جاري قص المقطع... ' + p + '%');
-                            });
-                        } catch (e) { seg = null; }
-                    }
+                    // القص بقى على السيرفر دايماً: بنرفع الفيديو مرة واحدة، وكلاوديناري
+                    // بيقص الجزء اللي اختاره وقت العرض. مفيش اعتماد على تسجيل على الموبايل.
                     let up = null;
-                    if (seg && seg.size > 0) {
-                        for (let attempt = 0; attempt < 2 && !(up && up.url); attempt++) {
-                            if (attempt) app.statusSetProgress(53, 'جاري رفع الحالة... بنعيد المحاولة');
-                            up = await app.uploadVideoWithProgress(seg, (p) => {
-                                app.statusSetProgress(53 + Math.round(p * 0.45), 'جاري رفع الحالة... ' + p + '%');
-                            });
-                            if (up && up.error) app.statusDiag('الرفع', up.error.status, up.error.message);
-                        }
-                        if (up && up.url) { videoUrl = app.statusVideoUrl(up.url); duration = len; }
+                    app.statusDiag('', '', '');
+                    {
+                        const hintEl = document.querySelector('.st-trim-max');
+                        if (hintEl) hintEl.textContent = 'بيترفع مرة واحدة، والقص بيتم على السيرفر';
                     }
                     if (!videoUrl) {
                         // لو القص على الموبايل فشل: بنرفع المقطع كله ونقصه على كلاوديناري (خطة احتياطية)
@@ -3025,9 +3012,12 @@ const app = {
                         if (hintEl) hintEl.textContent = 'الصيغة دي مش بتتقري على الجهاز، فالفيديو بيرفع كله والقص بيتم على السيرفر';
                         const blob = await app.statusRecoverFile(media);
                         if (blob && blob.size) {
-                            up = await app.uploadVideoWithProgress(blob, (p) => {
-                                app.statusSetProgress(3 + Math.round(p * 0.92), 'جاري رفع الفيديو كله... ' + p + '%');
-                            });
+                            for (let attempt = 0; attempt < 3 && !(up && up.url); attempt++) {
+                                if (attempt) app.statusSetProgress(3, 'الشبكة قطعت، بنعيد الرفع... محاولة ' + (attempt + 1));
+                                up = await app.uploadVideoWithProgress(blob, (p) => {
+                                    app.statusSetProgress(3 + Math.round(p * 0.92), 'جاري رفع الفيديو كله... ' + p + '%');
+                                });
+                            }
                             if (up && up.error) {
                                 // بنحتفظ بأول فشل (هو الأهم) وبنضيف فشل الخطة الاحتياطية جنبه
                                 const prev = app._stDiag || {};
@@ -3722,11 +3712,6 @@ const app = {
                     + '&timestamp=' + encodeURIComponent(sign.timestamp)
                     + '&folder=' + encodeURIComponent(sign.folder)
                     + '&signature=' + encodeURIComponent(sign.signature);
-                // الملفات الكبيرة بتترفع أجزاء، ولو الشبكة قطعت بيتعاد الجزء اللي وقع بس
-                const CHUNK = 6 * 1024 * 1024;
-                if (blob.size > CHUNK) {
-                    return await app.uploadChunked(blob, base + '?' + qs, CHUNK, onProgress);
-                }
                 const form = new FormData();
                 form.append('file', blob, 'status.' + (String(blob.type || '').indexOf('mp4') >= 0 ? 'mp4' : 'webm'));
                 form.append('api_key', sign.api_key);
