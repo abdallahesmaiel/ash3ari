@@ -4493,13 +4493,13 @@ const app = {
         `).join('');
     },
     // حسابات التجربة اللي اتعملت أثناء بناء الموقع (مش حسابات حقيقية)
-    TEST_UIDS: ["0ZcJfjM1RSOwqADvLEWW6YEtBxI2", "3jCAbdwPK6VVRGpd4fV4dnI6N0X2", "4c1Sv0FRpgWIzLHYH1ejmDO4xGH2", "AHvqGNNHuoWAKSsJsvJT1J7pKs43", "GXpa6uHklkfLQ43ZLpkV94Yjp7i2", "PbKxRuexfcbBPE6sq4HxhwQrYLz2", "TdjV76oHUAZh8mykcjxoIeWOQIi1", "dRBm9QuzGRNX4CqZPKaWA9etcy93", "g7qfL6LC6ZVWeIBLMMqZBv5e9kV2", "iIBCAyL0ZPgDW7WXh6v2lHmyuL12", "iYYhbrmjUkMIx61Ty5cclzQJSBe2", "jgiF2ddijFOGRLpWxyzE7VSjEy03", "pMOy1c5oytbW4wJIPMULo3V5sEe2", "uALv5QDFSAX4ZNK4IqHBxl5AjW12", "wUN0qR6kfQSovFW7lhnrzmR7MiG3", "xfV6smdFT8hYhOHh08C1B2qeNes2", "nWMZjEgtEedNO5esHivaI8eC8N02", "VqdZBxVSsKQHXRnQv3lrSwX5odc2", "xRDoBXQ80ST1wbR3L03poihdXC42", "gRqpn55khjR023Dl6xgPdLCNRsQ2","jVB985gWYOXoLjBvtDI1yREDhoq2","U6i66tMWpUPpjYp3CDlb4uU6SMh1","V87IAHLDySS5j99ryDAdxlNwdHl2","LmwYsuKmWMerXMW1NoJhJUoAo1B3","rbreV5q6OgOn7cBRHtgVUrLbR6A3","5pR8fSpqR8ggOb5Mt7zOqjW801O2","JYAcOHiPS6VKuyfkbAx8TojRyko2","HE12m2OUZkgIaIU5qzkKFw8RIMO2","jDNThVFngBY4csWOFUYbX1RXmo03","d65Ae4tUK0O6ho6sZV2mWmT61YW2","q4X7bABNzBUdUXVlNtgzEhcG5S82","cMTS5reLYCgI06JWKNr2GypstR12","PzFVFhidejUAHQ46A6XTR51TTfy1","8tmPP9zramSNf64l8pKqOv5EMv43","zFeSOmbW4cU1VcEzlin71UoIYJ12","cv710LOB69Rvqa5tIGeLqXgcnID3","3TsKmeMdUNREuPKVIKitKewAvKF2","NgExUUS4X4Pkjv3f6tloXOq4Xxz1","8s7F4Ou6hDSD8fYYcLlbYaSaYQH3","y3XV7jyrQIQdT7WduBCKOj02VTn2","L2YtXpv4q5ebiRdbqxtixwPBDKb2","oMaxJzSwFZPmrVBr42cNHqKq2wv2","YEOw3w5UZxZ0JyP3Knepc4cuwCf1","AcmaPGjZUfXBoeCvv0GVCaP97sO2","RHIVlVxrE0ddV5CVEXX5VMje1qY2","JdOYTyMYOlTS3NLbcQbGNT1bo3E2","sjTeTDgjnTW28rVjwmP2MqLIqrT2"],
+    TEST_UIDS: ["0ZcJfjM1RSOwqADvLEWW6YEtBxI2", "3jCAbdwPK6VVRGpd4fV4dnI6N0X2", "4c1Sv0FRpgWIzLHYH1ejmDO4xGH2", "AHvqGNNHuoWAKSsJsvJT1J7pKs43", "GXpa6uHklkfLQ43ZLpkV94Yjp7i2", "PbKxRuexfcbBPE6sq4HxhwQrYLz2", "TdjV76oHUAZh8mykcjxoIeWOQIi1", "dRBm9QuzGRNX4CqZPKaWA9etcy93", "g7qfL6LC6ZVWeIBLMMqZBv5e9kV2", "iIBCAyL0ZPgDW7WXh6v2lHmyuL12", "iYYhbrmjUkMIx61Ty5cclzQJSBe2", "jgiF2ddijFOGRLpWxyzE7VSjEy03", "pMOy1c5oytbW4wJIPMULo3V5sEe2", "uALv5QDFSAX4ZNK4IqHBxl5AjW12", "wUN0qR6kfQSovFW7lhnrzmR7MiG3", "xfV6smdFT8hYhOHh08C1B2qeNes2", "nWMZjEgtEedNO5esHivaI8eC8N02", "VqdZBxVSsKQHXRnQv3lrSwX5odc2", "xRDoBXQ80ST1wbR3L03poihdXC42", "gRqpn55khjR023Dl6xgPdLCNRsQ2","jVB985gWYOXoLjBvtDI1yREDhoq2","U6i66tMWpUPpjYp3CDlb4uU6SMh1","V87IAHLDySS5j99ryDAdxlNwdHl2","LmwYsuKmWMerXMW1NoJhJUoAo1B3","rbreV5q6OgOn7cBRHtgVUrLbR6A3","5pR8fSpqR8ggOb5Mt7zOqjW801O2","JYAcOHiPS6VKuyfkbAx8TojRyko2","HE12m2OUZkgIaIU5qzkKFw8RIMO2","jDNThVFngBY4csWOFUYbX1RXmo03","d65Ae4tUK0O6ho6sZV2mWmT61YW2","q4X7bABNzBUdUXVlNtgzEhcG5S82","cMTS5reLYCgI06JWKNr2GypstR12","PzFVFhidejUAHQ46A6XTR51TTfy1","8tmPP9zramSNf64l8pKqOv5EMv43","zFeSOmbW4cU1VcEzlin71UoIYJ12","cv710LOB69Rvqa5tIGeLqXgcnID3","3TsKmeMdUNREuPKVIKitKewAvKF2","NgExUUS4X4Pkjv3f6tloXOq4Xxz1","8s7F4Ou6hDSD8fYYcLlbYaSaYQH3","y3XV7jyrQIQdT7WduBCKOj02VTn2","L2YtXpv4q5ebiRdbqxtixwPBDKb2","oMaxJzSwFZPmrVBr42cNHqKq2wv2","YEOw3w5UZxZ0JyP3Knepc4cuwCf1","AcmaPGjZUfXBoeCvv0GVCaP97sO2","RHIVlVxrE0ddV5CVEXX5VMje1qY2","JdOYTyMYOlTS3NLbcQbGNT1bo3E2","sjTeTDgjnTW28rVjwmP2MqLIqrT2","LblYXVhBcVTrzvX7MieINFFU4EE2","s32DeC6vyCh5ycO6nwgeD8ayflg2","lU5B1V1caKVokGnHEFfTiGnzbSo2","mUvScje9FAbOQNjqnrhIJC5Vc442","YNp1TJwqtQYUsoXV8ayEv1GpRJp1","HS7cksW5waUZ94Uqd4yfZdySZ9B2"],
     TEST_POST_IDS: ["-P8qxomVWGPXZbJvPOuS", "bta1797314779347", "btnew1797314810180", "bdg1797315850552", "bdg21797315875425", "bshape1797315822393"],
     async cleanTestData() {
         const uids = app.TEST_UIDS || [];
         const posts = app.TEST_POST_IDS || [];
         app.showCustomPopup('confirm', 'تنظيف بيانات التجربة', 'هيتشال ' + uids.length + ' حساب تجريبي و' + posts.length + ' قصيدة تجريبية. حساباتك الحقيقية مش هتتأثر. متأكد؟', async () => {
-            const res = { users: 0, presenceOnly: 0, verifications: 0, posts: 0, friends: 0, notifications: 0, conversations: 0, failed: 0 };
+            const res = { users: 0, presenceOnly: 0, verifications: 0, posts: 0, friends: 0, notifications: 0, conversations: 0, favorites: 0, friendRequests: 0, friendRequestsSent: 0, pushSubscriptions: 0, failed: 0 };
             const kill = async (path, bucket) => {
                 try { await db.ref(path).remove(); res[bucket]++; }
                 catch (e) { res.failed++; }
@@ -4520,6 +4520,10 @@ const app = {
                 await killIfExists('friends/' + uid, 'friends');
                 await killIfExists('notifications/' + uid, 'notifications');
                 await killIfExists('userConversations/' + uid, 'conversations');
+                await killIfExists('favorites/' + uid, 'favorites');
+                await killIfExists('friendRequests/' + uid, 'friendRequests');
+                await killIfExists('friendRequestsSent/' + uid, 'friendRequestsSent');
+                await killIfExists('pushSubscriptions/' + uid, 'pushSubscriptions');
             }
             for (const pid of posts) await kill('posts/' + pid, 'posts');
             // أي قصيدة تانية لسه متبقية من حساب تجريبي (من غير استعلام محتاج فهرس)

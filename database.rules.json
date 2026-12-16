@@ -51,11 +51,15 @@
       }
     },
 
-    // الإشعارات: بتتكتب لصاحبها، وبيقراها هو أو الأدمن.
+    // الإشعارات: صاحبها بيقراها، وأي حد داخل بيقدر يبعتله إشعار جديد،
+    // لكن مش بيقدر يعدّل إشعار موجود.
     "notifications": {
       "$uid": {
         ".read": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
-        ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2' || (!data.exists() && newData.exists())"
+        ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        "$nid": {
+          ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2' || !data.exists()"
+        }
       }
     },
 
@@ -151,3 +155,4 @@
     }
   }
 }
+
