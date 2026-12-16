@@ -3044,7 +3044,19 @@ const app = {
                 body.innerHTML = '<video id="stvVideo" src="' + app.escapeHtml(it.videoUrl) + '" autoplay playsinline></video>'
                     + (it.text ? '<div class="stv-cap">' + app.escapeHtml(it.text) + '</div>' : '');
                 const v = document.getElementById('stvVideo');
-                if (v) v.onclick = (ev) => { ev.stopPropagation(); try { if (v.paused) v.play(); else v.pause(); } catch (e) {} };
+                if (v) {
+                    // لو المتصفح رفض التشغيل التلقائي بالصوت، بنشغله من غير صوت ونخلي الضغطة ترجّع الصوت
+                    v.onclick = (ev) => {
+                        ev.stopPropagation();
+                        try {
+                            if (v.muted) { v.muted = false; v.play(); }
+                            else if (v.paused) v.play();
+                            else v.pause();
+                        } catch (e) {}
+                    };
+                    const p = v.play();
+                    if (p && p.catch) p.catch(() => { v.muted = true; const q = v.play(); if (q && q.catch) q.catch(() => {}); });
+                }
             } else if (it.kind === 'image' && it.imageUrl) {
                 body.style.background = '#101010';
                 body.innerHTML = '<img src="' + app.escapeHtml(it.imageUrl) + '" alt="">'
