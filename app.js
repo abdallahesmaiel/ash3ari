@@ -3290,15 +3290,21 @@ const app = {
         if (txt) txt.textContent = String(label || '').replace(/\s*\d+%\s*$/, '');
         if (btn) { btn.disabled = true; btn.classList.add('busy'); btn.textContent = label || 'جاري النشر...'; }
     },
-    // أنسب صيغة يقدر المتصفح يسجّل بيها
-    statusRecorderMime() {
-        if (!window.MediaRecorder) return '';
-        const list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4',
-            'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    // صيغ التسجيل اللي المتصفح بيقول إنه بيدعمها، بالترتيب. isTypeSupported مش كفاية
+    // لوحده: بعض المتصفحات بتقول أيوه وبعدين ترفض تعمل MediaRecorder، فبنجرب واحدة ورا التانية.
+    statusRecorderMimes() {
+        if (!window.MediaRecorder) return [];
+        const list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus',
+            'video/webm;codecs=vp8,opus', 'video/webm'];
+        const ok = [];
         for (let i = 0; i < list.length; i++) {
-            try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {}
+            try { if (MediaRecorder.isTypeSupported(list[i])) ok.push(list[i]); } catch (e) {}
         }
-        return '';
+        return ok;
+    },
+    statusRecorderMime() {
+        const ok = app.statusRecorderMimes();
+        return ok.length ? ok[0] : '';
     },
     statusCanCutLocally() {
         try {
@@ -3310,7 +3316,7 @@ const app = {
     // التكلفة: القص بياخد وقت المقطع نفسه (15 ثانية كأقصى حد) لأن التسجيل بيحصل في الزمن الحقيقي.
     statusCutLocally(media, start, end, onProgress) {
         return new Promise((resolve, reject) => {
-            const mime = app.statusRecorderMime();
+            let mime = app.statusRecorderMime();
             if (!mime || !window.MediaRecorder) { reject(new Error('norecorder')); return; }
             const v = document.createElement('video');
             v.src = media.dataUrl;
@@ -3347,7 +3353,16 @@ const app = {
                     audioTracks = grabAudio();
                 }
                 const mixed = new MediaStream([].concat(vStream.getVideoTracks(), audioTracks));
-                const rec = new MediaRecorder(mixed, { mimeType: mime, videoBitsPerSecond: 2500000 });
+                // 1.8 ميجا في الثانية كفاية لحالة 720p، وبتخلي الملف أصغر من الفيديو الأصلي
+                let rec = null;
+                const cands = app.statusRecorderMimes();
+                for (let i = 0; i < cands.length && !rec; i++) {
+                    try { rec = new MediaRecorder(mixed, { mimeType: cands[i], videoBitsPerSecond: 1800000 }); } catch (e) { rec = null; }
+                }
+                if (!rec) {
+                    try { rec = new MediaRecorder(mixed, { videoBitsPerSecond: 1800000 }); } catch (e) { throw new Error('norecorder'); }
+                }
+                mime = rec.mimeType || mime;
                 const chunks = [];
                 rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
                 const stopped = new Promise((r) => { rec.onstop = r; });
