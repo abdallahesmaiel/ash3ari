@@ -75,8 +75,6 @@ const app = {
             const t = e.target;
             if (t && t.closest && t.closest('input, textarea, [contenteditable="true"]')) return;
             e.preventDefault();
-            const img = t && t.closest ? t.closest('img') : null;
-            if (img && !(img.closest && img.closest('.crop-stage'))) app.showImageMenu(img, e.clientX, e.clientY);
         });
         document.addEventListener('selectstart', (e) => {
             const t = e.target;
@@ -88,9 +86,6 @@ const app = {
             if (t && t.closest && t.closest('input, textarea, [contenteditable="true"]')) return;
             e.preventDefault();
         });
-        // الضغط الطويل على أي صورة يطلّع «تنزيل الصورة»
-        app.initImagePress();
-
         // قائمة الإشارة اللي بتفتح مع @
         document.addEventListener('input', app.onCommentInput);
         document.addEventListener('keydown', app.onCommentKeydown);
@@ -163,6 +158,7 @@ const app = {
                 app.listenToUnreadNotificationsCount();
                 app.listenToAdminAlerts();
                 app.loadFriends();
+                app.listenFeedPrefs();
                 app.loadChats();
                 app.bindCommentFocus();
                 app.loadPeople();
@@ -853,7 +849,7 @@ const app = {
                 <h3 class="post-title">${app.escapeHtml(p.title)}</h3>
                 <div class="post-content${String(p.content || '').length > 420 ? ' clamped' : ''}" id="pcontent-${scope}-${p.id}">${app.postContentHtml(p)}</div>
                 ${String(p.content || '').length > 420 ? `<button class="post-more" data-more="${scope}-${p.id}" onclick="app.togglePostText('${p.id}','${scope}')">شاهد المزيد</button>` : ''}
-                ${(p.image || p.imageUrl) ? `<img src="${app.escapeHtml(p.image || p.imageUrl)}" class="post-image" alt="${app.escapeHtml(p.title || 'قصيدة')}" loading="lazy" decoding="async">` : ''}
+                ${(p.image || p.imageUrl) ? `<img src="${app.escapeHtml(p.image || p.imageUrl)}" class="post-image" alt="${app.escapeHtml(p.title || 'قصيدة')}" loading="lazy" decoding="async" onclick="app.openMediaViewer(this.getAttribute('src'))">` : ''}
 
                 <div class="post-stats">
                     <div class="rx-cluster">${uniqueReactions.length ? '<span class="rx-icons">' + uniqueReactions.slice(0, 3).join('') + '</span>' : ''}<span class="rx-count">${likesCount ? likesCount + ' تفاعل' : 'لسه مفيش تفاعل'}</span></div>
@@ -894,7 +890,18 @@ const app = {
         }
         const openCommentSections = Array.from(document.querySelectorAll('#postsContainer .comments-section.open')).map(el => el.id);
         const keepScroll = window.scrollY;
-        container.innerHTML = app.allPosts.map((p, index) => {
+        // اللي اتخفت منشوراته (شخص معيّن أو الأصدقاء) مش بتظهر في الفيد
+        const prefs = app._feedPrefs || {};
+        const hiddenUsers = prefs.hiddenUsers || {};
+        const hideFriends = prefs.hideFriends === true;
+        const friendsMap = app._friends || {};
+        const isHidden = (p) => !!hiddenUsers[p.userId] || (hideFriends && !!friendsMap[p.userId]);
+        const hiddenCount = app.allPosts.filter(isHidden).length;
+        const feedPosts = hiddenCount ? app.allPosts.filter(p => !isHidden(p)) : app.allPosts;
+        const hiddenNote = hiddenCount
+            ? '<div class="feed-hidden-note"><i class="fas fa-eye-slash"></i> مخفي عندك ' + hiddenCount + ' قصيدة <button onclick="app.clearFeedHidden()">إظهار</button></div>'
+            : '';
+        container.innerHTML = hiddenNote + feedPosts.map((p, index) => {
             return app.postCardHtml(p, 'feed');
         }).join('');
 
@@ -1163,67 +1170,7 @@ const app = {
         }
         app.toast(ok ? 'اتنسخ لينك القصيدة' : 'مش قادر أنسخ، اللينك: ' + url);
     },
-    // الضغط الطويل على أي صورة: قائمة فيها «تنزيل الصورة»
-    initImagePress() {
-        if (app._imgPressBound) return;
-        app._imgPressBound = true;
-        let timer = null, sx = 0, sy = 0;
-        const stop = () => { if (timer) { clearTimeout(timer); timer = null; } };
-        document.addEventListener('touchstart', (e) => {
-            const img = e.target && e.target.closest ? e.target.closest('img') : null;
-            if (!img || !img.getAttribute('src') || (img.closest && img.closest('.crop-stage'))) return;
-            const t = e.touches && e.touches[0];
-            if (!t) return;
-            sx = t.clientX; sy = t.clientY;
-            stop();
-            timer = setTimeout(() => {
-                timer = null;
-                app._imgPressAt = Date.now();
-                app.showImageMenu(img, sx, sy);
-                try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) {}
-            }, 500);
-        }, { passive: true });
-        document.addEventListener('touchmove', (e) => {
-            if (!timer) return;
-            const t = e.touches && e.touches[0];
-            if (!t) return;
-            if (Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12) stop();
-        }, { passive: true });
-        document.addEventListener('touchend', stop, { passive: true });
-        document.addEventListener('touchcancel', stop, { passive: true });
-        // الضغطة الطويلة ما تتحوّلش لضغطة عادية على الصورة
-        document.addEventListener('click', (e) => {
-            if (!app._imgPressAt || Date.now() - app._imgPressAt > 700) return;
-            const t = e.target;
-            if (!t || !t.closest || !t.closest('img')) return;
-            app._imgPressAt = 0;
-            e.preventDefault();
-            e.stopPropagation();
-        }, true);
-        // أي ضغطة بره القائمة تقفلها (بس مش اللمسة اللي رفعت الإصبع بعد الضغط الطويل)
-        document.addEventListener('click', (e) => {
-            if (app._imgPressAt && Date.now() - app._imgPressAt < 700) return;
-            const m = document.getElementById('imgMenu');
-            if (m && m.classList.contains('show') && !m.contains(e.target)) m.classList.remove('show');
-        }, true);
-    },
-    showImageMenu(img, x, y) {
-        const menu = document.getElementById('imgMenu');
-        if (!menu || !img) return;
-        app._imgMenuSrc = img.currentSrc || img.src || '';
-        if (!app._imgMenuSrc) return;
-        app._imgMenuName = app.imageFileName(app._imgMenuSrc);
-        menu.innerHTML = '<button onclick="app.downloadPressedImage()"><i class="fas fa-download"></i> تنزيل الصورة</button>';
-        menu.style.left = '8px';
-        menu.style.top = '8px';
-        menu.classList.add('show');
-        const r = menu.getBoundingClientRect();
-        const left = Math.max(8, Math.min(window.innerWidth - r.width - 8, (x || window.innerWidth / 2) - r.width / 2));
-        const top = Math.max(8, Math.min(window.innerHeight - r.height - 12, (y || window.innerHeight / 2) - r.height - 14));
-        menu.style.left = left + 'px';
-        menu.style.top = top + 'px';
-        app.ovPush('imgmenu');
-    },
+    // تنزيل صورة على الجهاز (بتستخدمها قائمة عارض الصور)
     imageFileName(src) {
         let name = 'ash3ari.jpg';
         try {
@@ -1234,31 +1181,63 @@ const app = {
         } catch (e) {}
         return name;
     },
-    async downloadPressedImage() {
-        const src = app._imgMenuSrc || '';
-        const name = app._imgMenuName || 'ash3ari.jpg';
-        const menu = document.getElementById('imgMenu');
-        if (menu) menu.classList.remove('show');
+    async downloadImage(src) {
         if (!src) return;
+        const name = app.imageFileName(src);
         app.toast('بننزّل الصورة...');
         try {
             const r = await fetch(src, { mode: 'cors' });
             if (!r.ok) throw new Error('http ' + r.status);
             const blob = await r.blob();
             const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = name;
-            a.rel = 'noopener';
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
+            const a2 = document.createElement('a');
+            a2.href = url;
+            a2.download = name;
+            a2.rel = 'noopener';
+            document.body.appendChild(a2);
+            a2.click();
+            a2.remove();
             setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 8000);
             app.toast('اتنزلت الصورة');
         } catch (e) {
             try { window.open(src, '_blank'); } catch (err) {}
             app.toast('لو مش اتنزلت، اضغط مطوّل على الصورة واختار حفظ');
         }
+    },
+    // ============ إخفاء منشورات من الفيد (محفوظ لحسابه) ============
+    listenFeedPrefs() {
+        if (!app.currentUser) return;
+        if (app._feedPrefsRef) { try { app._feedPrefsRef.off(); } catch (e) {} }
+        app._feedPrefsRef = db.ref('users/' + app.currentUser.uid + '/feedPrefs');
+        app._feedPrefsRef.on('value', (snap) => {
+            app._feedPrefs = snap.val() || {};
+            if (app._currentPage === 'home') app.renderPosts();
+        });
+    },
+    async hidePostsFrom(uid) {
+        const menu = document.getElementById('poemMenu');
+        if (menu) menu.classList.remove('show');
+        if (!uid || !app.currentUser) return;
+        try {
+            await db.ref('users/' + app.currentUser.uid + '/feedPrefs/hiddenUsers/' + uid).set(true);
+            app.toast('اتخفت منشوراته من الفيد');
+        } catch (e) { app.failAction('الإخفاء ماحصلش', e); }
+    },
+    async hideFriendsPosts() {
+        const menu = document.getElementById('poemMenu');
+        if (menu) menu.classList.remove('show');
+        if (!app.currentUser) return;
+        try {
+            await db.ref('users/' + app.currentUser.uid + '/feedPrefs/hideFriends').set(true);
+            app.toast('اتخفت منشورات الأصدقاء من الفيد');
+        } catch (e) { app.failAction('الإخفاء ماحصلش', e); }
+    },
+    async clearFeedHidden() {
+        if (!app.currentUser) return;
+        try {
+            await db.ref('users/' + app.currentUser.uid + '/feedPrefs').remove();
+            app.toast('رجعت المنشورات المخفية');
+        } catch (e) { app.failAction('ماحصلش', e); }
     },
     async copyPoemLink(postId) {
         document.getElementById('sharePostModal').classList.remove('active');
@@ -1352,15 +1331,21 @@ const app = {
     poemMenu(ev, postId) {
         const menu = document.getElementById('poemMenu');
         if (!menu) return;
-        // «نسخ» لأي قصيدة، والتعديل والحذف لصاحبها بس
+        // «نسخ» لأي قصيدة، والإخفاء لأي قصيدة مش بتاعتك، والتعديل والحذف لصاحبها بس
         const post = app.findPost(postId) || {};
         const mine = !!(app.currentUser && post.userId === app.currentUser.uid);
+        const authorName = app.escapeHtml(post.username || 'صاحب القصيدة');
+        const hideBtn = (!mine && post.userId)
+            ? '<button data-hide-uid="' + post.userId + '" onclick="app.hidePostsFrom(this.getAttribute(\'data-hide-uid\'))"><i class="fas fa-eye-slash"></i> إخفاء المنشورات من ' + authorName + '</button>'
+            : '';
         menu.innerHTML = '<button onclick="app.copyPostLinkToast(\'' + postId + '\')"><i class="fas fa-link"></i> نسخ</button>' +
+            hideBtn +
+            '<button onclick="app.hideFriendsPosts()"><i class="fas fa-user-group"></i> إخفاء المنشورات من الأصدقاء</button>' +
             (mine ? '<button onclick="app.editPost(\'' + postId + '\')"><i class="fas fa-pen"></i> تعديل القصيدة</button>' +
                 '<button class="danger" onclick="app.confirmDeletePost(\'' + postId + '\')"><i class="fas fa-trash-can"></i> حذف القصيدة</button>' : '');
         const r = (ev.currentTarget || ev.target).getBoundingClientRect();
         menu.style.left = Math.max(8, Math.min(window.innerWidth - 150, r.right - 140)) + 'px';
-        menu.style.top = Math.min(window.innerHeight - 160, r.bottom + 6) + 'px';
+        menu.style.top = Math.min(window.innerHeight - 240, r.bottom + 6) + 'px';
         menu.classList.add('show');
         app.ovPush('poemmenu');
         const close = (e) => { if (!menu.contains(e.target)) { menu.classList.remove('show'); document.removeEventListener('click', close, true); } };
@@ -3061,7 +3046,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a32',
+    BUILD: '2026-12-16 a33',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4964,8 +4949,20 @@ const app = {
     },
     // عارض الصور والفيديو: بيفتح على الشاشة كلها وبيسحب بين صور المحادثة
     mediaList() {
+        if (app._currentPage !== 'chat') return [];
         const rows = Object.keys(app._chatRows || {}).sort().map(k => app._chatRows[k] || {});
         return rows.filter(m => m && m.imageUrl && !m.deletedForAll).map(m => m.imageUrl);
+    },
+    toggleMvMenu() {
+        const m = document.getElementById('mvMenu');
+        if (m) m.classList.toggle('show');
+    },
+    downloadCurrentImage() {
+        const list = app._mvList || [];
+        const src = list[app._mvIndex] || app._mvSrc || '';
+        const m = document.getElementById('mvMenu');
+        if (m) m.classList.remove('show');
+        app.downloadImage(src);
     },
     openMediaViewer(src) {
         if (!src) return;
@@ -4976,6 +4973,9 @@ const app = {
         const stage = document.getElementById('mvStage');
         if (!box || !stage) return;
         stage.innerHTML = '<img src="' + app.escapeHtml(src) + '" alt="">';
+        app._mvSrc = src;
+        const mm = document.getElementById('mvMenu');
+        if (mm) mm.classList.remove('show');
         box.classList.add('show');
         box.classList.toggle('multi', app._mvList.length > 1);
         app.ovPush('media');
@@ -6608,7 +6608,6 @@ const app = {
             return;
         }
         if (id === 'poemmenu') { const m = document.getElementById('poemMenu'); if (m) m.classList.remove('show'); return; }
-        if (id === 'imgmenu') { const m = document.getElementById('imgMenu'); if (m) m.classList.remove('show'); return; }
         if (id === 'attach') { const m = document.getElementById('attachSheet'); if (m) m.classList.remove('show'); return; }
         if (id === 'addsheet') return app.closeAddSheet();
         if (id === 'statusadd') return app.closeStatusAdd();

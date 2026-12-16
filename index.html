@@ -439,11 +439,9 @@
         /* منع تحديد النص وقائمة النسخ بتاعة المتصفح في كل الموقع — صناديق الكتابة بس هي المستثناة */
         html, body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; -webkit-touch-callout: none; }
         input, textarea, [contenteditable="true"] { -webkit-user-select: text; -moz-user-select: text; -ms-user-select: text; user-select: text; -webkit-touch-callout: default; }
-        /* قائمة الضغط الطويل على صورة */
-        .img-menu { position: fixed; z-index: 402; display: none; background: #fff; border: 1px solid #eee7de; border-radius: 14px; box-shadow: 0 10px 26px rgba(0,0,0,.22); padding: 5px; min-width: 168px; }
-        .img-menu.show { display: block; }
-        .img-menu button { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: none; font-family: 'Cairo', sans-serif; font-size: 13px; color: var(--dark); padding: 10px 13px; border-radius: 9px; text-align: right; }
-        .img-menu button:active { background: #f6efe6; }
+        /* سطر «فيه قصايد مخفية» فوق الفيد */
+        .feed-hidden-note { display: flex; align-items: center; gap: 8px; justify-content: center; background: #f6efe6; border: 1px solid #eee7de; border-radius: 12px; padding: 9px 12px; margin: 0 0 10px; font-size: 12px; color: var(--gray); }
+        .feed-hidden-note button { border: 0; background: none; color: var(--primary-dark); font-weight: 700; font-family: 'Cairo', sans-serif; font-size: 12px; }
         /* ===== مرفقات الدردشة وقائمة الرسالة ===== */
         .attach-sheet { position: fixed; z-index: 400; display: none; flex-direction: column; gap: 2px; background: #fff; border: 1px solid #eee7de; border-radius: 16px; box-shadow: 0 12px 30px rgba(0,0,0,.18); padding: 6px; min-width: 170px; }
         .attach-sheet.show { display: flex; }
@@ -953,6 +951,11 @@
         .media-viewer .mv-stage { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; touch-action: pan-y; }
         .media-viewer .mv-stage img, .media-viewer .mv-stage video { max-width: 100%; max-height: 100%; object-fit: contain; }
         .media-viewer .mv-close { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,.16); color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 2; }
+        .media-viewer .mv-more { position: absolute; top: 14px; left: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,.16); color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 2; }
+        .media-viewer .mv-menu { position: absolute; top: 62px; left: 14px; z-index: 3; background: #fff; border-radius: 12px; box-shadow: 0 10px 26px rgba(0,0,0,.35); padding: 5px; display: none; min-width: 172px; }
+        .media-viewer .mv-menu.show { display: block; }
+        .media-viewer .mv-menu button { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: none; font-family: 'Cairo', sans-serif; font-size: 13px; color: var(--dark); padding: 10px 13px; border-radius: 9px; text-align: right; }
+        .media-viewer .mv-menu button:active { background: #f6efe6; }
         .media-viewer .mv-count { position: absolute; top: 22px; left: 18px; color: #fff; font-size: 12.5px; font-weight: 700; opacity: .85; direction: ltr; }
         .media-viewer .mv-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%; border: none; background: rgba(255,255,255,.16); color: #fff; font-size: 16px; display: none; align-items: center; justify-content: center; cursor: pointer; }
         .media-viewer .mv-prev { right: 12px; }
@@ -1372,6 +1375,8 @@
 <!-- ============ عارض الصور والفيديو ============ -->
 <div class="media-viewer" id="mediaViewer">
     <button class="mv-close" onclick="app.closeMediaViewer()" aria-label="إغلاق"><i class="fas fa-xmark"></i></button>
+    <button class="mv-more" onclick="event.stopPropagation();app.toggleMvMenu()" aria-label="خيارات"><i class="fas fa-ellipsis-vertical"></i></button>
+    <div class="mv-menu" id="mvMenu"><button onclick="app.downloadCurrentImage()"><i class="fas fa-download"></i> تنزيل الصورة</button></div>
     <div class="mv-count" id="mvCount"></div>
     <button class="mv-nav mv-prev" onclick="app.mvStep(1)" aria-label="السابق"><i class="fas fa-angle-left" style="transform:rotate(180deg);"></i></button>
     <button class="mv-nav mv-next" onclick="app.mvStep(-1)" aria-label="التالي"><i class="fas fa-angle-left"></i></button>
@@ -1741,11 +1746,10 @@
 <!-- ============ FIREBASE AND APP SCRIPTS ============ -->
 
 <div class="poem-menu" id="poemMenu"></div>
-<div class="img-menu" id="imgMenu"></div>
 <div class="poem-menu" id="chatMenu"></div>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216a32" defer></script>
+<script src="app.js?v=20261216a33" defer></script>
 </body>
 </html>
