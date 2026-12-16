@@ -5942,9 +5942,14 @@ const app = {
         if (pop && !hasText) pop.classList.remove('show');
         app.markTyping();    },
     toggleEmoji() {
-        const el = document.getElementById('emojiPanel');
-        if (el && el.classList.contains('show')) { app.closeEmojiPanel(); return; }
-        app.openEmojiPanel('insert');
+        const pop = document.getElementById('emojiPop');
+        if (!pop) return;
+        if (!pop.dataset.ready) {
+            const list = ['😀','😁','😂','🤣','😊','😍','😘','😎','🤔','😅','🙏','👍','❤️','🔥','🌹','✨','🎉','😢','😡','😴','🤝','👏','💐','🕌','📖','✍️','🌙','☕','🙌','💔'];
+            pop.innerHTML = list.map(e => '<button type="button" onclick="app.insertEmoji(\'' + e + '\')">' + e + '</button>').join('');
+            pop.dataset.ready = '1';
+        }
+        pop.classList.toggle('show');
     },
     // ===== لوحة الإيموجي الكاملة (أقسام + الأخيرة) =====
     EMOJI_RECENT_KEY: 'ash3ari_emoji_recent',
