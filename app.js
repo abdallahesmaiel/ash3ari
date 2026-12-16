@@ -2882,13 +2882,46 @@ const app = {
         app.statusPaintColors();
     },
     // اختيار واحد للصورة والفيديو. الفيديو أقصى مدته 15 ثانية، ولو أطول بنرفضه برسالة واضحة.
-    statusAddPick(input) {
+    // نوع الملف على أندرويد بييجي فاضي أحياناً من المعرض، فبنحكم بالامتداد
+    // وبعدين بنجرب نشغّله كفيديو. مش بنحول أي حاجة لمسار الصور قبل ما نتأكد.
+    statusProbeVideo(f) {
+        return new Promise((res) => {
+            let u = '';
+            try { u = URL.createObjectURL(f); } catch (e) { res(false); return; }
+            const v = document.createElement('video');
+            v.preload = 'metadata';
+            v.muted = true;
+            v.playsInline = true;
+            let done = false;
+            const fin = (ok) => {
+                if (done) return;
+                done = true;
+                try { URL.revokeObjectURL(u); } catch (e) {}
+                res(ok);
+            };
+            v.onloadedmetadata = () => fin(!!v.videoWidth);
+            v.onloadeddata = () => fin(!!v.videoWidth);
+            v.onerror = () => fin(false);
+            setTimeout(() => fin(!!v.videoWidth), 3500);
+            v.src = u;
+        });
+    },
+    async statusAddPick(input) {
         const f = input && input.files && input.files[0];
         if (!f) return;
         const prev = document.getElementById('stAddPreview');
         const imgEl = document.getElementById('stAddImg');
         const vidEl = document.getElementById('stAddVideo');
-        const isVideo = /^video\//.test(f.type || '') || /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name || '');
+        const name = String(f.name || '');
+        const type = String(f.type || '');
+        const extVideo = /\.(mp4|mov|webm|m4v|3gp|mkv|avi|hevc|ts)$/i.test(name);
+        const extImage = /\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(name);
+        let isVideo = /^video\//.test(type) || extVideo;
+        if (!isVideo && !/^image\//.test(type) && !extImage) {
+            // نوع مش معروف ولا امتداد معروف: بنجرب نشغّله، ولو اشتغل يبقى فيديو
+            isVideo = await app.statusProbeVideo(f);
+        }
+        app._stBranch = isVideo ? 'video' : 'image';
         if (!isVideo) {
             const reader = new FileReader();
             reader.onload = (e) => {
@@ -2904,6 +2937,7 @@ const app = {
         let blob = f;
         try { blob = f.slice ? f.slice(0, f.size, f.type || 'video/mp4') : f; } catch (e) { blob = f; }
         app._stFileBlob = blob;
+        app._stFileName = name || ('clip.' + (/webm/i.test(type) ? 'webm' : 'mp4'));
         app._stFileKey = 'st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
         app.statusStoreFile(app._stFileKey, blob);
         const url = URL.createObjectURL(blob);
@@ -3175,7 +3209,14 @@ const app = {
                 app.statusSetProgress(Math.round(p * 0.85), 'جاري رفع الفيديو... ' + p + '%');
             });
             if (!up || !up.url) {
-                app.showCustomPopup('error', 'الفيديو ماترفعش', 'جرّب تاني بعد لحظة، أو اختار صورة.');
+                const e = (up && up.error) || {};
+                app.statusDiag('رفع الفيديو', e.status || '', e.message || 'الرفع ما رجعش رابط');
+                const d = app._stDiag || {};
+                const parts = [];
+                if (d.stage) parts.push('المرحلة: ' + d.stage);
+                if (d.code) parts.push('الكود: ' + d.code);
+                if (d.msg) parts.push(d.msg);
+                app.showCustomPopup('error', 'الفيديو ماترفعش', parts.join(' · ') || 'جرّب تنشر تاني بعد لحظة.');
                 return;
             }
             app.statusSetProgress(90, 'جاري تحويل الفيديو...');
@@ -3733,7 +3774,7 @@ const app = {
                     + '&folder=' + encodeURIComponent(sign.folder)
                     + '&signature=' + encodeURIComponent(sign.signature);
                 const form = new FormData();
-                form.append('file', blob, 'status.' + (String(blob.type || '').indexOf('mp4') >= 0 ? 'mp4' : 'webm'));
+                form.append('file', blob, app.videoFileName(blob));
                 form.append('api_key', sign.api_key);
                 form.append('timestamp', sign.timestamp);
                 form.append('folder', sign.folder);
@@ -3762,6 +3803,17 @@ const app = {
         })();
     },
     // رفع مجزّأ: كل جزء بيتعاد لوحده لو الشبكة قطعت، مش الرفع كله من الأول
+    videoFileName(blob) {
+        const src = String((blob && blob.name) || app._stFileName || '');
+        const m = src.match(/\.([a-z0-9]{2,5})$/i);
+        if (m) return 'status.' + m[1].toLowerCase();
+        const t = String((blob && blob.type) || '').toLowerCase();
+        if (t.indexOf('webm') >= 0) return 'status.webm';
+        if (t.indexOf('quicktime') >= 0) return 'status.mov';
+        if (t.indexOf('3gpp') >= 0) return 'status.3gp';
+        if (t.indexOf('matroska') >= 0) return 'status.mkv';
+        return 'status.mp4';
+    },
     uploadChunked(blob, url, chunkSize, onProgress) {
         return new Promise((resolve) => {
             const total = blob.size;
