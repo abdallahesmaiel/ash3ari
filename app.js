@@ -2904,7 +2904,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a26',
+    BUILD: '2026-12-16 a27',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -6095,10 +6095,13 @@ const app = {
         el.querySelectorAll('.ep-emo').forEach(b => { b.onclick = () => app.pickEmoji(b.getAttribute('data-e')); });
         // الشريط يفضل على القسم المختار وظاهر في النص (بعد ما المتصفح يرسم الشريط الجديد)
         const placeTabs = () => {
-            const activeTab = el.querySelector('.ep-tab.on');
-            if (!activeTab) return;
-            // scrollIntoView بيتعامل مع اتجاه RTL صح، وblock:nearest مش بيحرك الصفحة نفسها
-            try { activeTab.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
+            const rowEl = el.querySelector('.ep-tabs');
+            const on = el.querySelector('.ep-tab.on');
+            if (!rowEl || !on) return;
+            // في RTL: scrollLeft من 0 (أول الشريط) لـ -(scrollWidth-clientWidth) (آخره)
+            const maxScroll = Math.min(0, -(rowEl.scrollWidth - rowEl.clientWidth));
+            const want = (on.offsetLeft + on.offsetWidth / 2) - (rowEl.clientWidth / 2);
+            rowEl.scrollLeft = Math.max(maxScroll, Math.min(0, -want));
         };
         requestAnimationFrame(placeTabs);
         setTimeout(placeTabs, 60);
