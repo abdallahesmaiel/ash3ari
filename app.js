@@ -378,7 +378,7 @@ const app = {
         }
         app._firstNav = false;
 
-        if (page === 'home') { app.loadPosts(); app.loadStatuses(); }
+        if (page === 'home') { app.loadPosts(true); app.loadStatuses(); }
         if (page === 'profile') app.loadProfile();
         if (page === 'notifications') { app.loadNotifications(); app.renderPushCard(); }
         if (page === 'friends') { app.loadFriends(); app.loadFriendsPosts(); }
@@ -551,7 +551,7 @@ const app = {
     },
 
     // ============ المنشورات والصفحة الرئيسية ============
-    loadPosts() {
+    loadPosts(forceRender) {
         // لا نحمّل جدول المستخدمين بالكامل (صورهم الشخصية كبيرة) — بيانات الشاعر موجودة مع القصيدة
         const skel = document.getElementById('postsContainer');
         if (skel && !skel.querySelector('.post-card') && !skel.querySelector('.empty-state')) {
@@ -576,7 +576,9 @@ const app = {
             }
             const newTop = Number((app.allPosts[0] || {}).timestamp || 0);
             const onlyAddedOnTop = prevTop && newTop > prevTop && prevIds.length && prevIds.every(id => app.allPosts.some(p => p.id === id));
-            if (onlyAddedOnTop && app._currentPage === 'home' && document.getElementById('postsContainer').querySelector('.post-card')) {
+            // الدوس على الرئيسية بيجيب الجديد ويعرضه على طول؛ الانتظار التلقائي بس
+            // هو اللي بيسيب الفيد مكانه ويعرض الشارة
+            if (!forceRender && onlyAddedOnTop && app._currentPage === 'home' && document.getElementById('postsContainer').querySelector('.post-card')) {
                 // قصايد جديدة وصلت: منقفزش في وش القارئ، بنطلع شريط زي فيسبوك
                 app.showNewPill(app.allPosts.filter(p => Number(p.timestamp || 0) > prevTop).length);
                 return;
@@ -2789,7 +2791,7 @@ const app = {
     // ============ الحالات (تختفي بعد 24 ساعة) ============
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
-    BUILD: '2026-12-16 m',
+    BUILD: '2026-12-16 n',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
