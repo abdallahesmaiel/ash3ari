@@ -28,7 +28,9 @@
       "$postId": {
         "u": {
           "$uid": {
-            ".write": "auth.uid === $uid"
+            // كل واحد بيكتب قرايته هو بس. الأدمن بس يقدر يمسح سطر قراءة
+            // (مش يكتبه) عشان ينضّف قراءات حسابات التجربة.
+            ".write": "auth.uid === $uid || (newData.val() === null && auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2')"
           }
         }
       }
@@ -154,6 +156,9 @@
     "statuses": {
       "$uid": {
         ".read": "auth.uid === $uid || (auth != null && (root.child('users/' + $uid + '/statusPrivacy').val() === 'all' || (root.child('users/' + $uid + '/statusPrivacy').val() !== 'me' && root.child('friends/' + $uid + '/' + auth.uid).exists())))",
+        // الأدمن بس يقدر يمسح كل حالات حساب واحد مرة واحدة (تنظيف حساب تجريبي).
+        // مسح بس — مش كتابة: أي كتابة جوه الحالات لسه بقواعدها تحت.
+        ".write": "newData.val() === null && auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
         "$sid": {
           ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2' || (data.exists() && data.child('expiresAt').val() < now && newData.val() === null)",
           ".validate": "newData.val() === null || newData.child('expiresAt').val() > now"
@@ -166,6 +171,8 @@
     "statusViews": {
       "$uid": {
         ".read": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
+        // نفس الحكاية: الأدمن يمسح مشاهدات حساب تجريبي، مسح بس من غير كتابة.
+        ".write": "newData.val() === null && auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2'",
         "$sid": {
           ".write": "auth.uid === $uid || auth.uid === 'V3w3LuhP4RNKwMkgBrFX7J3CBRx2' || !root.child('statuses/' + $uid + '/' + $sid).exists()",
           "$viewer": {

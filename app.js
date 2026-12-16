@@ -2844,7 +2844,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 a8',
+    BUILD: '2026-12-16 a9',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -6563,6 +6563,14 @@ const app = {
                 const desc = document.getElementById('popupDesc');
                 if (desc) desc.textContent = 'بنمسح ' + Math.min(i + chunk, testCount) + ' من ' + testCount + ' حساب...';
             }
+            // قراءات حسابات التجربة: القواعد الجديدة بتسمح للأدمن يمسحها (مسح بس)
+            let viewsDone = 0, viewsRefused = 0;
+            try {
+                const vs = await db.ref('views').once('value');
+                const jobs = [];
+                vs.forEach(post => { post.child('u').forEach(u => { if (s.testUids.indexOf(u.key) !== -1) jobs.push((async () => { try { await db.ref('views/' + post.key + '/u/' + u.key).remove(); viewsDone++; } catch (e) { viewsRefused++; } })()); }); });
+                await Promise.all(jobs);
+            } catch (e) {}
             for (const pid of s.testPosts) { if (await del('posts/' + pid)) donePosts++; }
             // بعد الحذف: الأرقام بتتقرا من قاعدة البيانات تاني، مش من نتيجة العملية
             let after = null;
@@ -6570,6 +6578,8 @@ const app = {
             app.refreshAdminCounts();
             app.loadAdminRequests();
             let msg = 'اتشال ' + doneUsers + ' حساب و' + donePosts + ' قصيدة.';
+            if (viewsDone) msg += ' و' + viewsDone + ' قراءة كانت مسجلة من حسابات تجربة.';
+            if (viewsRefused) msg += ' و' + viewsRefused + ' قراءة قديمة لسه محتاجة ملف القواعد الجديد عشان تمسح.';
             if (after) {
                 const left = Object.keys(after.users).length;
                 msg += ' باقي في قاعدة البيانات ' + left + ' حساب: ' + (left - after.testUids.length) + ' حقيقي و' + after.testUids.length + ' تجربة.';
