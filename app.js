@@ -3178,7 +3178,7 @@ const app = {
                 return;
             }
             app.statusSetProgress(90, 'جاري تحويل الفيديو...');
-            const playUrl = up.url.replace('/upload/', '/upload/f_mp4,q_auto,w_720/');
+            const playUrl = up.url.replace('/upload/', '/upload/f_mp4,vc_h264,ac_aac,q_auto,w_720/');
             const dur = await app.videoDurationFromUrl(playUrl);
             if (!dur) {
                 app.showCustomPopup('error', 'مدة الفيديو مش معروفة', 'جرّب مقطع تاني أو صورة.');
@@ -3254,7 +3254,7 @@ const app = {
             if (el) el.style.display = '';
         });
         const maxEl = document.querySelector('.st-trim-max');
-        if (maxEl) maxEl.textContent = media.remote ? 'الجهاز مش بيقرا الفيديو ده، فالقص بيتم على السيرفر' : 'أقصى مدة 15 ثانية';
+        if (maxEl) maxEl.textContent = media.remote ? 'الجهاز مش بيقرا الصيغة دي، فالفيديو بيرفع كله مرة واحدة والقص على السيرفر' : 'أقصى مدة 15 ثانية';
         app.statusPaintTrim();
         app.statusTrimBind();
         const strip = document.getElementById('stTrimStrip');
@@ -3574,16 +3574,18 @@ const app = {
         })();
     },
     // رابط المقطع اللي اترفع بعد القص: بنخليه mp4 عشان يتشغل على أي موبايل
+    // كل حالة فيديو بتتسلّم mp4 بترميز h264 وصوت aac مهما كانت صيغة الملف المرفوع،
+    // لأن موبايلات كتير مش بتقرا h265 ولا mov ولا 3gp.
     statusVideoUrl(secureUrl) {
         if (!secureUrl) return '';
-        return secureUrl.replace('/upload/', '/upload/f_mp4,q_auto,w_720/');
+        return secureUrl.replace('/upload/', '/upload/f_mp4,vc_h264,ac_aac,q_auto,w_720/');
     },
     // رابط التقطيع على كلاوديناري: بيتسلّم المقاطع المختارة بس، من غير إعادة ترميز على الموبايل
     statusTrimUrl(secureUrl, start, end) {
         if (!secureUrl) return '';
         const s = Math.max(0, Math.round(start * 10) / 10);
         const e = Math.max(s + 0.5, Math.round(end * 10) / 10);
-        const t = 'so_' + s + ',eo_' + e + ',f_mp4,q_auto,w_720';
+        const t = 'so_' + s + ',eo_' + e + ',f_mp4,vc_h264,ac_aac,q_auto,w_720';
         return secureUrl.replace('/upload/', '/upload/' + t + '/');
     },
 
