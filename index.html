@@ -597,6 +597,8 @@
         .chat-selbar.show { display: flex; }
         .chat-selbar button { background: none; border: 0; color: var(--primary-dark); font-size: 17px; padding: 8px 10px; cursor: pointer; }
         .chat-selbar .sb-x { font-size: 24px; color: var(--gray); line-height: 1; }
+        .chat-selbar .sb-spacer { flex: 1; }
+        .chat-selbar .sb-more { font-size: 20px; color: var(--primary-dark); font-weight: 800; }
         #chatInner .msg.sel { background: #f6e7d3 !important; box-shadow: 0 0 0 2px rgba(212,165,116,.85) inset; }
         #chatInner .msg.sel .mtime, #chatInner .msg.sel .mt { color: #8a6a45; }
         /* تحديد النص جوه الرسالة يبان واضح */
@@ -1289,11 +1291,8 @@
     <div class="chat-head">
         <div class="chat-selbar" id="chatSelBar">
             <button class="sb-x" onclick="app.clearMsgSel()" aria-label="إلغاء التحديد">×</button>
-            <button onclick="app.selAction('reply')" aria-label="رد"><i class="fas fa-reply"></i></button>
-            <button onclick="app.selAction('fwd')" aria-label="إعادة توجيه"><i class="fas fa-share"></i></button>
-            <button onclick="app.selAction('del')" aria-label="حذف"><i class="fas fa-trash-can"></i></button>
-            <button onclick="app.selAction('star')" aria-label="تثبيت"><i class="fas fa-thumbtack"></i></button>
-            <button onclick="app.selAction('info')" aria-label="معلومات"><i class="fas fa-circle-info"></i></button>
+            <span class="sb-spacer"></span>
+            <button class="sb-more" onclick="app.chatMenu(event)" aria-label="خيارات الرسالة">⋮</button>
         </div>
             <button class="back" onclick="app.navigate('chats')"><i class="fas fa-angle-left" style="transform:rotate(180deg);"></i></button>
             <div id="chatAvatar"></div>
@@ -1727,6 +1726,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261216a1" defer></script>
+<script src="app.js?v=20261216a2" defer></script>
 </body>
 </html>
