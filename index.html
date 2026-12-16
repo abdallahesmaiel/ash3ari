@@ -415,6 +415,7 @@
 
 
         /* كارت اقتراح صديق */
+        .sug-why .sug-name { color: var(--primary); font-weight: 700; text-decoration: underline; cursor: pointer; }
         .sug-card { background: #fff; border: 1px solid #eee7de; border-radius: 14px; padding: 12px; margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; box-shadow: var(--shadow-sm); }
         .sug-img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex: none; cursor: pointer; background: #f6efe6; }
         .sug-main { flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -1304,13 +1305,8 @@
                 <input class="search-input" id="friendSearchInput" placeholder="اكتب اسم الشاعر اللي تعرفه...">
                 <button class="search-btn" onclick="app.searchFriends()"><i class="fas fa-magnifying-glass"></i> دوّر</button>
             </div>
-            <div id="friendsPostsWrap" style="display:none;">
-                <h3 class="friends-title">منشورات أصدقائي</h3>
-                <div id="friendsPosts"></div>
-            </div>
             <div id="friendSearchResults"></div>
             <div id="friendRequests"></div>
-            <div id="friendsList"></div>
         </div>
         <div class="fpane" data-fpane="suggest">
             <div id="friendSuggestions"></div>
@@ -1807,7 +1803,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261217a69" defer></script>
+<script src="app.js?v=20261217a70" defer></script>
 <script>
 /* شاشة الدخول تظهر فوراً لو مفيش جلسة محفوظة، من غير ما نستنى تحميل app.js */
 (function () {

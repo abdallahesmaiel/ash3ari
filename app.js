@@ -2617,47 +2617,74 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if (app._friendsTab === 'suggest') app.renderFriendSuggestions();
     },
     // اقتراحات مبنية على الحقيقة: أصدقاء مشتركين وناس بنتابعهم نفسهم
+    // الاقتراحات كلها من علاقات حقيقية: أصدقاء مشتركين، أو أصدقائي أنا اللي بيتابعوا الحساب ده.
+    // ومكتوب تحت كل اقتراح أسماء أصدقائي اللي بينهم وبينه حاجة، زي فيسبوك.
     async renderFriendSuggestions() {
         const wrap = document.getElementById('friendSuggestions');
         if (!wrap || !app.currentUser) return;
         wrap.innerHTML = '<div class="loading-spinner"><i class="fas fa-circle-notch fa-spin"></i></div>';
         try {
-            const [fSnap, uSnap] = await Promise.all([db.ref('friends').once('value'), app.usersOnce().then(u => ({ val: () => u }))]);
+            const [fSnap, users] = await Promise.all([db.ref('friends').once('value'), app.usersOnce()]);
             const allFriends = fSnap.val() || {};
-            const users = uSnap.val() || {};
-            app._usersAll = users;
+            app._usersAll = Object.assign({}, users, app._usersAll || {});
             const me = app.currentUser.uid;
             const myFriends = allFriends[me] || {};
+            const myFriendUids = Object.keys(myFriends).filter(u => u && u !== me);
             const myFollowing = (users[me] || {}).following || {};
             const dismissed = (users[me] || {}).dismissedSuggestions || {};
             const sent = app._friendSent || {};
             const reqs = app._friendReqs || {};
+            const nameOf = (uid) => {
+                const u = users[uid] || {};
+                return String(u.username || (myFriends[uid] || {}).name || '').trim() || 'شاعر';
+            };
             const rows = [];
             Object.keys(users).forEach(uid => {
                 if (!uid || uid === me || myFriends[uid] || dismissed[uid] || sent[uid] || reqs[uid]) return;
                 const u = users[uid] || {};
                 if (u.isTest === true) return;
+                if (app.TEST_UIDS && app.TEST_UIDS.indexOf(uid) !== -1) return;
                 const theirFriends = allFriends[uid] || {};
-                const mutual = Object.keys(myFriends).filter(f => theirFriends[f]).length;
                 const theirFollowing = u.following || {};
+                // أصدقائي اللي بينهم وبينه صداقة
+                const viaFriends = myFriendUids.filter(f => theirFriends[f]);
+                // أصدقائي اللي بيتابعوه
+                const viaFollow = myFriendUids.filter(f => theirFollowing[f]);
+                const connected = viaFriends.concat(viaFollow.filter(f => viaFriends.indexOf(f) === -1));
+                // بيني وبينه حاجة مشتركة (احتياط لو مفيش صلة مباشرة بأصدقائي)
                 const common = Object.keys(myFollowing).filter(f => theirFollowing[f]).length;
-                if (!mutual && !common) return;
-                rows.push({ uid: uid, name: u.username || 'شاعر', image: u.profileImage || '', mutual: mutual, common: common, score: mutual * 3 + common * 2 });
+                if (!connected.length && !common) return;
+                rows.push({
+                    uid: uid,
+                    name: String(u.username || '').trim() || 'شاعر',
+                    image: u.profileImage || '',
+                    connected: connected,
+                    mutual: viaFriends.length,
+                    common: common,
+                    score: viaFriends.length * 4 + viaFollow.length * 3 + common * 2
+                });
             });
             rows.sort((a, b) => b.score - a.score);
-            const top = rows.slice(0, 12);
+            const top = rows.slice(0, 15);
             if (!top.length) {
-                wrap.innerHTML = '<p class="friends-hint">مفيش اقتراحات دلوقتي. لما تتابع ناس أو يبقى عندك أصدقاء، هنجيب لك ناس بينكم حاجة مشتركة.</p>';
+                wrap.innerHTML = '<p class="friends-hint">مفيش اقتراحات دلوقتي. الاقتراحات بتيجي من أصدقائك: لما يكون لك أصدقاء وبيتابعوا حد أو بينهم وبينه صداقة، هيظهر هنا.</p>';
                 return;
             }
+            const dImg2 = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
             wrap.innerHTML = top.map(s2 => {
-                const why = s2.mutual
-                    ? ('عندكم ' + s2.mutual + (s2.mutual === 1 ? ' صديق مشترك' : ' أصدقاء مشتركين'))
-                    : ('بتتابعوا ' + s2.common + (s2.common === 1 ? ' شخص نفسه' : ' أشخاص نفسهم'));
-                const dImg2 = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==';
+                // سطر السبب: أسماء أصدقائي اللي بينهم وبينه حاجة، وكل اسم بيتفتح حسابه
+                let why = '';
+                if (s2.connected.length) {
+                    const shown = s2.connected.slice(0, 2).map(u => '<span class="sug-name" onclick="event.stopPropagation();app.openPoet(\'' + u + '\')">' + app.escapeHtml(nameOf(u)) + '</span>');
+                    const more = s2.connected.length - shown.length;
+                    const rest = more > 0 ? (' و' + more + ' ' + (more === 1 ? 'آخر' : 'آخرين')) : '';
+                    why = shown.join(' و') + rest + (s2.mutual ? ' أصدقاء عند الحساب ده' : ' بيتابعوه');
+                } else {
+                    why = 'بتتابعوا ' + s2.common + (s2.common === 1 ? ' شخص نفسه' : ' أشخاص نفسهم');
+                }
                 return '<div class="sug-card">' +
                     '<img class="sug-img" src="' + app.escapeHtml(s2.image || dImg2) + '" alt="" loading="lazy" decoding="async" onerror="this.src=\'' + dImg2 + '\'" onclick="app.openPoet(\'' + s2.uid + '\')">' +
-                    '<div class="sug-main"><strong onclick="app.openPoet(\'' + s2.uid + '\')">' + app.escapeHtml(s2.name) + '</strong><span class="sug-why">' + app.escapeHtml(why) + '</span></div>' +
+                    '<div class="sug-main"><strong onclick="app.openPoet(\'' + s2.uid + '\')">' + app.escapeHtml(s2.name) + '</strong><span class="sug-why">' + why + '</span></div>' +
                     '<div class="sug-actions">' +
                         '<button class="friend-btn" onclick="app.suggestAddFriend(\'' + s2.uid + '\')"><i class="fas fa-user-plus"></i> إضافة صديق</button>' +
                         '<button class="friend-btn ghost" onclick="app.suggestFollow(\'' + s2.uid + '\')"><i class="fas fa-plus"></i> متابعة</button>' +
@@ -2734,7 +2761,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const wrap = document.getElementById('friendRequests');
         if (!wrap) return;
         const list = Object.keys(app._friendReqs || {}).map(uid => Object.assign({ uid: uid }, app._friendReqs[uid] || {}));
-        if (!list.length) { wrap.innerHTML = ''; return; }
+        if (!list.length) { wrap.innerHTML = '<p class="friends-hint">مفيش طلبات صداقة جديدة.</p>'; return; }
         wrap.innerHTML = '<h3 class="friends-title">طلبات صداقة (' + list.length + ')</h3>' + list.map(r => app.friendRow(
             { uid: r.uid, name: r.fromName, image: r.fromImage, sub: 'عايز يضيفك كصديق' },
             '<button class="friend-btn" onclick="app.acceptFriend(\'' + r.uid + '\')">قبول</button>' +
@@ -3425,7 +3452,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a69',
+    BUILD: '2026-12-17 a70',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
