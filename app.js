@@ -786,19 +786,35 @@ const app = {
     },
 
     // عدد القراءات: كل حساب بيتحسب مرة واحدة بس لكل قصيدة، مربوط بالـ uid
+    // القارئ بيتحسب مرة واحدة بس: المفتاح هو uid بتاعه، فمهما فتح القصيدة تاني
+    // بيفضل قارئ واحد. المفاتيح اللي مش uid (بقايا تجارب قديمة) وحسابات التجربة
+    // مش بتتحسب، والقراءة بتاعت صاحب القصيدة نفسها مش بتتحسب عليه.
     viewCount(v) {
         if (v == null) return 0;
         if (typeof v === 'number') return v;
-        if (typeof v === 'object') return Object.keys(v.u || {}).length + (Number(v.a) || 0);
-        return 0;
+        if (typeof v !== 'object') return 0;
+        const test = app.TEST_UIDS || [];
+        const u = v.u || {};
+        let n = 0;
+        Object.keys(u).forEach((uid) => {
+            if (!u[uid]) return;
+            if (String(uid).length < 20) return;
+            if (test.indexOf(uid) !== -1) return;
+            n++;
+        });
+        return n;
     },
     countView(postId) {
         if (!postId) return;
         const me = app.currentUser;
         if (!me || !me.uid) return;
         // صاحب القصيدة مش بيتحسب له قراءة على قصيدته
-        const post = app.findPost(postId);
-        if (post && post.userId === me.uid) return;
+        const post = app.findPost(postId)
+            || (app.allPostsStatic || []).filter((x) => x.id === postId)[0]
+            || (app._profilePosts || []).filter((x) => x.id === postId)[0];
+        // القصيدة اللي مش معروفة لسه: منعدّهاش، أحسن ما نعدّ قراءة مش حقيقية
+        if (!post) return;
+        if (post.userId === me.uid) return;
         // مرة واحدة في الجلسة دي عشان مش نكتب نفس الحاجة كل ما القصيدة تظهر
         app._viewedNow = app._viewedNow || {};
         if (app._viewedNow[postId]) return;
@@ -923,7 +939,8 @@ const app = {
         const likesCount = Object.keys(likes).length;
         await db.ref(`posts/${postId}`).update({ likes, likesCount: likesCount });
         app.applyLocalLikes(postId, likes, likesCount);
-        app.repaintPosts();
+        // التحديث في مكانه؛ إعادة الرسم بس لو الكارت مش موجود في الصفحة الحالية
+        if (!app.updatePostLikesInPlace(postId, likes, likesCount)) app.repaintPosts();
     },
 
     async openShareModal(postId) {
@@ -2255,12 +2272,43 @@ const app = {
     findPost(postId) {
         return (app.allPosts || []).find(p => p.id === postId) || (app._profilePosts || []).find(p => p.id === postId) || null;
     },
+    // تحديث التفاعل جوه الكارت نفسه بدل إعادة رسم الفيد كله.
+    // إعادة الرسم كانت بتشيل المحتوى وترجّعه، فالصفحة كانت بتنط لأولها عند أي لايك.
+    updatePostLikesInPlace(postId, likes, likesCount) {
+        const card = document.getElementById('post-card-' + postId) || document.getElementById('post-card-profile-' + postId);
+        if (!card) return false;
+        const d = app.getReactionDetails({ likes: likes });
+        const btn = card.querySelector('.like-btn-container .action-btn');
+        if (btn) {
+            btn.className = 'action-btn' + (d.activeClass || '');
+            btn.innerHTML = '<i class="' + d.iconClass + '"></i> <span>' + d.btnText + '</span>';
+        }
+        const icons = [];
+        Object.values(likes || {}).forEach((r) => {
+            let sym = '👍';
+            if (r === 'love') sym = '❤️';
+            else if (r === 'support') sym = '🤝';
+            else if (r === 'haha') sym = '😆';
+            else if (r === 'wow') sym = '😮';
+            else if (r === 'sad') sym = '😢';
+            if (icons.indexOf(sym) === -1) icons.push(sym);
+        });
+        const cluster = card.querySelector('.rx-cluster');
+        if (cluster) {
+            cluster.innerHTML = (icons.length ? '<span class="rx-icons">' + icons.slice(0, 3).join('') + '</span>' : '') +
+                '<span class="rx-count">' + (likesCount ? likesCount + ' تفاعل' : 'لسه مفيش تفاعل') + '</span>';
+        }
+        return true;
+    },
     applyLocalLikes(postId, likes, likesCount) {
         const apply = (list) => (list || []).forEach(x => { if (x.id === postId) { x.likes = likes; x.likesCount = likesCount; } });
         apply(app.allPosts);
         apply(app._profilePosts);
     },
     repaintPosts() {
+        // أي إعادة رسم بتحفظ مكان الوقوف وترجّعه، عشان الصفحة ما تنطش لأولها
+        const y = window.scrollY;
+        if (y > 0) app._pendingRestore = y;
         if (app._currentPage === 'home' && document.getElementById('postsContainer')) app.renderPosts();
         if (app._currentPage === 'profile' && app._profilePosts) app.renderUserPosts(app._profilePosts);
     },
@@ -2700,7 +2748,7 @@ const app = {
     // ============ الحالات (تختفي بعد 24 ساعة) ============
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
-    BUILD: '2026-12-16 h',
+    BUILD: '2026-12-16 i',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4091,7 +4139,14 @@ const app = {
         if (!el || !app.currentUser) return;
         try {
             const s = await db.ref('statusViews/' + app.currentUser.uid + '/' + sid).once('value');
-            const n = s.numChildren() || 0;
+            const seen = {};
+            s.forEach(c => {
+                const uid = String(c.key || '');
+                if (uid.length < 20 || seen[uid]) return;
+                if ((app.TEST_UIDS || []).indexOf(uid) !== -1) return;
+                seen[uid] = true;
+            });
+            const n = Object.keys(seen).length;
             el.textContent = n ? (n + ' مشاهدة') : 'لسه محدش شاف';
         } catch (e) { el.textContent = 'لسه محدش شاف'; }
     },
@@ -4104,7 +4159,15 @@ const app = {
         let rows = [];
         try {
             const s = await db.ref('statusViews/' + app.currentUser.uid + '/' + it.id).once('value');
-            s.forEach(c => rows.push(Object.assign({ uid: c.key }, c.val() || {})));
+            const seen = {};
+            s.forEach(c => {
+                const uid = String(c.key || '');
+                // مفتاح واحد لكل حساب: أي تكرار لنفس الحساب بيتحسب مرة واحدة
+                if (uid.length < 20 || seen[uid]) return;
+                if ((app.TEST_UIDS || []).indexOf(uid) !== -1) return;
+                seen[uid] = true;
+                rows.push(Object.assign({ uid: uid }, c.val() || {}));
+            });
         } catch (e) {}
         rows.sort((a, b) => (b.at || 0) - (a.at || 0));
         const dImg = app.statusDImg;
@@ -5974,7 +6037,7 @@ const app = {
         `).join('');
     },
     // حسابات التجربة اللي اتعملت أثناء بناء الموقع (مش حسابات حقيقية)
-    TEST_UIDS: ["0ZcJfjM1RSOwqADvLEWW6YEtBxI2", "3jCAbdwPK6VVRGpd4fV4dnI6N0X2", "4c1Sv0FRpgWIzLHYH1ejmDO4xGH2", "AHvqGNNHuoWAKSsJsvJT1J7pKs43", "GXpa6uHklkfLQ43ZLpkV94Yjp7i2", "PbKxRuexfcbBPE6sq4HxhwQrYLz2", "TdjV76oHUAZh8mykcjxoIeWOQIi1", "dRBm9QuzGRNX4CqZPKaWA9etcy93", "g7qfL6LC6ZVWeIBLMMqZBv5e9kV2", "iIBCAyL0ZPgDW7WXh6v2lHmyuL12", "iYYhbrmjUkMIx61Ty5cclzQJSBe2", "jgiF2ddijFOGRLpWxyzE7VSjEy03", "pMOy1c5oytbW4wJIPMULo3V5sEe2", "uALv5QDFSAX4ZNK4IqHBxl5AjW12", "wUN0qR6kfQSovFW7lhnrzmR7MiG3", "xfV6smdFT8hYhOHh08C1B2qeNes2", "nWMZjEgtEedNO5esHivaI8eC8N02", "VqdZBxVSsKQHXRnQv3lrSwX5odc2", "xRDoBXQ80ST1wbR3L03poihdXC42", "gRqpn55khjR023Dl6xgPdLCNRsQ2","jVB985gWYOXoLjBvtDI1yREDhoq2","U6i66tMWpUPpjYp3CDlb4uU6SMh1","V87IAHLDySS5j99ryDAdxlNwdHl2","LmwYsuKmWMerXMW1NoJhJUoAo1B3","rbreV5q6OgOn7cBRHtgVUrLbR6A3","5pR8fSpqR8ggOb5Mt7zOqjW801O2","JYAcOHiPS6VKuyfkbAx8TojRyko2","HE12m2OUZkgIaIU5qzkKFw8RIMO2","jDNThVFngBY4csWOFUYbX1RXmo03","d65Ae4tUK0O6ho6sZV2mWmT61YW2","q4X7bABNzBUdUXVlNtgzEhcG5S82","cMTS5reLYCgI06JWKNr2GypstR12","PzFVFhidejUAHQ46A6XTR51TTfy1","8tmPP9zramSNf64l8pKqOv5EMv43","zFeSOmbW4cU1VcEzlin71UoIYJ12","cv710LOB69Rvqa5tIGeLqXgcnID3","3TsKmeMdUNREuPKVIKitKewAvKF2","NgExUUS4X4Pkjv3f6tloXOq4Xxz1","8s7F4Ou6hDSD8fYYcLlbYaSaYQH3","y3XV7jyrQIQdT7WduBCKOj02VTn2","L2YtXpv4q5ebiRdbqxtixwPBDKb2","oMaxJzSwFZPmrVBr42cNHqKq2wv2","YEOw3w5UZxZ0JyP3Knepc4cuwCf1","AcmaPGjZUfXBoeCvv0GVCaP97sO2","RHIVlVxrE0ddV5CVEXX5VMje1qY2","JdOYTyMYOlTS3NLbcQbGNT1bo3E2","sjTeTDgjnTW28rVjwmP2MqLIqrT2","LblYXVhBcVTrzvX7MieINFFU4EE2","s32DeC6vyCh5ycO6nwgeD8ayflg2","lU5B1V1caKVokGnHEFfTiGnzbSo2","mUvScje9FAbOQNjqnrhIJC5Vc442","YNp1TJwqtQYUsoXV8ayEv1GpRJp1","HS7cksW5waUZ94Uqd4yfZdySZ9B2"],
+    TEST_UIDS: ["0ZcJfjM1RSOwqADvLEWW6YEtBxI2", "3jCAbdwPK6VVRGpd4fV4dnI6N0X2", "4c1Sv0FRpgWIzLHYH1ejmDO4xGH2", "AHvqGNNHuoWAKSsJsvJT1J7pKs43", "GXpa6uHklkfLQ43ZLpkV94Yjp7i2", "PbKxRuexfcbBPE6sq4HxhwQrYLz2", "TdjV76oHUAZh8mykcjxoIeWOQIi1", "dRBm9QuzGRNX4CqZPKaWA9etcy93", "g7qfL6LC6ZVWeIBLMMqZBv5e9kV2", "iIBCAyL0ZPgDW7WXh6v2lHmyuL12", "iYYhbrmjUkMIx61Ty5cclzQJSBe2", "jgiF2ddijFOGRLpWxyzE7VSjEy03", "pMOy1c5oytbW4wJIPMULo3V5sEe2", "uALv5QDFSAX4ZNK4IqHBxl5AjW12", "wUN0qR6kfQSovFW7lhnrzmR7MiG3", "xfV6smdFT8hYhOHh08C1B2qeNes2", "nWMZjEgtEedNO5esHivaI8eC8N02", "VqdZBxVSsKQHXRnQv3lrSwX5odc2", "xRDoBXQ80ST1wbR3L03poihdXC42", "gRqpn55khjR023Dl6xgPdLCNRsQ2", "jVB985gWYOXoLjBvtDI1yREDhoq2", "U6i66tMWpUPpjYp3CDlb4uU6SMh1", "V87IAHLDySS5j99ryDAdxlNwdHl2", "LmwYsuKmWMerXMW1NoJhJUoAo1B3", "rbreV5q6OgOn7cBRHtgVUrLbR6A3", "5pR8fSpqR8ggOb5Mt7zOqjW801O2", "JYAcOHiPS6VKuyfkbAx8TojRyko2", "HE12m2OUZkgIaIU5qzkKFw8RIMO2", "jDNThVFngBY4csWOFUYbX1RXmo03", "d65Ae4tUK0O6ho6sZV2mWmT61YW2", "q4X7bABNzBUdUXVlNtgzEhcG5S82", "cMTS5reLYCgI06JWKNr2GypstR12", "PzFVFhidejUAHQ46A6XTR51TTfy1", "8tmPP9zramSNf64l8pKqOv5EMv43", "zFeSOmbW4cU1VcEzlin71UoIYJ12", "cv710LOB69Rvqa5tIGeLqXgcnID3", "3TsKmeMdUNREuPKVIKitKewAvKF2", "NgExUUS4X4Pkjv3f6tloXOq4Xxz1", "8s7F4Ou6hDSD8fYYcLlbYaSaYQH3", "y3XV7jyrQIQdT7WduBCKOj02VTn2", "L2YtXpv4q5ebiRdbqxtixwPBDKb2", "oMaxJzSwFZPmrVBr42cNHqKq2wv2", "YEOw3w5UZxZ0JyP3Knepc4cuwCf1", "AcmaPGjZUfXBoeCvv0GVCaP97sO2", "RHIVlVxrE0ddV5CVEXX5VMje1qY2", "JdOYTyMYOlTS3NLbcQbGNT1bo3E2", "sjTeTDgjnTW28rVjwmP2MqLIqrT2", "LblYXVhBcVTrzvX7MieINFFU4EE2", "s32DeC6vyCh5ycO6nwgeD8ayflg2", "lU5B1V1caKVokGnHEFfTiGnzbSo2", "mUvScje9FAbOQNjqnrhIJC5Vc442", "YNp1TJwqtQYUsoXV8ayEv1GpRJp1", "HS7cksW5waUZ94Uqd4yfZdySZ9B2", "6BQXmicVMRdXtFbaLl7VfreFcYA2", "6x5tTk2q4qZZaUJrXtcjyCtRD172", "89FV31kH7JOrJClkUhp6aUhUQ9n1", "8XDxyihxrNMjx4Ss9EGj1eCWiVF3", "8aymfQ9OYIMqvNRkLigDA55yLj62", "AvZmyYJiiRZOR7F6MwB0OXyTqDB2", "AwWBPL5lwnhPc6WxIj0fQpHGBBE3", "DwOImOEWrNbSIpbVMt6HUWe4BV92", "E6o881xObNRKdRjqcL2yztXCYjl2", "IThoTpfwEZbbWusVU6erdem4B3Z2", "KQR2x4XmmJNgqdbvVNDercsrCLx2", "RGWMpmGwqJcFiqur3BEv5rut6Gk2", "RbN2iEI6BHhpEsLhhVXBR1jukMM2", "RtY128Gzx7ZUTbxKZ1yEPxQ6KtE3", "T17D12aee2hZS0yUOCt6geWS7L53", "TVzJA6TCFvWzZe3fve9WK5AWRX72", "TsoTtwomOAcWxshYHaIll7xFNpD2", "Wn9SD2PqjSYtZpSN1GGrcO1PV6v2", "XdVEQ0VsRHgq7q2zg2u6bfoo8EE3", "ZueqPXehCAYlch5Yie4sIJ54jZ03", "bvCLgFLSGVcVCwHRSc1FuBiV9X52", "ejYE3OBR6zZkCuFtS12qaZxgY7I2", "hqqHWxQrbAR4qgALTIJMuJfoflj2", "ipMXi7HlJzdZ3N06qoLAcMwHhSh1", "iyq5XrXJZZcRIfphS3WpR3fAU3d2", "jhjM99xy1IXnKXiyfoZwmHJSeN43", "knXbtlNQ0HRz9XhVM6TOiF2G1G43", "lqY4onDan2cPhnQGxLsqU5zUvp93", "m0Q2o1xpcbQ2NkOrnwogyUI6aLz1", "ncVKZU17T2PfCt5MBBnfchmrnwA2", "qRUqxOWbqxcQtP2B4r1dN9P1OfF2", "r1jHzH98S9ZFgDnqzJBmECBrm0b2", "wKBDdyAnKBQNB2UMdO2uFMfQkhn2", "x9vu0vLGDWYkJrm0UH1QzVXcPA63", "xkLaiElND6O1mIErqtfI3jbJ5i33", "yH4QpLWAoiPUTMKnM2HQ8vN5Ydj1", "z55GXGIS7oTl1VPzn6s9o9nazpL2"],
     TEST_POST_IDS: ["-P8qxomVWGPXZbJvPOuS", "bta1797314779347", "btnew1797314810180", "bdg1797315850552", "bdg21797315875425", "bshape1797315822393"],
     async cleanTestData() {
         const uids = app.TEST_UIDS || [];
