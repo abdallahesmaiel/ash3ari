@@ -1253,7 +1253,7 @@
     </div>
     <div class="container">
         <button class="edit-btn" onclick="app.openEditModal()"><i class="fas fa-user-pen"></i> تعديل بيانات الحساب</button>
-        <button class="edit-btn ghost" onclick="app.openStatusPrivacy()"><i class="fas fa-user-shield"></i> خصوصية الحالة: <strong id="statusPrivacyLabel">الأصدقاء</strong></button>
+        <button class="edit-btn ghost" onclick="app.openStatusPrivacy()"><i class="fas fa-shield-halved"></i> خصوصية الحالة: <strong id="statusPrivacyLabel">الأصدقاء</strong></button>
         <div class="profile-tiles">
             <button class="ptile on" data-ptab="poems" onclick="app.profileTab('poems')"><i class="fas fa-feather-alt"></i><strong id="tilePoems">0</strong><span>قصائدي</span></button>
             <button class="ptile" data-ptab="friends" onclick="app.profileTab('friends')"><i class="fas fa-user-plus"></i><strong id="tileFriends">0</strong><span>أصدقائي</span></button>
@@ -1427,14 +1427,14 @@
         <div class="sheet-grip"></div>
         <div class="sheet-title">إضافة جديدة</div>
         <button type="button" class="sheet-opt" onclick="app.pickAddMode('post')">
-            <span class="sheet-ico post"><i class="fas fa-pen"></i></span>
+            <span class="sheet-ico post"><i class="fas fa-pen-nib"></i></span>
             <span class="sheet-txt"><strong>إضافة منشور</strong><small>قصيدة أو خاطرة أو كلام</small></span>
-            <i class="fas fa-chevron-left sheet-arrow"></i>
+            <i class="fas fa-angle-left sheet-arrow"></i>
         </button>
         <button type="button" class="sheet-opt" onclick="app.pickAddMode('status')">
-            <span class="sheet-ico poem"><i class="fas fa-circle-plus"></i></span>
+            <span class="sheet-ico poem"><i class="fas fa-plus"></i></span>
             <span class="sheet-txt"><strong>إضافة حالة</strong><small>صورة أو كلام، وتختفي بعد 24 ساعة</small></span>
-            <i class="fas fa-chevron-left sheet-arrow"></i>
+            <i class="fas fa-angle-left sheet-arrow"></i>
         </button>
     </div>
 </div>
@@ -1489,8 +1489,8 @@
     <div class="sheet">
         <div class="sheet-grip"></div>
         <div class="sheet-title">مين يشوف حالاتك؟</div>
-        <button type="button" class="sheet-opt" data-priv="friends" onclick="app.setStatusPrivacy('friends')"><span class="sheet-ico"><i class="fas fa-user-group"></i></span><span class="sheet-txt"><strong>الأصدقاء</strong><small>أصدقاؤك بس (الافتراضي)</small></span><i class="fas fa-check priv-check"></i></button>
-        <button type="button" class="sheet-opt" data-priv="all" onclick="app.setStatusPrivacy('all')"><span class="sheet-ico"><i class="fas fa-globe"></i></span><span class="sheet-txt"><strong>الجميع</strong><small>أي حد داخل على المنصة</small></span><i class="fas fa-check priv-check"></i></button>
+        <button type="button" class="sheet-opt" data-priv="friends" onclick="app.setStatusPrivacy('friends')"><span class="sheet-ico"><i class="fas fa-user-plus"></i></span><span class="sheet-txt"><strong>الأصدقاء</strong><small>أصدقاؤك بس (الافتراضي)</small></span><i class="fas fa-check priv-check"></i></button>
+        <button type="button" class="sheet-opt" data-priv="all" onclick="app.setStatusPrivacy('all')"><span class="sheet-ico"><i class="fas fa-share-nodes"></i></span><span class="sheet-txt"><strong>الجميع</strong><small>أي حد داخل على المنصة</small></span><i class="fas fa-check priv-check"></i></button>
         <button type="button" class="sheet-opt" data-priv="me" onclick="app.setStatusPrivacy('me')"><span class="sheet-ico"><i class="fas fa-lock"></i></span><span class="sheet-txt"><strong>أنا فقط</strong><small>تتسجّل عندك ومحدش يشوفها</small></span><i class="fas fa-check priv-check"></i></button>
     </div>
 </div>
