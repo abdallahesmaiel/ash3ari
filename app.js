@@ -2800,7 +2800,7 @@ const app = {
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-16 u',
+    BUILD: '2026-12-16 v',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4979,11 +4979,13 @@ const app = {
         const hasText = !!String(m.text || '').trim();
         const pinned = !!(m.pinnedBy && m.pinnedBy[(app.currentUser || {}).uid]);
         const items = [];
-        items.push({ k: 'security', icon: 'fa-shield-halved', text: 'التحقق من رمز الأمان' });
-        items.push({ k: 'info', icon: 'fa-circle-info', text: 'معلومات' });
+        if (!m.deletedForAll) items.push({ k: 'reply', icon: 'fa-reply', text: 'رد' });
+        if (!m.deletedForAll) items.push({ k: 'fwd', icon: 'fa-share', text: 'إعادة توجيه' });
         if (hasText && !m.deletedForAll) items.push({ k: 'copy', icon: 'fa-copy', text: 'نسخ' });
         items.push({ k: 'pin', icon: 'fa-thumbtack', text: pinned ? 'إلغاء التثبيت' : 'تثبيت' });
+        items.push({ k: 'info', icon: 'fa-circle-info', text: 'معلومات' });
         if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
+        items.push({ k: 'del', icon: 'fa-trash-can', text: 'حذف', danger: true });
         sheet.innerHTML = app.msgReactRowHtml(id) + items.map(it => '<button onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
         ov.classList.add('show');
         app.ovPush('chatmenu');
