@@ -3479,7 +3479,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a76',
+    BUILD: '2026-12-17 a77',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -5758,10 +5758,24 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             const t = e.touches ? e.touches[0] : e;
             startX = t.clientX; startY = t.clientY;
             clear();
+            // دبل تاب على الرسالة = تفاعل بالقلب زي واتساب (ونفس القلب تاني بيشيله)
+            const mid = bubble.getAttribute('data-mid');
+            const now = Date.now();
+            if (app._lastTapMid === mid && now - (app._lastTapAt || 0) < 320) {
+                app._lastTapMid = null; app._lastTapAt = 0;
+                if (navigator.vibrate) { try { navigator.vibrate(14); } catch (err) {} }
+                app.reactToMsg(mid, '❤️');
+                return;
+            }
+            app._lastTapMid = mid; app._lastTapAt = now;
             timer = setTimeout(() => {
                 timer = null;
                 if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) {} }
-                app.selectMsg(bubble.getAttribute('data-mid'));
+                const mid = bubble.getAttribute('data-mid');
+                // ضغطة طويلة زي واتساب: شريط التفاعل فوق وقايمة الرسالة تحته
+                app.selectMsg(mid);
+                if (!app._selMsg) return;
+                app.msgMenuForSelected();
             }, 450);
         };
         const move = (e) => {
@@ -5935,7 +5949,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         items.push({ k: 'info', icon: 'fa-circle-info', text: 'معلومات' });
         if (mine && fresh && hasText && !m.deletedForAll) items.push({ k: 'edit', icon: 'fa-pen-nib', text: 'تعديل' });
         items.push({ k: 'del', icon: 'fa-trash-can', text: 'حذف', danger: true });
-        sheet.innerHTML = items.map(it => '<button onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
+        sheet.innerHTML = app.msgReactRowHtml(id) + items.map(it => '<button onclick="app.msgAction(\'' + it.k + '\', \'' + id + '\')"><i class="fas ' + it.icon + '"></i> ' + it.text + '</button>').join('');
         app.msgSheetOpen();
         app.ovPush('chatmenu');
     },
@@ -6737,11 +6751,21 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             act.title = hasText ? 'إرسال' : 'رسالة صوتية';
         }
         app.markTyping();    },
+    // زرار الإيموجي في الشات: بيفتح اللوحة والكيبورد بيقفل، والزرار نفسه بيتحول لكيبورد.
+    // الضغط عليه تاني وهو كيبورد بيقفل اللوحة ويرجّع الكيبورد.
     toggleEmoji() {
-        // نفس لوحة التفاعل بالظبط، بس بتكتب في صندوق الرسالة
         const el = document.getElementById('emojiPanel');
-        if (el && el.classList.contains('show') && app._emojiMode === 'insert') { app.closeEmojiPanel(); return; }
+        const open = !!(el && el.classList.contains('show') && app._emojiMode === 'insert');
+        if (open) { app.closeEmojiPanel(true); return; }
         app.openEmojiPanel('insert');
+    },
+    EMOJI_BTN_ICON: '<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm-3.5-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM12 17.5c2.3 0 4.2-1.4 4.9-3.5H7.1c.7 2.1 2.6 3.5 4.9 3.5z"/></svg>',
+    KEYBOARD_BTN_ICON: '<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zM11 8h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 5H5v-2h2v2zm0-3H5v-2h2v2zm0-3H5V8h2v2zm9 6h-6v-2h6v2zm0-3h-2v-2h2v2zm0-3h-2V8h2v2zm3 6h-2v-2h2v2zm0-3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>',
+    setEmojiBtnMode(mode) {
+        const btn = document.getElementById('chatEmojiBtn');
+        if (!btn) return;
+        btn.innerHTML = mode === 'keyboard' ? app.KEYBOARD_BTN_ICON : app.EMOJI_BTN_ICON;
+        btn.title = mode === 'keyboard' ? 'الكيبورد' : 'إيموجي';
     },
     // ===== لوحة الإيموجي الكاملة (أقسام + الأخيرة) =====
     EMOJI_RECENT_KEY: 'ash3ari_emoji_recent',
@@ -6775,6 +6799,12 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     async openEmojiPanel(mode, msgId) {
         app._emojiMode = mode || 'insert';
         app._emojiMsg = msgId || null;
+        if (app._emojiMode === 'insert') {
+            // اللوحة والكيبورد مش بيتفتحوا مع بعض: نقفل الكيبورد الأول
+            const inp = document.getElementById('chatInput');
+            if (inp && document.activeElement === inp) inp.blur();
+            app.setEmojiBtnMode('keyboard');
+        }
         const el = app.emojiPanelEl();
         el.innerHTML = '<div class="ep-load">بجهّز الإيموجي...</div>';
         el.classList.add('show');
@@ -6797,9 +6827,14 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             document.addEventListener('pointerdown', app._emojiOutside, true);
         }, 250);
     },
-    closeEmojiPanel() {
+    closeEmojiPanel(focusInput) {
         const el = document.getElementById('emojiPanel');
         if (el) el.classList.remove('show');
+        app.setEmojiBtnMode('emoji');
+        if (focusInput) {
+            const inp = document.getElementById('chatInput');
+            if (inp) { try { inp.focus(); } catch (e) {} }
+        }
         if (app._emojiOutside) { document.removeEventListener('pointerdown', app._emojiOutside, true); app._emojiOutside = null; }
         const wasReact = app._emojiMode === 'react';
         app._emojiMode = null;
@@ -6866,7 +6901,9 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const pos = start + e.length;
         try { input.setSelectionRange(pos, pos); } catch (err) {}
         app.chatInputChanged();
-        input.focus();
+        // اللوحة مفتوحة؟ منفتحش الكيبورد فوقها — اللوحة تفضل زي واتساب
+        const panel = document.getElementById('emojiPanel');
+        if (!(panel && panel.classList.contains('show'))) input.focus();
     },
     toggleVoice() {
         if (app._rec && app._rec.state === 'recording') { app.stopVoice(true); return; }
