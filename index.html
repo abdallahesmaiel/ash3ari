@@ -557,6 +557,15 @@
         .msg .mreply b { display: block; font-size: 11px; opacity: .85; margin-bottom: 1px; }
         .msg .mreply[data-reply-to] { cursor: pointer; }
         .msg .mreply[data-reply-to]:active { opacity: .72; }
+        /* التفاعل تحت الفقاعة من برّه زي واتساب، وعلى نفس ناحية الرسالة */
+        .msg-wrap { display: flex; flex-direction: column; max-width: 100%; }
+        .msg-wrap.me { align-self: flex-end; align-items: flex-end; }
+        .msg-wrap.them { align-self: flex-start; align-items: flex-start; }
+        .msg-wrap .msg { max-width: 100%; }
+        .msg-wrap.has-react .msg { margin-bottom: 2px; }
+        .msg-wrap.has-react { margin-bottom: 8px; }
+        .mreact-out { position: relative; z-index: 2; margin-top: -7px; margin-right: 10px; margin-left: 10px; display: inline-flex; align-items: center; gap: 3px; background: #fff; border: 1px solid #efe6da; border-radius: 999px; padding: 0 8px; font-size: 12.5px; line-height: 1.7; box-shadow: 0 1px 2px rgba(0,0,0,.07); }
+        .mreact-out b { font-size: 10.5px; font-weight: 700; color: #6b6257; }
         .msg { position: relative; }
         .msg.flash::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: rgba(139,69,19,.20); animation: msgflash 1.7s ease-out; }
         .msg.me.flash::after { background: rgba(255,255,255,.42); }
@@ -1803,7 +1812,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
-<script src="app.js?v=20261217a79" defer></script>
+<script src="app.js?v=20261217a80" defer></script>
 <script>
 /* شاشة الدخول تظهر فوراً لو مفيش جلسة محفوظة، من غير ما نستنى تحميل app.js */
 (function () {

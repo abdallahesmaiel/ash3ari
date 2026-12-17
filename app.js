@@ -3479,7 +3479,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a79',
+    BUILD: '2026-12-17 a80',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -6390,11 +6390,13 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             }
             if (m.deletedForAll) { who = ''; body = '<span class="mdeleted">تم حذف هذه الرسالة</span>'; }
             if (m.forwarded && !m.deletedForAll) body = '<span class="mfwd"><i class="fas fa-share"></i> تمت إعادة التوجيه</span>' + body;
+            // التفاعل بيتحط تحت الفقاعة من برّه، مش جواها (زي واتساب)
+            let reactHtml = '';
             if (m.reactions && !m.deletedForAll) {
                 const emo = {};
                 Object.keys(m.reactions).forEach(k => { const e = m.reactions[k]; if (e) emo[e] = (emo[e] || 0) + 1; });
                 const keys = Object.keys(emo);
-                if (keys.length) body += '<span class="mreact">' + keys.slice(0, 4).map(e => '<span>' + e + (emo[e] > 1 ? '<b>' + emo[e] + '</b>' : '') + '</span>').join('') + '</span>';
+                if (keys.length) reactHtml = '<span class="mreact-out">' + keys.slice(0, 4).map(e => '<span>' + e + (emo[e] > 1 ? '<b>' + emo[e] + '</b>' : '') + '</span>').join('') + '</span>';
             }
             if (m.pinnedBy && Object.keys(m.pinnedBy).length && !m.deletedForAll) body = '<span class="mpin" title="مثبتة"><i class="fas fa-thumbtack"></i></span>' + body;
             if (m.replyTo && !m.deletedForAll) {
@@ -6416,8 +6418,10 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 else label = d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
                 daySep = '<div class="chat-day">' + app.escapeHtml(label) + '</div>';
             }
-            return daySep + '<div class="msg ' + (mine ? 'me' : 'them') + (m.deletedForAll ? ' deleted' : '') + (isMedia ? ' media' : '') + (m.pending ? ' pending' : '') + '" data-mid="' + m.id + '">' + who + body +
-                '<span class="mt">' + (m.editedAt ? '<span class="medited">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span><i class="mtail"></i></div>';
+            return daySep + '<div class="msg-wrap ' + (mine ? 'me' : 'them') + (reactHtml ? ' has-react' : '') + '">' +
+                '<div class="msg ' + (mine ? 'me' : 'them') + (m.deletedForAll ? ' deleted' : '') + (isMedia ? ' media' : '') + (m.pending ? ' pending' : '') + '" data-mid="' + m.id + '">' + who + body +
+                '<span class="mt">' + (m.editedAt ? '<span class="medited">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span><i class="mtail"></i></div>' +
+                reactHtml + '</div>';
         }).join('');
         if (scroller) { if (nearBottom) app.scrollChatBottom(); else scroller.scrollTop = keepTop; }
         app.paintChatPin(rows);
