@@ -473,7 +473,7 @@ const app = {
         // الدردشة فل سكرين زي واتساب: شريط الموقع بيختفي ويفضل هيدر المحادثة بس
         const topBar = document.getElementById('mainTopBar');
         if (topBar) topBar.style.display = (page === 'chat' || !app.currentUser) ? 'none' : 'flex';
-        if (page === 'chat') { app.layoutChat(); setTimeout(app.layoutChat, 120); }
+        if (page === 'chat') { app.ensureChatLayoutCss(); app.layoutChat(); setTimeout(app.layoutChat, 120); }
         else document.body.style.overflow = '';
         
         document.querySelectorAll('.bottom-nav .nav-item').forEach(n => n.classList.remove('active'));
@@ -544,6 +544,23 @@ const app = {
     showSuccess(msg) { document.getElementById('successText').textContent = msg; document.getElementById('alertSuccess').classList.add('show'); },
     hideAlerts() { document.getElementById('alertError').classList.remove('show'); document.getElementById('alertSuccess').classList.remove('show'); },
 
+    // ستايل فقاعات الشات الجديد (التفاعل تحت الفقاعة) بيتحقن من الكود كمان،
+    // عشان لو المتصفح عنده نسخة قديمة من index.html الشات مايبقاش مكسور
+    ensureChatLayoutCss() {
+        if (document.getElementById('chatLayoutCss')) return;
+        const css = '.msg-wrap{display:flex;flex-direction:column;max-width:100%;}' +
+            '.msg-wrap.me{align-self:flex-end;align-items:flex-end;}' +
+            '.msg-wrap.them{align-self:flex-start;align-items:flex-start;}' +
+            '.msg-wrap .msg{max-width:100%;}' +
+            '.msg-wrap.has-react .msg{margin-bottom:2px;}' +
+            '.msg-wrap.has-react{margin-bottom:8px;}' +
+            '.mreact-out{position:relative;z-index:2;margin-top:-7px;margin-right:10px;margin-left:10px;display:inline-flex;align-items:center;gap:3px;background:#fff;border:1px solid #efe6da;border-radius:999px;padding:0 8px;font-size:12.5px;line-height:1.7;box-shadow:0 1px 2px rgba(0,0,0,.07);}' +
+            '.mreact-out b{font-size:10.5px;font-weight:700;color:#6b6257;}';
+        const st = document.createElement('style');
+        st.id = 'chatLayoutCss';
+        st.textContent = css;
+        document.head.appendChild(st);
+    },
     bootSplash(on) {
         const el = document.getElementById('bootSplash');
         if (el) el.style.display = on ? 'flex' : 'none';
@@ -3479,7 +3496,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a80',
+    BUILD: '2026-12-17 a81',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
