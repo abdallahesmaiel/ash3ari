@@ -68,6 +68,7 @@ const app = {
         let homeYSave = 0;
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible' && app.currentUser) { try { app.ensurePushFresh(); } catch (e) {} }
+            if (document.visibilityState === 'visible' && app.currentUser) { try { app.checkForUpdate(); } catch (e) {} }
         });
         window.addEventListener('scroll', () => {
             if (app._currentPage !== 'home') return;
@@ -107,14 +108,17 @@ const app = {
         // زر الرجوع في الموبايل يرجع للصفحة السابقة داخل التطبيق
         window.addEventListener('popstate', (e) => {
             if (!app.currentUser) return;
-            if (app._ovSkip) { app._ovSkip = false; return; }
+            // علامة «الرجوع ده بتاعنا» لازم تكون لسه طازة. لو قعدت شغالة، بناكل ضغطة رجوع
+            // حقيقية واللي بعدها بيطلع من الموقع
+            if (app._ovSkip && Date.now() - (app._ovSkipAt || 0) < 800) { app._ovSkip = false; return; }
+            app._ovSkip = false;
             // نفس الترتيب في كل مرة، وأي طبقة اتقفلت بنرجّع حالة للتاريخ
             // عشان الضغطة اللي بعدها تلاقي طبقة تانية تقفلها
             const closedKind = app.handleBack();
             if (closedKind) {
                 // الطبقات اللي بتحجز سجل تاريخ (ovPush) أو اللي بتتنقل لصفحة بتحجز سجل بنفسها،
                 // فمش بنزوّد سجل جديد — غير كده زرار الرجوع كان بيلف في مكانه ومش بيخرج من الصفحة
-                if (closedKind === 'sel' || closedKind === 'sheet') {
+                if (closedKind === 'sel' || closedKind === 'sheet' || closedKind === 'page') {
                     try { history.pushState({ page: app._currentPage }, '', '#' + app._currentPage); } catch (err) {}
                 }
                 return;
@@ -152,6 +156,11 @@ const app = {
             const page = (e.state && e.state.page) || (location.hash || '').replace('#', '') || 'home';
             // لو السجل خلص وإحنا جوه محادثة: الرجوع ينزل لقايمة الرسايل بدل ما يقفل الموقع
             if (app._currentPage === 'chat' && (page === 'chat' || !e.state)) { app.navigate('chats', true); return; }
+            // خطوة سجل قديمة بتاعة محادثة: ممنوع تفتح شاشة محادثة فاضية بعد ما خرجنا منها
+            if (page === 'chat' && app._currentPage !== 'chat') {
+                try { history.pushState({ page: app._currentPage }, '', '#' + app._currentPage); } catch (err) {}
+                return;
+            }
             if (document.getElementById('page-' + page)) app.navigate(page, true);
         });
 
@@ -488,6 +497,7 @@ const app = {
 
         // كل انتقال يبدأ من أول الصفحة. الرجوع بالزر للرئيسية بس هو اللي بيرجّعه لمكانه القديم.
         app._currentPage = page;
+        if (page !== 'chat') app._chatGuardOn = false;
         if (page === 'home' && fromHistory) {
             // بنأجل الرجوع لمكانه لحد ما القصايد تترسم تاني، وإلا الصفحة لسه قصيرة والمكان بيضيع
             app._pendingRestore = app._homeScroll || 0;
@@ -708,6 +718,26 @@ const app = {
         app.startFeedWatch();
         app.bindReactionBoxes();
         app.setPasswordFields('off');
+        app.checkForUpdate();
+    },
+    // النسخة اللي شغالة في التاب مقابل النسخة اللي على السيرفر: لو السيرفر أحدث بنعمل
+    // تحديث واحد بس، عشان التاب القديم ما يفضلش شغال بكود قديم. حماية من اللوب:
+    // تحديث واحد لكل نسخة، والشرط إن نسخة السيرفر أحدث فعلاً
+    checkForUpdate() {
+        try {
+            const running = String(app.BUILD || '');
+            const num = s => { const m = String(s).match(/a(\d+)/); return m ? +m[1] : 0; };
+            fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+                .then(r => r.ok ? r.json() : null)
+                .then(v => {
+                    const srv = String((v || {}).build || '');
+                    if (!srv || !running || num(srv) <= num(running)) return;
+                    if (sessionStorage.getItem('ash3ariUpd') === srv) return;
+                    sessionStorage.setItem('ash3ariUpd', srv);
+                    location.reload();
+                })
+                .catch(() => {});
+        } catch (e) {}
     },
 
     // كل اللي بيتخزن على الجهاز وبيخص الحساب: بيتشال عند الخروج، عشان الحساب التاني ما يورثوش
@@ -3498,7 +3528,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a82',
+    BUILD: '2026-12-17 a83',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -5772,21 +5802,28 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         let timer = null, startX = 0, startY = 0;
         const clear = () => { if (timer) { clearTimeout(timer); timer = null; } };
         const begin = (e) => {
+            const isTouch = !!e.touches;
+            if (isTouch) app._lpTouchAt = Date.now();
+            // كروم على الموبايل بيبعت أحداث ماوس زيادة بعد كل لمسة (مش لمسة تانية).
+            // لما خدناها بجد، الضغطة العادية كانت بتتحسب ضغطة طويلة وقايمة الرسالة
+            // كانت بتفتح لوحدها، والدبل تاب كان بيتحسب من لمسة واحدة
+            else if (Date.now() - (app._lpTouchAt || 0) < 1500) return;
             const bubble = e.target && e.target.closest ? e.target.closest('.msg') : null;
             if (!bubble) return;
+            if (isTouch && e.touches.length !== 1) return;
             const t = e.touches ? e.touches[0] : e;
             startX = t.clientX; startY = t.clientY;
             clear();
             // دبل تاب على الرسالة = تفاعل بالقلب زي واتساب (ونفس القلب تاني بيشيله)
             const mid = bubble.getAttribute('data-mid');
             const now = Date.now();
-            if (app._lastTapMid === mid && now - (app._lastTapAt || 0) < 320) {
+            if (isTouch && app._lastTapMid === mid && now - (app._lastTapAt || 0) < 320) {
                 app._lastTapMid = null; app._lastTapAt = 0;
                 if (navigator.vibrate) { try { navigator.vibrate(14); } catch (err) {} }
                 app.reactToMsg(mid, '❤️');
                 return;
             }
-            app._lastTapMid = mid; app._lastTapAt = now;
+            if (isTouch) { app._lastTapMid = mid; app._lastTapAt = now; }
             timer = setTimeout(() => {
                 timer = null;
                 if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) {} }
@@ -5795,7 +5832,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 app.selectMsg(mid);
                 if (!app._selMsg) return;
                 app.msgMenuForSelected();
-            }, 450);
+            }, 500);
         };
         const move = (e) => {
             const t = e.touches ? e.touches[0] : e;
@@ -5874,6 +5911,13 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     ensureChatHistory() {
         try {
             if (location.hash !== '#chat') history.pushState({ page: 'chat' }, '', '#chat');
+            // خطوة سجل احتياطية فوق المحادثة: أول ضغطة رجوع بتاخدها وإحنا لسه جوه الموقع.
+            // من غيرها، لو المحادثة كانت أول خطوة في السجل (فتح من إشعار أو لينك)،
+            // الرجوع بيخرج من الموقع على طول
+            if (!app._chatGuardOn) {
+                app._chatGuardOn = true;
+                history.pushState({ page: 'chat', guard: true }, '', '#chat');
+            }
         } catch (e) {}
     },
     clearMsgSel() {        app._selMsg = null;
@@ -7322,6 +7366,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         delete (app._ovNoHist || {})[id];
         if (app._ovFromHistory) return;
         app._ovSkip = true;
+        app._ovSkipAt = Date.now();
         try { history.back(); } catch (e) { app._ovSkip = false; }
     },
     closeOverlayById(id) {
