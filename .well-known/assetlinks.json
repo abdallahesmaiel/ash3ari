@@ -4,12 +4,13 @@
     "namespace": "android_app",
     "package_name": "com.ash3ari.app",
     "sha256_cert_fingerprints": ["5F:50:25:6D:07:D9:F8:B2:9A:58:08:52:CD:7B:01:5D:01:27:03:EB:28:3B:C1:43:B0:5C:3F:AB:47:CA:CC:86"]
-  },
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "com.ash3ari.mobile",
-      "sha256_cert_fingerprints": ["6E:5B:02:A5:82:C8:52:E8:4C:AE:7C:92:7C:EB:9B:49:40:CF:3F:34:06:2C:D0:24:E0:9A:E3:98:27:56:2B:45"]
-    }
-  }]
+  }
+},
+{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.ash3ari.mobile",
+    "sha256_cert_fingerprints": ["6E:5B:02:A5:82:C8:52:E8:4C:AE:7C:92:7C:EB:9B:49:40:CF:3F:34:06:2C:D0:24:E0:9A:E3:98:27:56:2B:45"]
+  }
+}]
