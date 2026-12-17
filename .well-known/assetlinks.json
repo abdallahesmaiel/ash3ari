@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.ash3ari.app",
+    "sha256_cert_fingerprints": ["5F:50:25:6D:07:D9:F8:B2:9A:58:08:52:CD:7B:01:5D:01:27:03:EB:28:3B:C1:43:B0:5C:3F:AB:47:CA:CC:86"]
+  }
+}]
