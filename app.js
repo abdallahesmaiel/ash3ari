@@ -66,6 +66,9 @@ const app = {
 
         // مكان الوقوف في الفيد بيتحفظ، عشان الريفريش ما يرجّعوش لأول الصفحة
         let homeYSave = 0;
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && app.currentUser) { try { app.ensurePushFresh(); } catch (e) {} }
+        });
         window.addEventListener('scroll', () => {
             if (app._currentPage !== 'home') return;
             const now = Date.now();
@@ -194,6 +197,9 @@ const app = {
                 } catch (e) {}
                 await app.loadCurrentUser(user);
                 app.saveDeviceUid(user.uid);
+                // تأكيد اشتراك الإشعارات عند كل دخول: الخروج بيمسح اشتراك الحساب القديم،
+                // ولو الاشتراك ما اتحفظش تاني، الإشعارات كلها بتقف (رسايل وتفاعلات وتعليقات)
+                setTimeout(() => { try { app.ensurePushFresh(); } catch (e) {} }, 1500);
                 app.showMainUI();
                 app.listenToUnreadNotificationsCount();
                 app.listenToAdminAlerts();
@@ -3288,10 +3294,20 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     async renderPushCard() {
         const box = document.getElementById('pushCard');
         if (!box || !app.currentUser) return;
+        // لو آخر إشعار حاولنا نبعته فشل، بنقول السبب هنا بدل ما يضيع
+        app._pushDiag = (function () {
+            const l = app._lastPush;
+            if (!l) return '';
+            if (l.error) return 'آخر محاولة إشعار: خطأ في الاتصال (' + l.error + ')';
+            const r = l.result || {};
+            if (r.sent > 0) return '';
+            return 'آخر محاولة إشعار مابعتتش: كود ' + l.status + (r.error ? ' — ' + r.error : (r.reason ? ' — ' + r.reason : ''));
+        })();
         const state = await app.pushState();
         if (state === 'unsupported') { box.innerHTML = ''; return; }
         if (state === 'on') {
             box.innerHTML = '<div class="push-card on"><i class="fas fa-bell"></i><div><strong>إشعارات الموبايل مفعّلة</strong><span>هيوصلك إشعار على الجهاز ده لما حد يتفاعل مع قصايدك.</span></div><button onclick="app.testPush()">جرّب</button><button onclick="app.disablePush()">إيقاف</button></div>';
+            if (app._pushDiag) box.innerHTML += '<div class="push-card" style="margin-top:8px"><i class="fas fa-triangle-exclamation"></i><div><strong>تشخيص الإشعارات</strong><span>' + app.escapeHtml(app._pushDiag) + '</span></div></div>';
         } else if (state === 'denied') {
             box.innerHTML = '<div class="push-card"><i class="fas fa-bell-slash"></i><div><strong>الإشعارات متوقفة من إعدادات المتصفح</strong><span>افتح إعدادات الموقع في كروم واسمح بالإشعارات، وبعدها ارجع هنا.</span></div></div>';
         } else {
@@ -3310,12 +3326,17 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             const list = Object.keys(subs).map(k => subs[k]).filter(s => s && s.endpoint && s.keys);
             if (!list.length) return;
             const token = await auth.currentUser.getIdToken();
-            await fetch('https://ash3ari.vercel.app/api/push', {
+            const r = await fetch('https://ash3ari.vercel.app/api/push', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
                 body: JSON.stringify({ toUid: toUid, notificationId: payload.notificationId, title: payload.title || 'أشعاري', body: payload.body || '', url: payload.url || './index.html#notifications', subscriptions: list })
             });
-        } catch (e) {}
+            const j = await r.json().catch(() => ({}));
+            app._lastPush = { at: Date.now(), to: toUid, status: r.status, result: j };
+            if (!j || !j.sent) { try { console.warn('push not sent', toUid, r.status, j); } catch (e) {} }
+        } catch (e) {
+            app._lastPush = { at: Date.now(), to: toUid, error: String(e && e.message || e) };
+        }
     },
 
     changePhoto() { document.getElementById('editImage').click(); document.getElementById('editImage').onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) app.openCrop(f); }; },
@@ -3458,7 +3479,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a74',
+    BUILD: '2026-12-17 a76',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
