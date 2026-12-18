@@ -354,7 +354,8 @@ const app = {
             const idToken = await auth.currentUser.getIdToken();
             const signRes = await fetch('https://ash3ari.vercel.app/api/sign-upload', {
                 method: 'POST',
-                headers: { Authorization: 'Bearer ' + idToken }
+                headers: { Authorization: 'Bearer ' + idToken, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ kind: 'image', bytes: blob.size })
             });
             if (!signRes.ok) return null;
             const sign = await signRes.json();
@@ -380,7 +381,8 @@ const app = {
             const idToken = await auth.currentUser.getIdToken();
             const signRes = await fetch('https://ash3ari.vercel.app/api/sign-upload', {
                 method: 'POST',
-                headers: { Authorization: 'Bearer ' + idToken }
+                headers: { Authorization: 'Bearer ' + idToken, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ kind: 'video', bytes: blob.size })
             });
             if (!signRes.ok) return null;
             const sign = await signRes.json();
@@ -3528,7 +3530,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-17 a83',
+    BUILD: '2026-12-18 a84',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -4614,12 +4616,13 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     // مش من أول الملف. الجلسة بتتحدد بـ X-Unique-Upload-Id، وكل جزء بيتبعت
     // بـ Content-Range، والمتصفح مسموح له يبعت الهيدرين دول مباشرة.
     statusUpChunkSize() { return 6 * 1024 * 1024 + 262144; },
-    async statusUploadSign() {
+    async statusUploadSign(kind, bytes) {
         try {
             const idToken = await auth.currentUser.getIdToken();
             const r = await fetch('https://ash3ari.vercel.app/api/sign-upload', {
                 method: 'POST',
-                headers: { Authorization: 'Bearer ' + idToken }
+                headers: { Authorization: 'Bearer ' + idToken, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ kind: kind || 'video', bytes: Number(bytes) || 0 })
             });
             if (!r.ok) return null;
             const j = await r.json();
@@ -4675,13 +4678,13 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const CH = app.statusUpChunkSize();
         const total = blob.size;
         const st = app.statusUpState(app._stFileKey || ('st-' + total), total);
-        let sign = await app.statusUploadSign();
+        let sign = await app.statusUploadSign('video', total);
         if (!sign) return { error: { status: 0, message: 'توقيع الرفع مارجعش من السيرفر' } };
         let signAt = Date.now();
         let restarted = 0;
         while (st.offset < total) {
             if (Date.now() - signAt > 45 * 60000) {
-                const s2 = await app.statusUploadSign();
+                const s2 = await app.statusUploadSign('video', total);
                 if (s2) { sign = s2; signAt = Date.now(); }
             }
             const r = await app.statusSendChunk(blob, st, sign, onProgress);
@@ -4697,7 +4700,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             st.fail = (st.fail || 0) + 1;
             app.statusDiag('الرفع', r.status || '', r.message || 'الشبكة قطعت الرفع');
             if (r.status === 401 || r.status === 403) {
-                const s2 = await app.statusUploadSign();
+                const s2 = await app.statusUploadSign('video', total);
                 if (s2) { sign = s2; signAt = Date.now(); }
             }
             if ((r.status === 400 || r.status === 413) && restarted < 1) {
@@ -5561,8 +5564,9 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     // عارض الصور والفيديو: بيفتح على الشاشة كلها وبيسحب بين صور المحادثة
     mediaList() {
         if (app._currentPage !== 'chat') return [];
+        const me = app.currentUser && app.currentUser.uid;
         const rows = Object.keys(app._chatRows || {}).sort().map(k => app._chatRows[k] || {});
-        return rows.filter(m => m && m.imageUrl && !m.deletedForAll).map(m => m.imageUrl);
+        return rows.filter(m => m && m.imageUrl && !m.deletedForAll && !(m.hiddenFor && m.hiddenFor[me])).map(m => m.imageUrl);
     },
     toggleMvMenu() {
         const m = document.getElementById('mvMenu');
@@ -5691,7 +5695,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     async uploadRaw(file) {
         try {
             const idToken = await auth.currentUser.getIdToken();
-            const signRes = await fetch('https://ash3ari.vercel.app/api/sign-upload', { method: 'POST', headers: { Authorization: 'Bearer ' + idToken } });
+            const signRes = await fetch('https://ash3ari.vercel.app/api/sign-upload', { method: 'POST', headers: { Authorization: 'Bearer ' + idToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'raw', bytes: file.size }) });
             if (!signRes.ok) return null;
             const sign = await signRes.json();
             const form = new FormData();
@@ -5799,7 +5803,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         app._chatLpBound = true;
         const box = document.getElementById('chatInner');
         if (!box) return;
-        let timer = null, startX = 0, startY = 0;
+        let timer = null, startX = 0, startY = 0, downAt = 0, moved = false, longFired = false, tapTimer = null, tapMid = null;
         const clear = () => { if (timer) { clearTimeout(timer); timer = null; } };
         const begin = (e) => {
             const isTouch = !!e.touches;
@@ -5814,6 +5818,8 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             const t = e.touches ? e.touches[0] : e;
             startX = t.clientX; startY = t.clientY;
             clear();
+            if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
+            longFired = false; moved = false; downAt = Date.now(); tapMid = bubble.getAttribute('data-mid');
             // دبل تاب على الرسالة = تفاعل بالقلب زي واتساب (ونفس القلب تاني بيشيله)
             const mid = bubble.getAttribute('data-mid');
             const now = Date.now();
@@ -5826,6 +5832,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             if (isTouch) { app._lastTapMid = mid; app._lastTapAt = now; }
             timer = setTimeout(() => {
                 timer = null;
+                longFired = true;
                 if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) {} }
                 const mid = bubble.getAttribute('data-mid');
                 // ضغطة طويلة زي واتساب: شريط التفاعل فوق وقايمة الرسالة تحته
@@ -5836,15 +5843,26 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         };
         const move = (e) => {
             const t = e.touches ? e.touches[0] : e;
-            if (Math.abs(t.clientX - startX) > 12 || Math.abs(t.clientY - startY) > 12) clear();
+            if (Math.abs(t.clientX - startX) > 12 || Math.abs(t.clientY - startY) > 12) { moved = true; clear(); }
         };
+        // دوسة واحدة سريعة من غير سحب: بعد مهلة قصيرة عشان الدبل تاب يلحق ياخدها قبله
+        const end = () => {
+            clear();
+            if (!longFired && !moved && tapMid && Date.now() - downAt < 450) {
+                const id = tapMid;
+                if (tapTimer) clearTimeout(tapTimer);
+                tapTimer = setTimeout(() => { tapTimer = null; app.tapMsg(id); }, 330);
+            }
+            tapMid = null;
+        };
+        const cancel = () => { clear(); if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; } tapMid = null; };
         box.addEventListener('touchstart', begin, { passive: true });        box.addEventListener('touchmove', move, { passive: true });
-        box.addEventListener('touchend', clear);
-        box.addEventListener('touchcancel', clear);
+        box.addEventListener('touchend', end);
+        box.addEventListener('touchcancel', cancel);
         box.addEventListener('mousedown', begin);
         box.addEventListener('mousemove', move);
-        box.addEventListener('mouseup', clear);
-        box.addEventListener('mouseleave', clear);
+        box.addEventListener('mouseup', end);
+        box.addEventListener('mouseleave', cancel);
         box.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.msg')) e.preventDefault(); });
         // الشريط العائم يفضل ملزوق بالرسالة لو المستخدم سكرول أو لف الموبايل
         const scroller = document.getElementById('chatMsgs');
@@ -6102,6 +6120,23 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             app.ovPop('msgmenu');
         }
         if (app._selMsg && app._currentPage === 'chat') app.showReactBar();
+    },
+    // النص قبل التعديل: بيتخزن في prevText مع كل تعديل
+    showPrevText(id) {
+        const m = (app._chatRows || {})[id];
+        if (!m || !m.editedAt) return;
+        const prev = String(m.prevText || '').trim();
+        if (!prev) {
+            app.showCustomPopup('success', 'قبل التعديل', 'النسخة القديمة مش محفوظة للرسالة دي.');
+            return;
+        }
+        app.showCustomPopup('success', 'قبل التعديل', prev);
+    },
+    // دوسة واحدة على رسالة: لو معدّلة بتوريك النص القديم، وغير كده مفيش حاجة بتحصل
+    tapMsg(id) {
+        const m = (app._chatRows || {})[id];
+        if (!m || !m.editedAt) return;
+        app.showPrevText(id);
     },
     msgReactRowHtml(id) {
         const m = (app._chatRows || {})[id] || {};
@@ -6419,7 +6454,8 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const vanishBefore = vanishSec ? (Date.now() - vanishSec * 1000) : 0;
         if (clearedAt) rows = rows.filter(m => Number(m.createdAt || 0) > clearedAt);
         const hiddenForMe = ((app._chatIndex || {})[app._chatCid] || {}).hiddenMsgs || {};
-        rows = rows.filter(m => !hiddenForMe[m.id]);
+        // hiddenFor: إخفاء الرسالة لحساب واحد بس، والتطبيق بيكتبها على الرسالة نفسها
+        rows = rows.filter(m => !hiddenForMe[m.id] && !(m.hiddenFor && m.hiddenFor[me]));
         // الرسائل ذاتية الاختفاء: الأقدم من المدة المختارة مش بتتعرض
         if (vanishBefore) rows = rows.filter(m => Number(m.createdAt || 0) >= vanishBefore);
         if (!rows.length) { box.innerHTML = '<div class="chat-empty">لسه مفيش رسائل هنا. اكتب أول رسالة.</div>'; return; }
@@ -6483,7 +6519,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             }
             return daySep + '<div class="msg-wrap ' + (mine ? 'me' : 'them') + (reactHtml ? ' has-react' : '') + '">' +
                 '<div class="msg ' + (mine ? 'me' : 'them') + (m.deletedForAll ? ' deleted' : '') + (isMedia ? ' media' : '') + (m.pending ? ' pending' : '') + '" data-mid="' + m.id + '">' + who + body +
-                '<span class="mt">' + (m.editedAt ? '<span class="medited">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span><i class="mtail"></i></div>' +
+                '<span class="mt">' + (m.editedAt ? '<span class="medited" onclick="event.stopPropagation();app.showPrevText(\'' + m.id + '\')">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span><i class="mtail"></i></div>' +
                 reactHtml + '</div>';
         }).join('');
         if (scroller) { if (nearBottom) app.scrollChatBottom(); else scroller.scrollTop = keepTop; }
