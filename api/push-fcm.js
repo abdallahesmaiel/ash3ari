@@ -141,6 +141,16 @@ module.exports = async (req, res) => {
 
   if (!process.env.FIREBASE_WEB_API_KEY) return res.status(503).json({ error: 'not_configured', missing: 'FIREBASE_WEB_API_KEY' });
 
+  // حساب الخدمة بيتفحص قبل التوكن عمداً: عشان طلب من غير توكن يبان منه
+  // هل الإعداد موجود ومقروء ولا لأ، من غير ما حد يعمل حساب ولا يبعت رسالة
+  const sa = serviceAccount();
+  if (!sa) {
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+    return res.status(503).json(raw
+      ? { error: 'service_account_failed', detail: 'bad_json' }
+      : { error: 'not_configured', missing: 'FIREBASE_SERVICE_ACCOUNT' });
+  }
+
   const auth = req.headers.authorization || '';
   const idToken = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   if (!idToken) return res.status(401).json({ error: 'no_token' });
@@ -177,9 +187,6 @@ module.exports = async (req, res) => {
       data[k] = String(v).slice(0, MAX_DATA_LEN);
     });
   }
-
-  const sa = serviceAccount();
-  if (!sa) return res.status(503).json({ error: 'not_configured', missing: 'FIREBASE_SERVICE_ACCOUNT' });
 
   let access;
   try { access = await accessToken(sa); }
