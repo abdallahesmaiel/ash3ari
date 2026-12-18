@@ -3350,9 +3350,16 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             const l = app._lastPush;
             if (!l) return '';
             if (l.error) return 'آخر محاولة إشعار: خطأ في الاتصال (' + l.error + ')';
-            const r = l.result || {};
-            if (r.sent > 0) return '';
-            return 'آخر محاولة إشعار مابعتتش: كود ' + l.status + (r.error ? ' — ' + r.error : (r.reason ? ' — ' + r.reason : ''));
+            const w = l.web || {}, f = l.fcm || {};
+            const rw = w.result || {}, rf = f.result || {};
+            if ((rw.sent || 0) + (rf.sent || 0) > 0) return '';
+            const parts = [];
+            if (w.error) parts.push('متصفح: ' + w.error);
+            else if (w.status) parts.push('متصفح ' + w.status + (rw.error ? ' (' + rw.error + ')' : (rw.reason ? ' (' + rw.reason + ')' : '')));
+            if (f.error) parts.push('تطبيق: ' + f.error);
+            else if (f.status) parts.push('تطبيق ' + f.status + (rf.error ? ' (' + rf.error + ')' : (rf.reason ? ' (' + rf.reason + ')' : '')));
+            if (!parts.length) return '';
+            return 'آخر محاولة إشعار مابعتتش: ' + parts.join(' — ');
         })();
         const state = await app.pushState();
         if (state === 'unsupported') { box.innerHTML = ''; return; }
@@ -3365,29 +3372,48 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             box.innerHTML = '<div class="push-card"><i class="fas fa-bell"></i><div><strong>فعّل إشعارات الموبايل</strong><span>دوسة واحدة، وهيوصلك إشعار على الجهاز لما حد يعلّق أو يتفاعل مع قصايدك.</span></div><button onclick="app.enablePush()">تفعيل</button></div>';
         }
     },
+    // إشعار الطرف التاني على قناتين مستقلتين: المتصفح (Web Push) والتطبيق (FCM).
+    // كل واحدة بتتبعت لوحدها، وفشل واحدة مابيمنعش التانية.
     async pushNotify(toUid, payload) {
+        if (!toUid || !payload || !payload.notificationId) return;
+        if (!app.currentUser || toUid === app.currentUser.uid) return;
+        if (!auth.currentUser) return;
+        const title = payload.title || 'أشعاري';
+        const text = payload.body || '';
+        const url = payload.url || './index.html#notifications';
+        const out = { at: Date.now(), to: toUid, web: null, fcm: null };
+        let token = '';
+        try { token = await auth.currentUser.getIdToken(); } catch (e) { out.error = 'token'; app._lastPush = out; return; }
+
+        // 1) المتصفح: الاشتراكات بتتقرا من هنا لأن السيرفر مالوش صلاحية قراءة بعد ما نقفل القاعدة
         try {
-            if (!toUid || !payload || !payload.notificationId) return;
-            if (!app.currentUser || toUid === app.currentUser.uid) return;
-            if (!auth.currentUser) return;
-            // اشتراكات الطرف التاني بنقراها من هنا، لأن السيرفر مش هيكون ليه صلاحية قراءة بعد ما نقفل قاعدة البيانات
-            let subs = null;
-            try { const snap = await db.ref('pushSubscriptions/' + toUid).once('value'); subs = snap.val(); } catch(e) { return; }
-            if (!subs) return;
-            const list = Object.keys(subs).map(k => subs[k]).filter(s => s && s.endpoint && s.keys);
-            if (!list.length) return;
-            const token = await auth.currentUser.getIdToken();
-            const r = await fetch('https://ash3ari.vercel.app/api/push', {
+            const snap = await db.ref('pushSubscriptions/' + toUid).once('value');
+            const subs = snap.val();
+            const list = subs ? Object.keys(subs).map(k => subs[k]).filter(s => s && s.endpoint && s.keys) : [];
+            if (list.length) {
+                const r = await fetch('https://ash3ari.vercel.app/api/push', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body: JSON.stringify({ toUid: toUid, notificationId: payload.notificationId, title: title, body: text, url: url, subscriptions: list })
+                });
+                out.web = { status: r.status, result: await r.json().catch(() => ({})) };
+            }
+        } catch (e) { out.web = { error: String(e && e.message || e) }; }
+
+        // 2) التطبيق: السيرفر بيقرا توكنات الجهاز من users/{uid}/fcmTokens بنفسه
+        try {
+            const r = await fetch('https://ash3ari.vercel.app/api/push-fcm', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-                body: JSON.stringify({ toUid: toUid, notificationId: payload.notificationId, title: payload.title || 'أشعاري', body: payload.body || '', url: payload.url || './index.html#notifications', subscriptions: list })
+                body: JSON.stringify({ toUid: toUid, title: title, body: text, data: { url: url, notificationId: payload.notificationId } })
             });
-            const j = await r.json().catch(() => ({}));
-            app._lastPush = { at: Date.now(), to: toUid, status: r.status, result: j };
-            if (!j || !j.sent) { try { console.warn('push not sent', toUid, r.status, j); } catch (e) {} }
-        } catch (e) {
-            app._lastPush = { at: Date.now(), to: toUid, error: String(e && e.message || e) };
-        }
+            out.fcm = { status: r.status, result: await r.json().catch(() => ({})) };
+        } catch (e) { out.fcm = { error: String(e && e.message || e) }; }
+
+        app._lastPush = out;
+        const sentWeb = (out.web && out.web.result && out.web.result.sent) || 0;
+        const sentFcm = (out.fcm && out.fcm.result && out.fcm.result.sent) || 0;
+        if (!sentWeb && !sentFcm) { try { console.warn('push not sent', toUid, JSON.stringify(out)); } catch (e) {} }
     },
 
     changePhoto() { document.getElementById('editImage').click(); document.getElementById('editImage').onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) app.openCrop(f); }; },
@@ -3530,7 +3556,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-18 a84',
+    BUILD: '2026-12-18 a85',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
