@@ -96,20 +96,53 @@ async function accessToken(sa) {
 
 function dbBase() { return String(process.env.FIREBASE_DB_URL || DEFAULT_DB).replace(/\/+$/, ''); }
 
+// Realtime Database REST بياخد توكن حساب الخدمة بثلاث طرق، وواحد بس فيهم شغال
+// على حسب المشروع. بنجربهم بالترتيب مرة واحدة، وأول واحد ينجح بنفضل عليه.
+// auth= هو اللي في التوثيق، والباقي احتياطي. الخطأ بيرجع بجسم الرد نفسه
+// (Permission denied معناها الصلاحيات، وUnauthorized request معناها التوكن نفسه).
+let dbStyle = null;
+const DB_STYLES = ['auth', 'access_token', 'bearer'];
+
+function dbUrl(path, token, style) {
+  const base = dbBase() + path;
+  if (style === 'auth') return { url: base + '?auth=' + encodeURIComponent(token), headers: {} };
+  if (style === 'access_token') return { url: base + '?access_token=' + encodeURIComponent(token), headers: {} };
+  return { url: base, headers: { Authorization: 'Bearer ' + token } };
+}
+
+async function dbCall(path, token, method) {
+  const order = dbStyle ? [dbStyle].concat(DB_STYLES.filter(s => s !== dbStyle)) : DB_STYLES;
+  let last = null;
+  for (const style of order) {
+    const { url, headers } = dbUrl(path, token, style);
+    let r;
+    try { r = await fetch(url, { method: method || 'GET', headers }); }
+    catch (e) { last = { status: 0, body: String(e && e.message || e).slice(0, 80), style }; continue; }
+    if (r.ok) { dbStyle = style; return { ok: true, style, data: await r.json().catch(() => null) }; }
+    let body = '';
+    try { body = JSON.stringify(await r.json()); } catch (e) { try { body = await r.text(); } catch (e2) {} }
+    last = { status: r.status, body: String(body || '').replace(/\s+/g, ' ').slice(0, 110), style };
+    // 401/403 ممكن تكون طريقة توثيق مش متقبولة، فبنجرب اللي بعدها.
+    // أي كود تاني (404 مثلاً) مفيش فايدة من إعادة المحاولة.
+    if (r.status !== 401 && r.status !== 403) break;
+  }
+  return { ok: false, error: last || { status: 0, body: 'no_attempt', style: 'none' } };
+}
+
 async function readTokens(uid, token) {
-  const url = dbBase() + '/users/' + encodeURIComponent(uid) + '/fcmTokens.json?access_token=' + encodeURIComponent(token);
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('db_' + r.status);
-  const j = await r.json();
+  const out = await dbCall('/users/' + encodeURIComponent(uid) + '/fcmTokens.json', token);
+  if (!out.ok) {
+    const e = out.error || {};
+    throw new Error('db_' + (e.status || 0) + ':' + (e.body || '') + ':via_' + (e.style || '') + ':host_' + dbBase().replace('https://', ''));
+  }
+  const j = out.data;
   if (!j || typeof j !== 'object') return [];
   return Object.keys(j).filter(Boolean).slice(0, MAX_TOKENS);
 }
 
 async function dropToken(uid, token, access) {
-  try {
-    await fetch(dbBase() + '/users/' + encodeURIComponent(uid) + '/fcmTokens/' + encodeURIComponent(token) + '.json?access_token=' + encodeURIComponent(access), { method: 'DELETE' });
-    return true;
-  } catch (e) { return false; }
+  const out = await dbCall('/users/' + encodeURIComponent(uid) + '/fcmTokens/' + encodeURIComponent(token) + '.json', access, 'DELETE');
+  return !!out.ok;
 }
 
 async function sendOne(sa, access, deviceToken, msg) {
@@ -194,7 +227,7 @@ module.exports = async (req, res) => {
 
   let tokens;
   try { tokens = await readTokens(toUid, access); }
-  catch (e) { return res.status(503).json({ error: 'db_unavailable', detail: String(e && e.message || e).slice(0, 60) }); }
+  catch (e) { return res.status(503).json({ error: 'db_unavailable', detail: String(e && e.message || e).slice(0, 220) }); }
 
   if (!tokens.length) return res.status(200).json({ ok: true, sent: 0, failed: 0, removed: 0, reason: 'no_tokens' });
 
@@ -214,5 +247,5 @@ module.exports = async (req, res) => {
     if (errors.length < 3) errors.push(out.error || 'send_failed');
     if (out.dead) { if (await dropToken(toUid, tk, access)) removed++; }
   }
-  return res.status(200).json({ ok: sent > 0, sent, failed, removed, errors: errors.length ? errors : undefined });
+  return res.status(200).json({ ok: sent > 0, sent, failed, removed, db: dbStyle, errors: errors.length ? errors : undefined });
 };
