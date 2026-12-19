@@ -2,6 +2,7 @@
   "name": "ash3ari",
   "private": true,
   "dependencies": {
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "firebase-admin": "^13.0.0"
   }
 }
