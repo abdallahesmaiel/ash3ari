@@ -3556,7 +3556,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-19 a89',
+    BUILD: '2026-12-19 a90',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -6211,6 +6211,11 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const state = ticks.indexOf('read') !== -1 ? 'اتقرت' : (ticks.indexOf('✓✓') !== -1 ? 'وصلت' : 'اتبعتت');
         const lines = ['من: ' + who, 'التاريخ: ' + when, 'الحالة: ' + state];
         if (m.editedAt) lines.push('اتعدلت');
+        // عدّاد مرات التحويل: بيتقرا من forwardCount لو موجود ورقم
+        const fc = Number(m.forwardCount);
+        if (m.forwarded && isFinite(fc) && fc > 0) {
+            lines.push('اتحوّلت ' + (fc === 1 ? 'مرة واحدة' : fc === 2 ? 'مرتين' : fc + ' مرات'));
+        }
         app.showCustomPopup('success', 'معلومات الرسالة', lines.join('\n'));
     },
     // حذف: واتساب بيسأل عندي ولا عند الجميع
@@ -6514,7 +6519,8 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 body = app.escapeHtml(m.text || '');
             }
             if (m.deletedForAll) { who = ''; body = '<span class="mdeleted">تم حذف هذه الرسالة</span>'; }
-            if (m.forwarded && !m.deletedForAll) body = '<span class="mfwd"><i class="fas fa-share"></i> تمت إعادة التوجيه</span>' + body;
+            // forwarded و forwardCount بيكتبهم التطبيق، والرسائل القديمة مش عندها الحقول دي
+            if (m.forwarded && !m.deletedForAll) body = '<span class="mfwd"><i class="fas fa-share"></i> أُعيد توجيهها</span>' + body;
             // التفاعل بيتحط تحت الفقاعة من برّه، مش جواها (زي واتساب)
             let reactHtml = '';
             if (m.reactions && !m.deletedForAll) {
@@ -7268,7 +7274,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const box = document.getElementById('fwdPreview');
         if (!box) return;
         let inner = '<div class="fwd-bubble">';
-        inner += '<span class="mfwd"><i class="fas fa-share"></i> تمت إعادة التوجيه</span>';
+        inner += '<span class="mfwd"><i class="fas fa-share"></i> أُعيد توجيهها</span>';
         if (m.imageUrl) inner += '<img class="fwd-img" src="' + app.escapeHtml(m.imageUrl) + '" alt="">';
         else if (m.videoUrl) inner += '<video class="fwd-img" src="' + app.escapeHtml(m.videoUrl) + '" muted playsinline></video>';
         if (m.audioUrl) inner += '<div class="fwd-audio"><i class="fas fa-microphone"></i> رسالة صوتية</div>';
