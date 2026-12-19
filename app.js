@@ -11,6 +11,15 @@ firebase.initializeApp({
 const auth = firebase.auth();
 const db = firebase.database();
 
+// فرق ساعة السيرفر عن ساعة الجهاز. بنكتب الأوقات كأرقام مصحّحة بالفرق ده،
+// مش {".sv":"timestamp"}، عشان أي حد يقرا الرسالة قبل ما تتأكد الكتابة (كاش محلي
+// أو كتابة معلّقة) يلاقي رقم ويتعامل معاه صح. لو الفرق لسه مجاش، الرقم بيبقى
+// ساعة الجهاز وبيتصحح أول ما السيرفر يرد.
+let SRV_OFFSET = 0;
+try {
+    db.ref('.info/serverTimeOffset').on('value', (s) => { SRV_OFFSET = Number(s.val()) || 0; });
+} catch (e) {}
+
 const ADMIN_EMAIL = "abdallahalsbrawy1111@gmail.com";
 const PUSH_PUBLIC_KEY = "BLR3sjPyZXsq912qrILhyegtYbYcqDZi0PQpFuAvbCWtjujZGAQazXwFRFqDTF-MdIolwD--fKAJZAszAfw7Q0g";
 
@@ -3556,7 +3565,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-19 a91',
+    BUILD: '2026-12-19 a92',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -5754,10 +5763,31 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const el = document.getElementById('chatBusy');
         if (el) el.remove();
     },
+    // الوقت المصحّح بساعة السيرفر
+    srvNow() { return Date.now() + (SRV_OFFSET || 0); },
+    // وقت الرسالة: الحقل لو رقم، وإلا من مفتاح الرسالة نفسه (مفاتيح Firebase
+    // بتبدأ بـ٨ حروف فيهم وقت الإنشاء)، فمفيش رسالة تضيع أو تتلغبط لو الوقت مش رقم
+    pushIdTime(id) {
+        const PUSH = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+        const str = String(id || '');
+        if (str.length < 8) return 0;
+        let t = 0;
+        for (let i = 0; i < 8; i++) {
+            const k = PUSH.indexOf(str.charAt(i));
+            if (k < 0) return 0;
+            t = t * 64 + k;
+        }
+        return t;
+    },
+    msgAt(m) {
+        const v = Number((m || {}).createdAt);
+        if (isFinite(v) && v > 0) return v;
+        return app.pushIdTime((m || {}).id);
+    },
     msgWithinEditWindow(m) {
-        const at = Number((m || {}).createdAt || 0);
+        const at = app.msgAt(m);
         if (!at) return false;
-        return (Date.now() - at) < 10 * 60 * 1000;
+        return (app.srvNow() - at) < 10 * 60 * 1000;
     },
     bindChatSwipe() {
         if (app._chatSwipeBound) return;
@@ -6395,7 +6425,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const cid = app._chatCid, me = app.currentUser && app.currentUser.uid;
         if (!cid || !me || !app._chatRows) return;
         let maxAt = 0;
-        Object.keys(app._chatRows).forEach(k => { const v = app._chatRows[k] || {}; if (Number(v.createdAt) > maxAt && v.senderId !== me) maxAt = Number(v.createdAt); });
+        Object.keys(app._chatRows).forEach(k => { const v = app._chatRows[k] || {}; const at = app.msgAt(v); if (at > maxAt && v.senderId !== me) maxAt = at; });
         if (!maxAt) return;
         if (Number((app._chatReads || {})[me] || 0) >= maxAt) return;
         db.ref('conversations/' + cid + '/meta/reads/' + me).set(maxAt).catch(() => {});
@@ -6483,12 +6513,12 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const clearedAt = (app._chatCleared || {})[app._chatCid] || 0;
         const vanishSec = app.chatDisappear();
         const vanishBefore = vanishSec ? (Date.now() - vanishSec * 1000) : 0;
-        if (clearedAt) rows = rows.filter(m => Number(m.createdAt || 0) > clearedAt);
+        if (clearedAt) rows = rows.filter(m => app.msgAt(m) > clearedAt);
         const hiddenForMe = ((app._chatIndex || {})[app._chatCid] || {}).hiddenMsgs || {};
         // hiddenFor: إخفاء الرسالة لحساب واحد بس، والتطبيق بيكتبها على الرسالة نفسها
         rows = rows.filter(m => !hiddenForMe[m.id] && !(m.hiddenFor && m.hiddenFor[me]));
         // الرسائل ذاتية الاختفاء: الأقدم من المدة المختارة مش بتتعرض
-        if (vanishBefore) rows = rows.filter(m => Number(m.createdAt || 0) >= vanishBefore);
+        if (vanishBefore) rows = rows.filter(m => app.msgAt(m) >= vanishBefore);
         if (!rows.length) { box.innerHTML = '<div class="chat-empty">لسه مفيش رسائل هنا. اكتب أول رسالة.</div>'; return; }
         let lastDay = '';
         box.innerHTML = rows.map(m => {
@@ -6538,7 +6568,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             }
             const isMedia = !!(m.imageUrl || m.videoUrl || m.pending);
             let daySep = '';
-            const d = new Date(Number(m.createdAt) || 0);
+            const d = new Date(app.msgAt(m) || 0);
             const dayKey = isNaN(d.getTime()) ? '' : d.toDateString();
             if (dayKey && dayKey !== lastDay) {
                 lastDay = dayKey;
@@ -6551,7 +6581,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             }
             return daySep + '<div class="msg-wrap ' + (mine ? 'me' : 'them') + (reactHtml ? ' has-react' : '') + '">' +
                 '<div class="msg ' + (mine ? 'me' : 'them') + (m.deletedForAll ? ' deleted' : '') + (isMedia ? ' media' : '') + (m.pending ? ' pending' : '') + '" data-mid="' + m.id + '">' + who + body +
-                '<span class="mt">' + (m.editedAt ? '<span class="medited" onclick="event.stopPropagation();app.showPrevText(\'' + m.id + '\')">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(m.createdAt) + '</span>' + app.chatTickHtml(m) + '</span><i class="mtail"></i></div>' +
+                '<span class="mt">' + (m.editedAt ? '<span class="medited" onclick="event.stopPropagation();app.showPrevText(\'' + m.id + '\')">تم التعديل</span>' : '') + '<span class="mtime">' + app.notifTime(app.msgAt(m)) + '</span>' + app.chatTickHtml(m) + '</span><i class="mtail"></i></div>' +
                 reactHtml + '</div>';
         }).join('');
         if (scroller) { if (nearBottom) app.scrollChatBottom(); else scroller.scrollTop = keepTop; }
@@ -7126,7 +7156,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         app.chatInputChanged();
         // وقت الرسالة من ساعة السيرفر: ساعة أي جهاز ممكن تكون غلط، والترتيب
         // وعلامات ✓✓ والرسائل ذاتية الاختفاء كلهم معتمدين على الوقت ده
-        const msg = { senderId: me.uid, senderName: me.username || '', text: clean, createdAt: firebase.database.ServerValue.TIMESTAMP };
+        const msg = { senderId: me.uid, senderName: me.username || '', text: clean, createdAt: app.srvNow() };
         if (app._chatReply) msg.replyTo = { id: app._chatReply.id, name: app._chatReply.name, text: app._chatReply.text, image: app._chatReply.image || '' };
         if (extra) Object.assign(msg, extra);
         try {
@@ -7147,7 +7177,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         try { members = Object.keys(await app.chatMembers(cid)); } catch (e) { members = []; }
         // نفس السبب: وقت المعاينة وآخر رسالة من السيرفر، وساعة الجهاز بتتستخدم
         // بس في توليد معرّف الإشعار لأنه نص مش وقت
-        const srvNow = firebase.database.ServerValue.TIMESTAMP;
+        const srvNow = app.srvNow();
         const localNow = Date.now();
         const upd = {};
         upd['conversations/' + cid + '/meta/updatedAt'] = srvNow;
@@ -7303,7 +7333,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             try { cid = isGroup ? target : await app.ensureDirectConversation(target); } catch (e) { cid = null; }
             if (!cid) continue;
             const now = Date.now();
-            const msg = { senderId: me.uid, senderName: me.username || '', text: String(m.text || ''), createdAt: firebase.database.ServerValue.TIMESTAMP, forwarded: true };
+            const msg = { senderId: me.uid, senderName: me.username || '', text: String(m.text || ''), createdAt: app.srvNow(), forwarded: true };
             ['imageUrl', 'videoUrl', 'fileUrl', 'fileName', 'fileSize', 'audioUrl', 'audioDur', 'lat', 'lng', 'contactTel', 'contactUid', 'contactName', 'contactImage'].forEach(k => {
                 if (m[k] !== undefined && m[k] !== null && m[k] !== '') msg[k] = m[k];
             });
