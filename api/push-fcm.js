@@ -113,20 +113,38 @@ function dbUrl(path, token, style) {
 async function dbCall(path, token, method) {
   const order = dbStyle ? [dbStyle].concat(DB_STYLES.filter(s => s !== dbStyle)) : DB_STYLES;
   let last = null;
+  const tried = [];
   for (const style of order) {
     const { url, headers } = dbUrl(path, token, style);
     let r;
     try { r = await fetch(url, { method: method || 'GET', headers }); }
-    catch (e) { last = { status: 0, body: String(e && e.message || e).slice(0, 80), style }; continue; }
+    catch (e) {
+      last = { status: 0, body: String(e && e.message || e).slice(0, 60), style };
+      tried.push(style + '=0:' + last.body);
+      continue;
+    }
     if (r.ok) { dbStyle = style; return { ok: true, style, data: await r.json().catch(() => null) }; }
     let body = '';
     try { body = JSON.stringify(await r.json()); } catch (e) { try { body = await r.text(); } catch (e2) {} }
-    last = { status: r.status, body: String(body || '').replace(/\s+/g, ' ').slice(0, 110), style };
+    body = String(body || '').replace(/\s+/g, ' ').slice(0, 40);
+    last = { status: r.status, body, style };
+    tried.push(style + '=' + r.status + ':' + body);
     // 401/403 ممكن تكون طريقة توثيق مش متقبولة، فبنجرب اللي بعدها.
     // أي كود تاني (404 مثلاً) مفيش فايدة من إعادة المحاولة.
     if (r.status !== 401 && r.status !== 403) break;
   }
-  return { ok: false, error: last || { status: 0, body: 'no_attempt', style: 'none' } };
+  return { ok: false, error: Object.assign({ tried: tried.join(' | ') }, last || { status: 0, body: 'no_attempt', style: 'none' }) };
+}
+
+// فحص التوكن نفسه: بيرجع الـscopes الممنوحة فعلاً والجهة اللي أصدرته.
+// بيستخدم بس وقت الفشل، ومش بيرجع أي سر.
+async function tokenInfo(access) {
+  try {
+    const r = await fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(access));
+    if (!r.ok) return {};
+    const j = await r.json();
+    return { scope: String((j && j.scope) || '').slice(0, 160), azp: String((j && j.azp) || '') };
+  } catch (e) { return {}; }
 }
 
 async function readTokens(uid, token) {
@@ -227,7 +245,17 @@ module.exports = async (req, res) => {
 
   let tokens;
   try { tokens = await readTokens(toUid, access); }
-  catch (e) { return res.status(503).json({ error: 'db_unavailable', detail: String(e && e.message || e).slice(0, 220) }); }
+  catch (e) {
+    const info = await tokenInfo(access);
+    return res.status(503).json({
+      error: 'db_unavailable',
+      detail: String(e && e.message || e).slice(0, 300),
+      saProject: String(sa.project_id || ''),
+      saDomain: String(sa.client_email || '').split('@')[1] || '',
+      scopes: info.scope || 'unknown',
+      azp: info.azp || '',
+    });
+  }
 
   if (!tokens.length) return res.status(200).json({ ok: true, sent: 0, failed: 0, removed: 0, reason: 'no_tokens' });
 
