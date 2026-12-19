@@ -3556,7 +3556,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-19 a90',
+    BUILD: '2026-12-19 a91',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -7124,7 +7124,9 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         else if (extra && extra.contactUid) preview = '👤 ' + (extra.contactName || 'جهة اتصال');
         if (input) input.value = '';
         app.chatInputChanged();
-        const msg = { senderId: me.uid, senderName: me.username || '', text: clean, createdAt: now };
+        // وقت الرسالة من ساعة السيرفر: ساعة أي جهاز ممكن تكون غلط، والترتيب
+        // وعلامات ✓✓ والرسائل ذاتية الاختفاء كلهم معتمدين على الوقت ده
+        const msg = { senderId: me.uid, senderName: me.username || '', text: clean, createdAt: firebase.database.ServerValue.TIMESTAMP };
         if (app._chatReply) msg.replyTo = { id: app._chatReply.id, name: app._chatReply.name, text: app._chatReply.text, image: app._chatReply.image || '' };
         if (extra) Object.assign(msg, extra);
         try {
@@ -7143,19 +7145,23 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if (!cid || !me) return;
         let members = [];
         try { members = Object.keys(await app.chatMembers(cid)); } catch (e) { members = []; }
+        // نفس السبب: وقت المعاينة وآخر رسالة من السيرفر، وساعة الجهاز بتتستخدم
+        // بس في توليد معرّف الإشعار لأنه نص مش وقت
+        const srvNow = firebase.database.ServerValue.TIMESTAMP;
+        const localNow = Date.now();
         const upd = {};
-        upd['conversations/' + cid + '/meta/updatedAt'] = now;
-        upd['conversations/' + cid + '/meta/lastMessage'] = { text: preview, senderId: me.uid, senderName: me.username || '', at: now };
+        upd['conversations/' + cid + '/meta/updatedAt'] = srvNow;
+        upd['conversations/' + cid + '/meta/lastMessage'] = { text: preview, senderId: me.uid, senderName: me.username || '', at: srvNow };
         const others = [];
         members.forEach(m => {
             upd['userConversations/' + m + '/' + cid + '/preview'] = preview;
-            upd['userConversations/' + m + '/' + cid + '/previewAt'] = now;
+            upd['userConversations/' + m + '/' + cid + '/previewAt'] = srvNow;
             upd['userConversations/' + m + '/' + cid + '/senderId'] = me.uid;
             upd['userConversations/' + m + '/' + cid + '/senderName'] = me.username || '';
-            upd['userConversations/' + m + '/' + cid + '/previewMsgAt'] = now;
+            upd['userConversations/' + m + '/' + cid + '/previewMsgAt'] = srvNow;
             // الرسائل مالهاش إشعار في تاب الإشعارات: ليها تابها وعدّادها لوحدها
             if (m === me.uid) return;
-            const nid = now + '-' + m.slice(-4);
+            const nid = localNow + '-' + m.slice(-4);
             others.push({ uid: m, nid: nid });
         });
         try { await db.ref().update(upd); } catch (e) {}
@@ -7297,7 +7303,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             try { cid = isGroup ? target : await app.ensureDirectConversation(target); } catch (e) { cid = null; }
             if (!cid) continue;
             const now = Date.now();
-            const msg = { senderId: me.uid, senderName: me.username || '', text: String(m.text || ''), createdAt: now, forwarded: true };
+            const msg = { senderId: me.uid, senderName: me.username || '', text: String(m.text || ''), createdAt: firebase.database.ServerValue.TIMESTAMP, forwarded: true };
             ['imageUrl', 'videoUrl', 'fileUrl', 'fileName', 'fileSize', 'audioUrl', 'audioDur', 'lat', 'lng', 'contactTel', 'contactUid', 'contactName', 'contactImage'].forEach(k => {
                 if (m[k] !== undefined && m[k] !== null && m[k] !== '') msg[k] = m[k];
             });
