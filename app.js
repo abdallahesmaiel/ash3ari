@@ -3565,7 +3565,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-19 a92',
+    BUILD: '2026-12-20 a93',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -7521,7 +7521,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if (t === 'comment' || t === 'mention' || t === 'reply') return 'far fa-comment';
         if (t === 'comment_like') return 'fas fa-heart';
         if (t === 'msg_reaction') return 'fas fa-heart';
-        if (t === 'friend_request' || t === 'friend_accept') return 'fas fa-user-plus';
+        if (t === 'friend_request' || t === 'friend_accept' || t === 'follow') return 'fas fa-user-plus';
         if (t === 'approved' || t === 'rejected') return 'fas fa-certificate';
         return 'fas fa-heart';
     },
@@ -7540,7 +7540,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         if(!el || !n) return;
         const inbox = document.getElementById('page-notifications');
         if(inbox && inbox.classList.contains('active')) return;
-        const lines = { msg_reaction: 'تفاعل مع رسالتك', post_mention: 'أشار إليك في قصيدة', message: 'بعتلك رسالة', comment_like: 'تفاعل مع تعليقك', friend_request: 'طلب صداقة جديد', friend_accept: 'قبل طلب صداقتك', comment: 'رد جديد على قصيدتك', reply: 'رد على تعليقك', mention: 'أشار إليك في تعليق', approved: 'تم توثيق حسابك', rejected: 'تم رفض طلب التوثيق' };
+        const lines = { msg_reaction: 'تفاعل مع رسالتك', post_mention: 'أشار إليك في قصيدة', message: 'بعتلك رسالة', comment_like: 'تفاعل مع تعليقك', friend_request: 'طلب صداقة جديد', friend_accept: 'قبل طلب صداقتك', follow: 'بدأ يتابعك', comment: 'رد جديد على قصيدتك', reply: 'رد على تعليقك', mention: 'أشار إليك في تعليق', approved: 'تم توثيق حسابك', rejected: 'تم رفض طلب التوثيق' };
         el.innerHTML = '<i class="fas fa-bell"></i><div><strong>' + (n.fromUser || 'الإدارة') + '</strong><span>' + (lines[n.type] || 'تفاعل جديد على قصيدتك') + (n.type === 'msg_reaction' ? ' ' + (n.emoji || '') + (n.msgText ? ' — «' + n.msgText + '»' : '') : '') + (n.postTitle ? ' — «' + n.postTitle + '»' : '') + '</span></div>';
         el.classList.add('show');
         clearTimeout(app._notifToastTimer);
@@ -7639,9 +7639,9 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             });
             app.allNotifs.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
             
-            const txts = { msg_reaction: 'تفاعل مع رسالتك', post_mention: 'أشار إليك في قصيدة.', message: 'بعتلك رسالة.', comment_like: 'تفاعل مع تعليقك.', friend_request: 'بعتلك طلب صداقة.', friend_accept: 'قبل طلب صداقتك.', reply: 'رد على تعليقك.', mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
+            const txts = { msg_reaction: 'تفاعل مع رسالتك', post_mention: 'أشار إليك في قصيدة.', message: 'بعتلك رسالة.', comment_like: 'تفاعل مع تعليقك.', friend_request: 'بعتلك طلب صداقة.', friend_accept: 'قبل طلب صداقتك.', follow: 'بدأ يتابعك.', reply: 'رد على تعليقك.', mention: 'أشار إليك في تعليق.', like: 'تفاعل مع قصيدتك عبر إعجاب 👍', love: 'عبّر عن حبه لقصيدتك ❤️', support: 'قدّم الدعم لقصيدتك 🤝', haha: 'تفاعل بـ ضحك على مشاركتك 😆', wow: 'أبدى اندهاشه بقصيدتك واو 😮', sad: 'تفاعل بحزن مع قصيدتك 😢', comment: 'أضاف رداً وتعليقاً جديداً على أثرك الشعري.', approved: 'تهانينا! تم قبول طلب توثيق ديوانك ومنحك الشارة الزرقاء 🎉', rejected: 'عذراً، تم رفض طلب التوثيق المرفوع لعدم كفاية الأدلة.' };
             wrap.innerHTML = app.allNotifs.map(n => `
-                <div class="notif-card${n.read ? '':' unread'}" onclick="app.readNotif('${n.id}', '${n.postId || ''}', '${n.commentId || ''}', '${n.type || ''}', '${n.conversationId || ''}', '${n.msgId || ''}')">
+                <div class="notif-card${n.read ? '':' unread'}" onclick="app.readNotif('${n.id}', '${n.postId || ''}', '${n.commentId || ''}', '${n.type || ''}', '${n.conversationId || ''}', '${n.msgId || ''}', '${n.fromUid || ''}')">
                     <div class="notif-icon ${n.type}"><i class="${app.notifIconClass(n.type)}"></i></div>
                     <div class="notif-body">
                         <div class="text"><strong>${app.escapeHtml(n.fromUser || 'الإدارة')}</strong> ${txts[n.type] || 'أرسل تنبيهاً جديداً.'}${n.type === 'msg_reaction' ? ' ' + app.escapeHtml(n.emoji || '') + (n.msgText ? ' <span class="notif-post">«' + app.escapeHtml(n.msgText) + '»</span>' : '') : ''}${n.postTitle ? ' <span class="notif-post">«' + app.escapeHtml(n.postTitle) + '»</span>' : ''}</div>
@@ -7651,9 +7651,11 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
             `).join('');
         });
     },
-    async readNotif(id, postId, commentId, type, conversationId, msgId) {
+    async readNotif(id, postId, commentId, type, conversationId, msgId, fromUid) {
         try { await db.ref(`notifications/${app.currentUser.uid}/${id}`).update({ read: true }); } catch (e) {}
         if (type === 'friend_request' || type === 'friend_accept') { app.navigate('friends'); return; }
+        // متابعة: الدوسة تفتح صفحة اللي تابعك (نفس صفحة الشاعر)
+        if (type === 'follow') { if (fromUid) app.openPoet(fromUid); return; }
         // تفاعل على رسالة: نفتح المحادثة ونوديه للرسالة نفسها
         if (type === 'msg_reaction') {
             if (!conversationId) { app.navigate('chats'); return; }
