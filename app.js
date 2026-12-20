@@ -3565,7 +3565,7 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
     STATUS_TTL: 24 * 60 * 60 * 1000,
     STATUS_COLORS: ['#7a4a1e', '#1f6f5c', '#284b7a', '#6a2f5e', '#8a2f2f', '#2f2f33'],
     MSG_REACTIONS: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
-    BUILD: '2026-12-20 a93',
+    BUILD: '2026-12-20 a94',
     STATUS_PRIV_LABEL: { friends: 'الأصدقاء', all: 'الجميع', me: 'أنا فقط' },
     statusDImg: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI0NSIgY3k9IjQ1IiByPSI0NSIgZmlsbD0iI0Q0QTU3NCIvPjwvc3ZnPg==',
     statusAgo(ts) {
@@ -3636,6 +3636,22 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         app.loadStatuses();
     },
 
+    // هل الحالة دي تظهر للمشاهد؟ الجمهور بيتحدد وقت النشر في حقل privacy
+    // (all / friends / me). الحالة القديمة اللي ملهاش privacy بتمشي على
+    // الخصوصية الحالية لصاحبها، زي ما كان بيحصل قبل كده.
+    statusVisibleTo(it, ownerUid, viewerUid, isFriend, ownerPrivacyNow) {
+        if (!it) return false;
+        if (ownerUid === viewerUid) return true;
+        const p = (typeof it.privacy === 'string') ? it.privacy : '';
+        if (p === 'me') return false;
+        if (p === 'friends') return !!isFriend;
+        if (p === 'all') return true;
+        const cur = (ownerPrivacyNow === 'all' || ownerPrivacyNow === 'me') ? ownerPrivacyNow : 'friends';
+        if (cur === 'me') return false;
+        if (cur === 'all') return true;
+        return !!isFriend;
+    },
+
     // ===== تحميل الحالات ورسم الشريط =====
     async loadStatuses() {
         const bar = document.getElementById('statusBar');
@@ -3645,22 +3661,30 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
         const me = app.currentUser.uid;
         const now = Date.now();
         const expired = [];
+        let friends = {};
+        try { const f = await db.ref('friends/' + me).once('value'); friends = f.val() || {}; } catch (e) {}
         const grab = async (uid) => {
             const live = [];
             try {
                 const snap = await db.ref('statuses/' + uid).once('value');
-                snap.forEach(c => {
-                    const it = Object.assign({ id: c.key }, c.val() || {});
-                    if (Number(it.expiresAt || 0) > now) live.push(it);
-                    else expired.push({ uid: uid, id: it.id });
+                const items = [];
+                snap.forEach(c => items.push(Object.assign({ id: c.key }, c.val() || {})));
+                // الحالات القديمة اللي اتنشرت قبل ما الجمهور يتسجّل معاها ملهاش privacy،
+                // فبتتحسب بالخصوصية الحالية لصاحبها زي الأول — بنقراها مرة واحدة بس لو محتاجينها.
+                let ownerPrivacy = null;
+                if (items.some(it => !it.privacy)) {
+                    try { const p = await db.ref('users/' + uid + '/statusPrivacy').once('value'); ownerPrivacy = p.val(); } catch (e) {}
+                }
+                items.forEach(it => {
+                    if (!(Number(it.expiresAt || 0) > now)) { expired.push({ uid: uid, id: it.id }); return; }
+                    if (!app.statusVisibleTo(it, uid, me, !!friends[uid], ownerPrivacy)) return;
+                    live.push(it);
                 });
             } catch (e) {}
             live.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
             return live;
         };
         app._statusMine = await grab(me);
-        let friends = {};
-        try { const f = await db.ref('friends/' + me).once('value'); friends = f.val() || {}; } catch (e) {}
         const uids = Object.keys(friends).filter(u => u && u !== me);
         const rows = await Promise.all(uids.map(async (uid) => {
             const live = await grab(uid);
@@ -3972,6 +3996,8 @@ ${(!mine && app.currentUser && !((app._following || {})[p.userId])) ? `<button c
                 videoUrl: videoUrl,
                 duration: duration,
                 bg: app._stBg || app.STATUS_COLORS[0],
+                // الجمهور وقت النشر نفسه: تغيير الخصوصية بعد كده مش بيغيّر حالة اتنشرت خلاص.
+                privacy: app.statusPrivacyValue(),
                 createdAt: now,
                 expiresAt: now + app.STATUS_TTL
             });
